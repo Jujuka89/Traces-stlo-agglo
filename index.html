@@ -927,6 +927,14 @@
   </div>
 </div>
 
+<div id="annul-modal" style="display:none; position:fixed; inset:0; background:rgba(8,9,11,0.9); z-index:3900; align-items:center; justify-content:center; padding:20px; box-sizing:border-box;">
+  <div style="background:var(--surface); border:1px solid var(--accent); border-radius:16px; padding:28px; max-width:420px; width:100%; max-height:85vh; overflow-y:auto; box-shadow:0 20px 50px rgba(0,0,0,0.5);">
+    <div style="font-family:'Space Grotesk',sans-serif; font-size:20px; font-weight:700; margin-bottom:10px; color:var(--text);">⚠️ Départ annulé</div>
+    <div id="annul-list" style="font-size:14px; color:var(--text-dim); line-height:1.6; text-align:left;"></div>
+    <button class="btn btn-primary" id="annul-ok" type="button" style="width:100%; margin-top:16px;">J'ai compris</button>
+  </div>
+</div>
+
 <div id="unlock-modal" style="display:none; position:fixed; inset:0; background:rgba(8,9,11,0.85); z-index:3700; align-items:center; justify-content:center; padding:20px; box-sizing:border-box;">
   <div style="background:var(--surface); border:1px solid var(--validated); border-radius:16px; padding:28px; max-width:380px; width:100%; text-align:center; box-shadow:0 20px 50px rgba(0,0,0,0.5);">
     <div style="font-size:38px; margin-bottom:8px;">🎉</div>
@@ -967,7 +975,7 @@ import {
   signOut, onAuthStateChanged, updateProfile
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
-  getFirestore, doc, setDoc, getDoc, collection, collectionGroup, onSnapshot, serverTimestamp, increment, arrayUnion, deleteDoc, updateDoc, deleteField
+  getFirestore, doc, setDoc, getDoc, collection, collectionGroup, onSnapshot, serverTimestamp, increment, arrayUnion, deleteDoc, updateDoc, deleteField, query, where
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -1073,10 +1081,39 @@ function watchParticipations() {
     participations = [];
     snap.forEach(d => participations.push({ ...d.data(), _id: d.id }));
     renderTraceDeparts();
-  }, () => { /* règles pas encore en place : pas de participations affichées */ });
+  }, () => { unsubParticipations = null; /* règles pas encore en place : pas de participations affichées */ });
+}
+
+/* Départ annulé par son organisateur : un document « annulations » est créé pour chaque inscrit,
+   qui voit un popup à sa prochaine visite (ou tout de suite s'il est connecté). */
+let unsubAnnulations = null;
+let pendingAnnulations = [];
+function watchAnnulations() {
+  if (unsubAnnulations || !currentUser) return;
+  unsubAnnulations = onSnapshot(query(collection(db, 'annulations'), where('destUid', '==', currentUser.uid)), (snap) => {
+    pendingAnnulations = [];
+    snap.forEach(d => pendingAnnulations.push({ ...d.data(), _id: d.id }));
+    showAnnulationsPopup();
+  }, () => { unsubAnnulations = null; });
+}
+function stopParticipationWatchers() {
+  if (unsubParticipations) { unsubParticipations(); unsubParticipations = null; }
+  if (unsubAnnulations) { unsubAnnulations(); unsubAnnulations = null; }
+  participations = []; pendingAnnulations = [];
+}
+function showAnnulationsPopup() {
+  const modal = document.getElementById('annul-modal');
+  if (!modal) return;
+  if (!pendingAnnulations.length) { modal.style.display = 'none'; return; }
+  document.getElementById('annul-list').innerHTML = pendingAnnulations.map(a => {
+    const d = new Date(a.date + 'T00:00:00');
+    const jour = isNaN(d) ? escHtml(a.date || '') : d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+    return '<div style="margin:10px 0; padding:10px 12px; border:1px solid var(--line); border-radius:10px; background:var(--surface-2);">' +
+      '❌ Le départ proposé par <strong style="color:var(--text);">' + escHtml(a.nom || 'un participant') + '</strong> sur <strong style="color:var(--text);">' + escHtml(a.titre || 'un parcours') + '</strong>, prévu le ' + jour + (a.heure ? ' à ' + escHtml(a.heure) : '') + ', a été annulé.</div>';
+  }).join('');
+  modal.style.display = 'flex';
 }
 function watchPublicEvents() {
-  watchParticipations();
   if (unsubPublicEvents) return;
   unsubPublicEvents = onSnapshot(collection(db, 'evenements'), (snap) => {
     publicEvents = [];
@@ -1662,11 +1699,52 @@ function renderTraceDeparts() {
       (e.proposePar ? '<div class="event-desc">Proposé par ' + escHtml(e.proposePar) + '</div>' : '') +
       '<div class="event-desc" style="margin-top:6px;">👥 ' + parts.length + ' participant' + (parts.length > 1 ? 's' : '') + (noms ? ' : ' + noms : '') + '</div>' +
       '<div style="margin-top:8px; font-size:13px; font-weight:600; color:' + (mine ? 'var(--validated)' : 'var(--accent)') + ';">' + (mine ? '✅ Je participe · toucher pour annuler' : '🙋 Toucher pour signaler ma participation') + '</div>' +
+      (currentUser && e.proposeParUid === currentUser.uid ? '<button type="button" class="btn btn-outline" data-cancel="' + escHtml(e._id) + '" style="margin-top:10px; width:auto; padding:6px 12px; font-size:13px;">🗑 Annuler mon départ</button>' : '') +
       '</div></div>';
   }).join('');
 }
 
+document.getElementById('annul-ok').addEventListener('click', async () => {
+  const list = pendingAnnulations.slice();
+  document.getElementById('annul-modal').style.display = 'none';
+  for (const a of list) {
+    try { await deleteDoc(doc(db, 'annulations', a._id)); } catch (e) {}
+    try { if (a.eventId && currentUser) await deleteDoc(doc(db, 'participations', a.eventId + '_' + currentUser.uid)); } catch (e) {}
+  }
+});
 document.getElementById('trace-departs').addEventListener('click', async (ev) => {
+  const cancelBtn = ev.target.closest('[data-cancel]');
+  if (cancelBtn) {
+    ev.stopPropagation();
+    if (!currentUser) return;
+    const eventId = cancelBtn.dataset.cancel;
+    const evt = publicEvents.find(x => x._id === eventId);
+    if (!evt || evt.proposeParUid !== currentUser.uid) return;
+    const inscrits = participations.filter(x => x.eventId === eventId && x.uid !== currentUser.uid);
+    const msg = inscrits.length
+      ? 'Annuler ce départ ? ' + inscrits.length + ' personne' + (inscrits.length > 1 ? 's' : '') + ' inscrite' + (inscrits.length > 1 ? 's' : '') + ' sera prévenue.'
+      : 'Annuler ce départ ?';
+    if (!confirm(msg)) return;
+    cancelBtn.disabled = true;
+    try {
+      const parcours = String(evt.titre || '').replace(/^Départ\s*:\s*/, '');
+      // 1) prévenir les inscrits (tant que le départ existe encore, les règles le vérifient)
+      for (const x of inscrits) {
+        await setDoc(doc(db, 'annulations', eventId + '_' + x.uid), {
+          eventId, destUid: x.uid, annulePar: currentUser.uid,
+          nom: evt.proposePar || currentUser.displayName || '', titre: parcours,
+          date: evt.date || '', heure: evt.heure || '', creeLe: serverTimestamp()
+        });
+      }
+      // 2) retirer sa propre participation éventuelle, puis le départ
+      try { await deleteDoc(doc(db, 'participations', eventId + '_' + currentUser.uid)); } catch (e) {}
+      await deleteDoc(doc(db, 'evenements', eventId));
+    } catch (e) {
+      cancelBtn.disabled = false;
+      alert('Impossible d\'annuler le départ pour le moment (' + (e.code || e.message) + ').');
+    }
+    return;
+  }
   const card = ev.target.closest('[data-depart]');
   if (!card) return;
   if (!currentUser) { showGate(); return; }
@@ -3663,6 +3741,7 @@ async function enterVisitorMode() {
 onAuthStateChanged(auth, async (user) => {
   currentUser = user;
   updateAdminUI();
+  if (user) { watchParticipations(); watchAnnulations(); } else { stopParticipationWatchers(); }
   if (!isAdmin() && unsubAdminProposals) { unsubAdminProposals(); unsubAdminProposals = null; }
   if (!isAdmin() && unsubAdminUsers) { unsubAdminUsers(); unsubAdminUsers = null; adminUsers = {}; }
   if (!isAdmin() && unsubAdminRemarks) { unsubAdminRemarks(); unsubAdminRemarks = null; adminRemarks = {}; }
