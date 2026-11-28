@@ -1815,12 +1815,15 @@ function renderEvents() {
   // Accueil : les départs collectifs (avec niveau) ont leur propre bloc ; « Prochain événement » ne garde que les autres
   renderHomeDeparts(upcoming.filter(e => e.niveau).slice(0, 3)
     .sort((a, b) => (departParticipantCount(b) - departParticipantCount(a)) || (a._d - b._d)));
-  renderHomeNextEvent(upcoming.filter(e => !e.niveau)[0]);
-  if (!upcoming.length) {
+  // Les départs proposés (avec niveau) ne sont pas des événements : ils n'apparaissent pas dans la page Événements
+  const evenements = upcoming.filter(e => !e.niveau);
+  renderHomeNextEvent(evenements[0]);
+  renderNews(newsShown); // le bandeau reprend les nouveaux départs proposés
+  if (!evenements.length) {
     list.innerHTML = '<div class="events-empty">Aucun événement à venir pour le moment.</div>';
     return;
   }
-  list.innerHTML = upcoming.map(e => {
+  list.innerHTML = evenements.map(e => {
     const jour = e._d.getDate();
     const mois = e._d.toLocaleDateString('fr-FR', { month: 'short' }).replace('.', '');
     const annee = e._d.getFullYear();
@@ -1954,6 +1957,26 @@ function renderLeaderboard() {
 }
 
 let unsubNews = null;
+let newsShown = [];       // actualités (admin) actuellement dans le bandeau
+let lastTickerKey = null; // évite de relancer l'animation si rien n'a changé
+
+// Départs proposés récemment (7 derniers jours), encore à venir et visibles pour le membre connecté
+function departNewsItems() {
+  if (!currentUser) return [];
+  const now = Date.now();
+  return publicEvents
+    .filter(e => e.niveau && departVisible(e) && !departExpired(e))
+    .map(e => ({ ...e, _pub: (e.datePublication && e.datePublication.seconds) ? e.datePublication.seconds * 1000 : now }))
+    .filter(e => now - e._pub <= 7 * 86400000)
+    .sort((a, b) => b._pub - a._pub)
+    .slice(0, 5)
+    .map(e => {
+      const d = new Date(e.date + 'T00:00:00');
+      const jour = isNaN(d) ? '' : d.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }).replace('.', '');
+      const nom = String(e.titre || '').replace(/^Départ\s*:\s*/, '');
+      return { title: '🚴 Nouveau départ proposé', body: nom + ' · ' + jour + (e.heure ? ' à ' + e.heure : '') + ' · niveau ' + e.niveau + '/5' };
+    });
+}
 
 let newsItems = []; // [{id, title, body, seconds}] triées de la plus récente à la plus ancienne
 
@@ -1976,7 +1999,8 @@ function watchNews() {
       const key = n => (n.order !== null) ? n.order : 1e9 - n.seconds;
       items.sort((a, b) => key(a) - key(b));
       newsItems = items;
-      renderNews(items.slice(0, 10));
+      newsShown = items.slice(0, 10);
+      renderNews(newsShown);
       renderAdminNews();
     }, () => {
       const el = document.getElementById('news-ticker');
@@ -1990,9 +2014,11 @@ function renderNews(items) {
   const box = document.getElementById('news-ticker');
   const track = document.getElementById('news-ticker-track');
   if (!box || !track) return;
-  const clean = items.filter(n => (n.title || n.body));
-  if (!clean.length) { box.style.display = 'none'; track.innerHTML = ''; return; }
+  const clean = departNewsItems().concat(items).filter(n => (n.title || n.body));
+  if (!clean.length) { box.style.display = 'none'; track.innerHTML = ''; lastTickerKey = ''; return; }
   const one = clean.map(n => '<b>' + escHtml(n.title) + '</b>' + (n.body ? ' ' + escHtml(n.body) : '')).join(' &nbsp;•&nbsp; ');
+  if (one === lastTickerKey) return; // rien de nouveau : on ne relance pas le défilement
+  lastTickerKey = one;
   // le contenu est doublé pour une boucle sans coupure (l'animation défile de 50 %)
   track.innerHTML = '<span>' + one + '</span><span>' + one + '</span>';
   const chars = clean.reduce((n, a) => n + a.title.length + a.body.length + 6, 0);
