@@ -1813,8 +1813,10 @@ function renderEvents() {
     .filter(departVisible)
     .sort((a, b) => a._d - b._d);
   // Accueil : les départs collectifs (avec niveau) ont leur propre bloc ; « Prochain événement » ne garde que les autres
-  renderHomeDeparts(upcoming.filter(e => e.niveau).slice(0, 3)
-    .sort((a, b) => (departParticipantCount(b) - departParticipantCount(a)) || (a._d - b._d)));
+  // Du plus proche au plus lointain (date puis heure)
+  renderHomeDeparts(upcoming.filter(e => e.niveau)
+    .sort((a, b) => (a._d - b._d) || String(a.heure || '').localeCompare(String(b.heure || '')))
+    .slice(0, 3));
   // Les départs proposés (avec niveau) ne sont pas des événements : ils n'apparaissent pas dans la page Événements
   const evenements = upcoming.filter(e => !e.niveau);
   renderHomeNextEvent(evenements[0]);
