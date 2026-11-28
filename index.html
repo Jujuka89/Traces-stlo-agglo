@@ -273,8 +273,13 @@
   body.is-visitor #gallery-grid .gallery-thumb { filter: blur(14px) brightness(0.8); transform: scale(1.08); pointer-events: none; }
   body.is-visitor #gallery-grid .gallery-item { overflow: hidden; }
   body.is-visitor #gallery-grid .gallery-caption { filter: blur(5px); user-select: none; pointer-events: none; }
-  .gallery-ph { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; font-size: 28px; background: linear-gradient(135deg, hsl(var(--h) 35% 28%), hsl(calc(var(--h) + 40) 30% 18%)); filter: blur(7px); transform: scale(1.1); }
   .gallery-lock-icon { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 72px; line-height: 1; z-index: 10; pointer-events: none; filter: drop-shadow(0 4px 14px rgba(0,0,0,0.7)); }
+  /* Visiteur : cadenas centré + message à la place du classement et de la galerie */
+  .visitor-lock { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; z-index: 10; pointer-events: none; width: 90%; max-width: 360px; }
+  .visitor-lock .vl-icon { font-size: 72px; line-height: 1; filter: drop-shadow(0 4px 14px rgba(0,0,0,0.7)); }
+  .visitor-lock .vl-text { margin-top: 14px; font-family: "Space Grotesk", sans-serif; font-weight: 600; font-size: 17px; color: var(--text); text-shadow: 0 1px 4px rgba(0,0,0,0.8); }
+  body.is-visitor #leaderboard-sort, body.is-visitor #leaderboard-points-legend, body.is-visitor #leaderboard-list,
+  body.is-visitor #gallery-grid, body.is-visitor #leaderboard-view .page-sub, body.is-visitor #gallery-view .page-sub { display: none !important; }
   .trace-card .leaderboard-rank { margin-right: 6px; }
   .leaderboard-row {
     display: flex; align-items: center; gap: 12px; flex-wrap: wrap; background: var(--surface);
@@ -554,6 +559,7 @@
 <div id="leaderboard-view">
   <div class="content">
     <div class="page-title" style="margin-top:20px;">Classement</div>
+    <div class="visitor-only visitor-lock"><div class="vl-icon" aria-hidden="true">🔒</div><div class="vl-text">Inscrivez-vous pour voir le classement</div></div>
     <div class="page-sub">Choisissez comment classer les participants.</div>
     <select id="leaderboard-sort" style="width:100%; padding:11px 12px; border:1px solid var(--line); border-radius:8px; background:var(--surface-2); color:var(--text); font-family:'Inter',sans-serif; font-size:14px; margin-bottom:8px;">
       <option value="count">🏁 Parcours effectués</option>
@@ -589,7 +595,7 @@
   <div class="content">
     <div class="page-title" style="margin-top:20px;">Galerie</div>
     <div class="page-sub">Les photos partagées par les participants, tous parcours confondus.</div>
-    <div class="visitor-only gallery-lock-icon" aria-hidden="true">🔒</div>
+    <div class="visitor-only visitor-lock"><div class="vl-icon" aria-hidden="true">🔒</div><div class="vl-text">Inscrivez-vous pour voir les photos</div></div>
     <div id="gallery-grid" class="gallery-grid"><div style="color:var(--text-dim);">Chargement…</div></div>
   </div>
 </div>
@@ -1680,22 +1686,15 @@ function watchGallery() {
     // Visiteur sans droit de lecture : on affiche des vignettes floutées pour montrer que la galerie existe
     document.getElementById('gallery-grid').innerHTML = currentUser
       ? '<div style="color:var(--accent);">Erreur de chargement de la galerie : ' + e.code + '</div>'
-      : galleryPlaceholders(18);
+      : '';
   });
-}
-
-function galleryPlaceholders(n) {
-  const count = Math.min(Math.max(n, 6), 60);
-  return Array.from({ length: count }, (_, i) =>
-    '<div class="gallery-item"><div class="gallery-ph" style="--h:' + ((i * 47) % 360) + ';">📷</div></div>'
-  ).join('');
 }
 
 function renderGallery(items) {
   const grid = document.getElementById('gallery-grid');
   if (!currentUser) {
     // Visiteur : aucune vraie photo ni aucun nom n'est mis dans la page (le mode lecture ne peut rien révéler)
-    grid.innerHTML = galleryPlaceholders(items.length);
+    grid.innerHTML = '';
     return;
   }
   if (!items.length) {
