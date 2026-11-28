@@ -1,5 +1,7 @@
 Obligatoire :
 
+- Effectuer un parcours à la fois (un GPX par trace).
+
 - Respecter le sens de la trace.
 
 - Pour valider un parcours :
