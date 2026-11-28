@@ -1690,16 +1690,21 @@ function renderTraceDeparts() {
     const mois = e._d.toLocaleDateString('fr-FR', { month: 'short' }).replace('.', '');
     const meta = [e.lieu ? '📍 ' + escHtml(e.lieu) : '', e.niveau ? escHtml(levelText(e.niveau)) : ''].filter(Boolean).join(' · ');
     const parts = participations.filter(x => x.eventId === e._id);
+    // L'organisateur est toujours compté comme participant (même pour les départs créés avant cette règle)
+    if (e.proposeParUid && !parts.some(x => x.uid === e.proposeParUid)) parts.unshift({ uid: e.proposeParUid, nom: e.proposePar });
+    const isOrga = !!currentUser && e.proposeParUid === currentUser.uid;
     const mine = !!currentUser && parts.some(x => x.uid === currentUser.uid);
     const noms = parts.map(x => escHtml(x.nom || 'Anonyme')).join(', ');
-    return '<div class="event-card" data-depart="' + escHtml(e._id) + '" style="margin-bottom:8px; cursor:pointer;' + (mine ? ' border-color:var(--validated);' : '') + '">' +
+    return '<div class="event-card" style="margin-bottom:8px;' + (mine ? ' border-color:var(--validated);' : '') + '">' +
       '<div class="event-date"><div class="d">' + e._d.getDate() + '</div><div class="m">' + escHtml(mois) + '</div><div class="y">' + e._d.getFullYear() + '</div></div>' +
       '<div class="event-body"><div class="event-title">Départ' + (e.heure ? ' à ' + escHtml(e.heure) : '') + '</div>' +
       (meta ? '<div class="event-meta">' + meta + '</div>' : '') +
       (e.proposePar ? '<div class="event-desc">Proposé par ' + escHtml(e.proposePar) + '</div>' : '') +
       '<div class="event-desc" style="margin-top:6px;">👥 ' + parts.length + ' participant' + (parts.length > 1 ? 's' : '') + (noms ? ' : ' + noms : '') + '</div>' +
-      '<div style="margin-top:8px; font-size:13px; font-weight:600; color:' + (mine ? 'var(--validated)' : 'var(--accent)') + ';">' + (mine ? '✅ Je participe · toucher pour annuler' : '🙋 Toucher pour signaler ma participation') + '</div>' +
-      (currentUser && e.proposeParUid === currentUser.uid ? '<button type="button" class="btn btn-outline" data-cancel="' + escHtml(e._id) + '" style="margin-top:10px; width:auto; padding:6px 12px; font-size:13px;">🗑 Annuler mon départ</button>' : '') +
+      (isOrga
+        ? '<div style="margin-top:8px; font-size:13px; font-weight:600; color:var(--validated);">✅ Vous organisez ce départ</div>' +
+          '<button type="button" class="btn btn-outline" data-cancel="' + escHtml(e._id) + '" style="margin-top:8px; width:auto; padding:6px 12px; font-size:13px;">🗑 Annuler mon départ</button>'
+        : '<button type="button" class="btn ' + (mine ? 'btn-outline' : 'btn-primary') + '" data-join="' + escHtml(e._id) + '" style="margin-top:10px; width:auto; padding:8px 14px; font-size:13px;">' + (mine ? '✅ Je participe · me désinscrire' : '🙋 Je participe') + '</button>') +
       '</div></div>';
   }).join('');
 }
@@ -1745,10 +1750,10 @@ document.getElementById('trace-departs').addEventListener('click', async (ev) =>
     }
     return;
   }
-  const card = ev.target.closest('[data-depart]');
+  const card = ev.target.closest('[data-join]');
   if (!card) return;
   if (!currentUser) { showGate(); return; }
-  const eventId = card.dataset.depart;
+  const eventId = card.dataset.join;
   const ref = doc(db, 'participations', eventId + '_' + currentUser.uid);
   try {
     if (participations.some(x => x._id === eventId + '_' + currentUser.uid)) await deleteDoc(ref);
@@ -3436,7 +3441,8 @@ document.getElementById('depart-send').addEventListener('click', async () => {
   departStatus.className = 'msg'; departStatus.textContent = 'Envoi…';
   btn.disabled = true;
   try {
-    await setDoc(doc(collection(db, 'evenements')), {
+    const departRef = doc(collection(db, 'evenements'));
+    await setDoc(departRef, {
       titre: ('Départ : ' + trace.name).slice(0, 100),
       date, heure,
       lieu: note.slice(0, 120),
@@ -3447,6 +3453,12 @@ document.getElementById('depart-send').addEventListener('click', async () => {
       proposeParUid: currentUser.uid,
       datePublication: serverTimestamp()
     });
+    // L'organisateur participe d'office à son départ
+    try {
+      await setDoc(doc(db, 'participations', departRef.id + '_' + currentUser.uid), {
+        eventId: departRef.id, uid: currentUser.uid, nom: currentUser.displayName || currentUser.email || 'Anonyme', date: serverTimestamp()
+      });
+    } catch (e2) { /* non bloquant : l'organisateur est de toute façon affiché comme participant */ }
     departStatus.className = 'msg ok'; departStatus.textContent = 'Votre départ est publié dans les Événements !';
     setTimeout(closeDepartModal, 1600);
   } catch (e) {
