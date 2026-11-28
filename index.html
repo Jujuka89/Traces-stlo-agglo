@@ -796,16 +796,19 @@
   <div style="background:var(--surface); border:1px solid var(--accent); border-radius:16px; padding:26px; max-width:400px; width:100%; max-height:88vh; overflow-y:auto; box-shadow:0 20px 50px rgba(0,0,0,0.5);">
     <div style="font-family:'Space Grotesk',sans-serif; font-size:20px; font-weight:700; margin-bottom:4px; color:var(--text);">📅 Proposer un départ</div>
     <div id="depart-trace" style="font-size:13px; color:var(--accent); font-weight:600; margin-bottom:6px;"></div>
-    <div style="font-size:13px; color:var(--text-dim); margin-bottom:16px; line-height:1.5;">Proposez une sortie collective sur ce parcours. Votre proposition sera relue par l'organisateur avant d'être publiée dans les événements.</div>
+    <div style="font-size:13px; color:var(--text-dim); margin-bottom:16px; line-height:1.5;">Proposez une sortie collective sur ce parcours. Elle sera publiée tout de suite dans les Événements.</div>
     <div class="ev-row">
       <div><label class="ev-label" for="depart-date">Date *</label><input type="date" id="depart-date"></div>
       <div><label class="ev-label" for="depart-time">Heure *</label><input type="time" id="depart-time"></div>
     </div>
+    <label class="ev-label" for="depart-level">Niveau *</label>
+    <select id="depart-level" style="width:100%; box-sizing:border-box; padding:12px 14px; border:1px solid var(--line); border-radius:8px; font-size:14px; margin-bottom:6px; font-family:'Inter',sans-serif; background:var(--surface-2); color:var(--text);"></select>
+    <div id="depart-level-detail" style="font-size:12px; color:var(--text-dim); line-height:1.5; margin-bottom:12px; min-height:18px;"></div>
     <label class="ev-label" for="depart-note">Lieu de rendez-vous, précisions (facultatif)</label>
     <input type="text" id="depart-note" maxlength="200" placeholder="Ex : parking de la mairie, niveau tranquille">
     <div style="display:flex; gap:8px; margin-top:6px;">
       <button class="btn btn-grey" id="depart-cancel" type="button" style="flex:1;">Annuler</button>
-      <button class="btn btn-primary" id="depart-send" type="button" style="flex:1;">Envoyer</button>
+      <button class="btn btn-primary" id="depart-send" type="button" style="flex:1;">Publier</button>
     </div>
     <div class="msg" id="depart-status"></div>
   </div>
@@ -1056,7 +1059,7 @@ function watchAdminProposals() {
   });
 }
 function adminCardHtml(e, pending) {
-  const meta = [e.date ? '📅 ' + escHtml(e.date) : '', e.heure ? '🕘 ' + escHtml(e.heure) : '', e.lieu ? '📍 ' + escHtml(e.lieu) : ''].filter(Boolean).join(' · ');
+  const meta = [e.date ? '📅 ' + escHtml(e.date) : '', e.heure ? '🕘 ' + escHtml(e.heure) : '', e.lieu ? '📍 ' + escHtml(e.lieu) : '', e.niveau ? escHtml(levelText(e.niveau)) : ''].filter(Boolean).join(' · ');
   const aff = safeUrl(e.affiche, true);
   const lien = safeUrl(e.lien, false);
   return '<div class="admin-card' + (pending ? ' is-pending' : '') + '">' +
@@ -1529,6 +1532,24 @@ document.getElementById('admin-view').addEventListener('click', async (ev) => {
    Les événements passés disparaissent automatiquement de la page. */
 const EVENEMENTS = [];
 
+/* Niveaux des départs proposés (liste déroulante de la fiche d'un parcours) */
+const DEPART_LEVELS = [
+  { n: 1, name: 'Découverte', short: 'chemins roulants, rythme tranquille, tout public',
+    detail: 'Tout public : débutants, familles, reprise. Parcours plat ou presque, chemins larges et roulants, distance courte (jusqu\'à ~20 km), allure très calme avec des pauses.' },
+  { n: 2, name: 'Facile', short: 'quelques bosses, allure modérée',
+    detail: 'Pour qui roule déjà un peu. ~20 à 30 km, quelques côtes courtes, aucun passage technique, allure modérée où l\'on peut discuter.' },
+  { n: 3, name: 'Intermédiaire', short: 'dénivelé modéré, quelques passages techniques',
+    detail: 'Vététiste régulier. ~30 à 45 km, dénivelé modéré, quelques passages techniques simples (racines, pierres, descentes), bonne condition physique conseillée.' },
+  { n: 4, name: 'Sportif', short: 'rythme soutenu, sentiers techniques',
+    detail: 'Bon niveau. ~45 à 60 km ou dénivelé marqué, sentiers techniques et descentes engagées, allure soutenue, très bonne condition physique.' },
+  { n: 5, name: 'Expert', short: 'long, très physique et technique',
+    detail: 'Très bon niveau uniquement. 60 km et plus ou gros dénivelé, passages très techniques, allure rapide, grande autonomie (eau, réparation).' }
+];
+function levelText(n) {
+  const l = DEPART_LEVELS.find(x => x.n === Number(n));
+  return l ? '🚵 Niveau ' + l.n + '/5 · ' + l.name : '';
+}
+
 function escHtml(str) {
   return String(str).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
@@ -1539,7 +1560,7 @@ function renderHomeNextEvent(e) {
   const jour = e._d.getDate();
   const mois = e._d.toLocaleDateString('fr-FR', { month: 'short' }).replace('.', '');
   const annee = e._d.getFullYear();
-  const meta = [e.heure ? '🕘 ' + escHtml(e.heure) : '', e.lieu ? '📍 ' + escHtml(e.lieu) : ''].filter(Boolean).join(' · ');
+  const meta = [e.heure ? '🕘 ' + escHtml(e.heure) : '', e.lieu ? '📍 ' + escHtml(e.lieu) : '', e.niveau ? escHtml(levelText(e.niveau)) : ''].filter(Boolean).join(' · ');
   box.innerHTML = '<div class="event-card" style="margin-bottom:0;">' +
     '<div class="event-date"><div class="d">' + jour + '</div><div class="m">' + escHtml(mois) + '</div><div class="y">' + annee + '</div></div>' +
     '<div class="event-body"><div class="event-title">' + escHtml(e.titre) + '</div>' +
@@ -1565,7 +1586,7 @@ function renderEvents() {
     const jour = e._d.getDate();
     const mois = e._d.toLocaleDateString('fr-FR', { month: 'short' }).replace('.', '');
     const annee = e._d.getFullYear();
-    const meta = [e.heure ? '🕘 ' + escHtml(e.heure) : '', e.lieu ? '📍 ' + escHtml(e.lieu) : ''].filter(Boolean).join(' · ');
+    const meta = [e.heure ? '🕘 ' + escHtml(e.heure) : '', e.lieu ? '📍 ' + escHtml(e.lieu) : '', e.niveau ? escHtml(levelText(e.niveau)) : ''].filter(Boolean).join(' · ');
     return '<div class="event-card">' +
       '<div class="event-date"><div class="d">' + jour + '</div><div class="m">' + escHtml(mois) + '</div><div class="y">' + annee + '</div></div>' +
       '<div class="event-body">' +
@@ -3149,10 +3170,21 @@ document.getElementById('gpx-share').addEventListener('click', async (e) => {
 });
 
 /* ---------- PROPOSER UN DÉPART (depuis la fiche d'un parcours) ----------
-   La proposition est enregistrée comme une proposition d'événement : l'administrateur la relit puis la publie. */
+   Le départ est publié directement dans la collection « evenements » (pas de validation) ; l'admin peut le retirer. */
 const departModal = document.getElementById('depart-modal');
 const departStatus = document.getElementById('depart-status');
 function closeDepartModal() { departModal.style.display = 'none'; }
+const departLevelSel = document.getElementById('depart-level');
+function fillDepartLevels() {
+  departLevelSel.innerHTML = '<option value="">Choisir un niveau…</option>' +
+    DEPART_LEVELS.map(l => '<option value="' + l.n + '">' + l.n + ' – ' + escHtml(l.name) + ' : ' + escHtml(l.short) + '</option>').join('');
+  document.getElementById('depart-level-detail').textContent = '';
+}
+fillDepartLevels();
+departLevelSel.addEventListener('change', () => {
+  const l = DEPART_LEVELS.find(x => x.n === Number(departLevelSel.value));
+  document.getElementById('depart-level-detail').textContent = l ? l.detail : '';
+});
 document.getElementById('propose-depart-btn').addEventListener('click', () => {
   if (!currentUser) { showGate(); return; }
   const trace = TRACES[currentTraceId];
@@ -3162,6 +3194,7 @@ document.getElementById('propose-depart-btn').addEventListener('click', () => {
   d.value = ''; d.min = new Date().toISOString().slice(0, 10);
   document.getElementById('depart-time').value = '';
   document.getElementById('depart-note').value = '';
+  fillDepartLevels();
   departStatus.textContent = '';
   document.getElementById('depart-send').disabled = false;
   departModal.style.display = 'flex';
@@ -3175,22 +3208,23 @@ document.getElementById('depart-send').addEventListener('click', async () => {
   const date = document.getElementById('depart-date').value;
   const heure = document.getElementById('depart-time').value;
   const note = document.getElementById('depart-note').value.trim();
-  if (!date || !heure) { departStatus.className = 'msg err'; departStatus.textContent = 'La date et l\'heure sont obligatoires.'; return; }
+  const niveau = parseInt(departLevelSel.value, 10);
+  if (!date || !heure || !niveau) { departStatus.className = 'msg err'; departStatus.textContent = 'La date, l\'heure et le niveau sont obligatoires.'; return; }
   departStatus.className = 'msg'; departStatus.textContent = 'Envoi…';
   btn.disabled = true;
   try {
-    await setDoc(doc(collection(db, 'evenements_proposes')), {
+    await setDoc(doc(collection(db, 'evenements')), {
       titre: ('Départ : ' + trace.name).slice(0, 100),
       date, heure,
       lieu: note.slice(0, 120),
-      description: 'Sortie proposée sur le parcours « ' + trace.name + ' » (' + trace.stats.distance_km + ' km).' + (note ? '\n' + note : ''),
+      description: 'Sortie proposée sur le parcours « ' + trace.name + ' » (' + trace.stats.distance_km + ' km) · ' + levelText(niveau).replace('🚵 ', '') + '.' + (note ? '\n' + note : ''),
       lien: '',
+      niveau,
       proposePar: currentUser.displayName || currentUser.email,
       proposeParUid: currentUser.uid,
-      statut: 'en_attente',
-      dateProposition: serverTimestamp()
+      datePublication: serverTimestamp()
     });
-    departStatus.className = 'msg ok'; departStatus.textContent = 'Merci ! Votre proposition de départ a bien été envoyée.';
+    departStatus.className = 'msg ok'; departStatus.textContent = 'Votre départ est publié dans les Événements !';
     setTimeout(closeDepartModal, 1600);
   } catch (e) {
     departStatus.className = 'msg err'; departStatus.textContent = 'Erreur : ' + (e.code || e.message);
