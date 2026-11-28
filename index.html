@@ -525,6 +525,10 @@
         </div>
         <div class="leaderboard-row" style="justify-content:space-around; text-align:center; margin-bottom:0; background:var(--surface); border:1px solid var(--line); border-left:3px solid var(--accent); border-radius:8px; padding:12px 14px;">
           <div>
+            <div style="font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:22px; color:var(--text);">✍️ <span id="stat-inscrits">--</span></div>
+            <div style="font-size:12px; color:var(--text-dim);">inscrits</div>
+          </div>
+          <div>
             <div style="font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:22px; color:var(--text);">🚵 <span id="stat-participants">--</span></div>
             <div style="font-size:12px; color:var(--text-dim);">participants</div>
           </div>
@@ -1034,6 +1038,7 @@ function renderAdminPublished() {
    La liste vient du document users/{uid} (nom, e-mail), complétée par les participants
    connus via leurs validations. Supprimer = effacer ses données du site (profil, validations, notes). */
 let adminUsers = {};
+let lastSyncedInscrits = null;
 let unsubAdminUsers = null;
 function watchAdminUsers() {
   if (unsubAdminUsers) return;
@@ -1058,6 +1063,14 @@ function renderAdminUsers() {
   const list = Object.values(all)
     .filter(u => !q || (u.nom + ' ' + u.email).toLowerCase().includes(q))
     .sort((a, b) => (a.nom || '~').localeCompare(b.nom || '~', 'fr', { sensitivity: 'base' }));
+  // Resynchronise le compteur public « inscrits » avec le nombre réel de profils (admin uniquement)
+  if (isAdmin()) {
+    const realCount = Object.keys(adminUsers).length;
+    if (realCount && realCount !== lastSyncedInscrits) {
+      lastSyncedInscrits = realCount;
+      setDoc(doc(db, 'stats', 'site'), { inscrits: realCount }, { merge: true }).catch(() => {});
+    }
+  }
   document.getElementById('admin-users-count').textContent = Object.keys(all).length ? '(' + Object.keys(all).length + ')' : '';
   box.innerHTML = list.length ? list.map(u => {
     const nb = participantsIndex && participantsIndex[u.uid] ? participantsIndex[u.uid].entries.length : 0;
@@ -1737,6 +1750,9 @@ function watchSiteStats() {
         const visits = (snap.exists() && typeof snap.data().visits === 'number') ? snap.data().visits : 0;
         const el = document.getElementById('footer-visits');
         if (el) el.textContent = visits;
+        const ins = (snap.exists() && typeof snap.data().inscrits === 'number') ? snap.data().inscrits : null;
+        const elIns = document.getElementById('stat-inscrits');
+        if (elIns && ins !== null) elIns.textContent = ins;
       } catch (e) { /* ignoré */ }
     }, () => { /* erreur de lecture ignorée, le compteur reste sur -- */ });
   } catch (e) { /* ignoré */ }
@@ -3035,6 +3051,7 @@ document.getElementById('gate-signup').addEventListener('click', async () => {
     const cred = await createUserWithEmailAndPassword(auth, email, pwd);
     await updateProfile(cred.user, { displayName: name });
     setDoc(doc(db, 'users', cred.user.uid), { nom: name, email: cred.user.email, dateInscription: serverTimestamp() }, { merge: true }).catch(() => {});
+    setDoc(doc(db, 'stats', 'site'), { inscrits: increment(1) }, { merge: true }).catch(() => {});
   } catch (e) {
     justSignedUp = false; // échec de l'inscription : on annule le marqueur
     gateMsg.className = 'msg err'; gateMsg.textContent = errFr(e.code);
