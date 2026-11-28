@@ -161,6 +161,14 @@
   .apm-row .apm-name { font-weight: 600; font-size: 13.5px; color: var(--text); }
   .apm-row .apm-meta { font-size: 11.5px; color: var(--text-dim); margin-top: 2px; }
   .apm-row .btn { width: auto; flex: none; padding: 7px 10px; font-size: 12px; }
+  #depart-modal input[type="date"], #depart-modal input[type="time"] {
+    width: 100%; box-sizing: border-box; padding: 12px 14px; border: 1px solid var(--line);
+    border-radius: 8px; font-size: 14px; margin-bottom: 10px; font-family: "Inter", sans-serif;
+    background: var(--surface-2); color: var(--text); color-scheme: dark;
+  }
+  #depart-modal input:focus { outline: none; border-color: var(--accent); }
+  .gpx-actions-row { display: flex; gap: 8px; margin-top: 12px; }
+  .gpx-actions-row > * { flex: 1; width: auto; min-width: 0; margin: 0; padding: 11px 8px; font-family: "Inter", sans-serif; font-size: 14px; cursor: pointer; }
   #nav-admin-link { display: none; color: var(--accent) !important; }
   #events-view { display: none; }
   #events-view.has-header .content { padding-top: 136px; padding-bottom: 70px; }
@@ -743,7 +751,10 @@
       <div id="elev-legend" style="display:flex; flex-wrap:wrap; gap:10px; margin-top:10px; font-size:11px; color:var(--text-dim);"></div>
     </div>
 
-    <a class="btn-outline" id="gpx-download" download style="margin-top:12px;">⬇ Télécharger le GPX</a>
+    <div class="gpx-actions-row">
+      <a class="btn-outline" id="gpx-download" download>⬇ Télécharger le GPX</a>
+      <button class="btn btn-outline" id="propose-depart-btn" type="button">📅 Proposer un départ</button>
+    </div>
     <a class="btn-outline" id="gpx-visugpx" href="https://www.visugpx.com/editgpx/" target="_blank" rel="noopener noreferrer" style="margin-top:8px;">🗺️ Ouvrir dans VisuGPX</a>
     <a class="btn-outline" id="gpx-share" href="#" style="margin-top:8px; display:none;">📲 Ouvrir dans une appli</a>
     <div class="msg" id="gpx-open-msg" style="color:var(--text-dim); margin-top:8px;"></div>
@@ -778,6 +789,25 @@
   <div style="background:var(--surface); border:1px solid var(--accent); border-radius:16px; padding:24px; max-width:560px; width:100%; max-height:88vh; overflow-y:auto; box-shadow:0 20px 50px rgba(0,0,0,0.5);">
     <div id="apm-body"></div>
     <button class="btn btn-grey" id="apm-close" type="button" style="width:100%; margin-top:14px;">Fermer</button>
+  </div>
+</div>
+
+<div id="depart-modal" style="display:none; position:fixed; inset:0; background:rgba(8,9,11,0.9); z-index:3650; align-items:center; justify-content:center; padding:20px; box-sizing:border-box;">
+  <div style="background:var(--surface); border:1px solid var(--accent); border-radius:16px; padding:26px; max-width:400px; width:100%; max-height:88vh; overflow-y:auto; box-shadow:0 20px 50px rgba(0,0,0,0.5);">
+    <div style="font-family:'Space Grotesk',sans-serif; font-size:20px; font-weight:700; margin-bottom:4px; color:var(--text);">📅 Proposer un départ</div>
+    <div id="depart-trace" style="font-size:13px; color:var(--accent); font-weight:600; margin-bottom:6px;"></div>
+    <div style="font-size:13px; color:var(--text-dim); margin-bottom:16px; line-height:1.5;">Proposez une sortie collective sur ce parcours. Votre proposition sera relue par l'organisateur avant d'être publiée dans les événements.</div>
+    <div class="ev-row">
+      <div><label class="ev-label" for="depart-date">Date *</label><input type="date" id="depart-date"></div>
+      <div><label class="ev-label" for="depart-time">Heure *</label><input type="time" id="depart-time"></div>
+    </div>
+    <label class="ev-label" for="depart-note">Lieu de rendez-vous, précisions (facultatif)</label>
+    <input type="text" id="depart-note" maxlength="200" placeholder="Ex : parking de la mairie, niveau tranquille">
+    <div style="display:flex; gap:8px; margin-top:6px;">
+      <button class="btn btn-grey" id="depart-cancel" type="button" style="flex:1;">Annuler</button>
+      <button class="btn btn-primary" id="depart-send" type="button" style="flex:1;">Envoyer</button>
+    </div>
+    <div class="msg" id="depart-status"></div>
   </div>
 </div>
 
@@ -3115,6 +3145,56 @@ document.getElementById('gpx-share').addEventListener('click', async (e) => {
     await navigator.share({ files: [file], title: trace.name });
   } catch (err) {
     if (err && err.name !== 'AbortError') { msg.className = 'msg err'; msg.textContent = 'Partage impossible sur cet appareil : utilisez le téléchargement.'; }
+  }
+});
+
+/* ---------- PROPOSER UN DÉPART (depuis la fiche d'un parcours) ----------
+   La proposition est enregistrée comme une proposition d'événement : l'administrateur la relit puis la publie. */
+const departModal = document.getElementById('depart-modal');
+const departStatus = document.getElementById('depart-status');
+function closeDepartModal() { departModal.style.display = 'none'; }
+document.getElementById('propose-depart-btn').addEventListener('click', () => {
+  if (!currentUser) { showGate(); return; }
+  const trace = TRACES[currentTraceId];
+  if (!trace) return;
+  document.getElementById('depart-trace').textContent = trace.name + ' · ' + trace.stats.distance_km + ' km';
+  const d = document.getElementById('depart-date');
+  d.value = ''; d.min = new Date().toISOString().slice(0, 10);
+  document.getElementById('depart-time').value = '';
+  document.getElementById('depart-note').value = '';
+  departStatus.textContent = '';
+  document.getElementById('depart-send').disabled = false;
+  departModal.style.display = 'flex';
+});
+document.getElementById('depart-cancel').addEventListener('click', closeDepartModal);
+departModal.addEventListener('click', (e) => { if (e.target === departModal) closeDepartModal(); });
+document.getElementById('depart-send').addEventListener('click', async () => {
+  const btn = document.getElementById('depart-send');
+  const trace = TRACES[currentTraceId];
+  if (!currentUser || !trace) return;
+  const date = document.getElementById('depart-date').value;
+  const heure = document.getElementById('depart-time').value;
+  const note = document.getElementById('depart-note').value.trim();
+  if (!date || !heure) { departStatus.className = 'msg err'; departStatus.textContent = 'La date et l\'heure sont obligatoires.'; return; }
+  departStatus.className = 'msg'; departStatus.textContent = 'Envoi…';
+  btn.disabled = true;
+  try {
+    await setDoc(doc(collection(db, 'evenements_proposes')), {
+      titre: ('Départ : ' + trace.name).slice(0, 100),
+      date, heure,
+      lieu: note.slice(0, 120),
+      description: 'Sortie proposée sur le parcours « ' + trace.name + ' » (' + trace.stats.distance_km + ' km).' + (note ? '\n' + note : ''),
+      lien: '',
+      proposePar: currentUser.displayName || currentUser.email,
+      proposeParUid: currentUser.uid,
+      statut: 'en_attente',
+      dateProposition: serverTimestamp()
+    });
+    departStatus.className = 'msg ok'; departStatus.textContent = 'Merci ! Votre proposition de départ a bien été envoyée.';
+    setTimeout(closeDepartModal, 1600);
+  } catch (e) {
+    departStatus.className = 'msg err'; departStatus.textContent = 'Erreur : ' + (e.code || e.message);
+    btn.disabled = false;
   }
 });
 
