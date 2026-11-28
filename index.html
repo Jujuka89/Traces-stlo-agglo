@@ -762,6 +762,9 @@
     <a class="btn-outline" id="gpx-share" href="#" style="margin-top:8px; display:none;">📲 Ouvrir dans une appli</a>
     <div class="msg" id="gpx-open-msg" style="color:var(--text-dim); margin-top:8px;"></div>
 
+    <div class="section-title">🚴 Départs proposés</div>
+    <div id="trace-departs"></div>
+
     <div class="section-title">Valider mon parcours</div>
     <div class="chart-card">
       <label style="font-size:13px; color:var(--text-dim); display:block; margin-bottom:8px;">Votre trace GPX (reconnaissance auto. à partir de 95% du circuit)</label>
@@ -1045,6 +1048,7 @@ function watchPublicEvents() {
     publicEvents = [];
     snap.forEach(d => publicEvents.push({ ...d.data(), _id: d.id, _fromDb: true }));
     renderEvents();
+    renderTraceDeparts();
     if (isAdmin()) renderAdminPublished();
   }, () => { /* règles pas encore en place : on affiche seulement la liste du fichier */ });
 }
@@ -1589,6 +1593,31 @@ function renderHomeDeparts(list) {
 }
 document.getElementById('home-next-event').addEventListener('click', () => showEvents());
 document.getElementById('home-departs').addEventListener('click', () => showEvents());
+
+// Départs collectifs proposés pour le parcours ouvert (repérés par leur titre « Départ : nom du parcours »)
+function renderTraceDeparts() {
+  const box = document.getElementById('trace-departs');
+  if (!box) return;
+  const trace = TRACES[currentTraceId];
+  if (!trace) { box.innerHTML = ''; return; }
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const list = publicEvents
+    .filter(e => e.niveau && e.titre === ('Départ : ' + trace.name).slice(0, 100))
+    .map(e => ({ ...e, _d: new Date(e.date + 'T00:00:00') }))
+    .filter(e => !isNaN(e._d) && e._d >= today)
+    .sort((a, b) => (a._d - b._d) || String(a.heure).localeCompare(String(b.heure)));
+  if (!list.length) { box.innerHTML = '<div style="color:var(--text-dim); font-size:13px; margin-bottom:6px;">Aucun départ proposé pour ce parcours pour le moment.</div>'; return; }
+  box.innerHTML = list.map(e => {
+    const mois = e._d.toLocaleDateString('fr-FR', { month: 'short' }).replace('.', '');
+    const meta = [e.lieu ? '📍 ' + escHtml(e.lieu) : '', e.niveau ? escHtml(levelText(e.niveau)) : ''].filter(Boolean).join(' · ');
+    return '<div class="event-card" style="margin-bottom:8px;">' +
+      '<div class="event-date"><div class="d">' + e._d.getDate() + '</div><div class="m">' + escHtml(mois) + '</div><div class="y">' + e._d.getFullYear() + '</div></div>' +
+      '<div class="event-body"><div class="event-title">Départ' + (e.heure ? ' à ' + escHtml(e.heure) : '') + '</div>' +
+      (meta ? '<div class="event-meta">' + meta + '</div>' : '') +
+      (e.proposePar ? '<div class="event-desc">Proposé par ' + escHtml(e.proposePar) + '</div>' : '') +
+      '</div></div>';
+  }).join('');
+}
 
 function renderEvents() {
   const list = document.getElementById('events-list');
@@ -3093,6 +3122,7 @@ function openTrace(id) {
   myVoteStatus.textContent = '';
   initOrUpdateMap(trace);
   fillDetail(trace);
+  renderTraceDeparts();
   drawChart(trace);
   watchTraceData(id);
   Promise.all([loadMyValidation(id), loadMyVote(id)]).then(() => maybeShowVoteModal());
