@@ -796,12 +796,12 @@
   <div style="background:var(--surface); border:1px solid var(--accent); border-radius:16px; padding:26px; max-width:400px; width:100%; max-height:88vh; overflow-y:auto; box-shadow:0 20px 50px rgba(0,0,0,0.5);">
     <div style="font-family:'Space Grotesk',sans-serif; font-size:20px; font-weight:700; margin-bottom:4px; color:var(--text);">📅 Proposer un départ</div>
     <div id="depart-trace" style="font-size:13px; color:var(--accent); font-weight:600; margin-bottom:6px;"></div>
-    <div style="font-size:13px; color:var(--text-dim); margin-bottom:16px; line-height:1.5;">Proposez une sortie collective sur ce parcours. Elle sera publiée tout de suite dans les Événements.</div>
+    <div style="font-size:13px; color:var(--text-dim); margin-bottom:16px; line-height:1.5;">Proposez une sortie collective sur ce parcours et indiquez votre niveau, pour que les autres voient si la sortie leur convient. Elle sera publiée tout de suite dans les Événements.</div>
     <div class="ev-row">
       <div><label class="ev-label" for="depart-date">Date *</label><input type="date" id="depart-date"></div>
       <div><label class="ev-label" for="depart-time">Heure *</label><input type="time" id="depart-time"></div>
     </div>
-    <label class="ev-label" for="depart-level">Niveau *</label>
+    <label class="ev-label" for="depart-level">Votre niveau *</label>
     <select id="depart-level" style="width:100%; box-sizing:border-box; padding:12px 14px; border:1px solid var(--line); border-radius:8px; font-size:14px; margin-bottom:6px; font-family:'Inter',sans-serif; background:var(--surface-2); color:var(--text);"></select>
     <div id="depart-level-detail" style="font-size:12px; color:var(--text-dim); line-height:1.5; margin-bottom:12px; min-height:18px;"></div>
     <label class="ev-label" for="depart-note">Lieu de rendez-vous, précisions (facultatif)</label>
@@ -1532,22 +1532,22 @@ document.getElementById('admin-view').addEventListener('click', async (ev) => {
    Les événements passés disparaissent automatiquement de la page. */
 const EVENEMENTS = [];
 
-/* Niveaux des départs proposés (liste déroulante de la fiche d'un parcours) */
+/* Niveau de la personne qui propose le départ (liste déroulante de la fiche d'un parcours) */
 const DEPART_LEVELS = [
-  { n: 1, name: 'Découverte', short: 'chemins roulants, rythme tranquille, tout public',
-    detail: 'Tout public : débutants, familles, reprise. Parcours plat ou presque, chemins larges et roulants, distance courte (jusqu\'à ~20 km), allure très calme avec des pauses.' },
-  { n: 2, name: 'Facile', short: 'quelques bosses, allure modérée',
-    detail: 'Pour qui roule déjà un peu. ~20 à 30 km, quelques côtes courtes, aucun passage technique, allure modérée où l\'on peut discuter.' },
-  { n: 3, name: 'Intermédiaire', short: 'dénivelé modéré, quelques passages techniques',
-    detail: 'Vététiste régulier. ~30 à 45 km, dénivelé modéré, quelques passages techniques simples (racines, pierres, descentes), bonne condition physique conseillée.' },
-  { n: 4, name: 'Sportif', short: 'rythme soutenu, sentiers techniques',
-    detail: 'Bon niveau. ~45 à 60 km ou dénivelé marqué, sentiers techniques et descentes engagées, allure soutenue, très bonne condition physique.' },
-  { n: 5, name: 'Expert', short: 'long, très physique et technique',
-    detail: 'Très bon niveau uniquement. 60 km et plus ou gros dénivelé, passages très techniques, allure rapide, grande autonomie (eau, réparation).' }
+  { n: 1, name: 'Débutant', short: 'je roule rarement, allure tranquille',
+    detail: 'Je roule rarement ou je reprends. À l\'aise sur chemins plats et roulants, allure très calme, sorties courtes (jusqu\'à ~20 km) avec des pauses.' },
+  { n: 2, name: 'Initié', short: 'je roule de temps en temps, allure modérée',
+    detail: 'Je roule de temps en temps. Je tiens ~20 à 30 km à allure modérée, je grimpe de petites côtes, mais je préfère éviter les passages techniques.' },
+  { n: 3, name: 'Régulier', short: 'je roule souvent, à l\'aise sur dénivelé modéré',
+    detail: 'Je roule régulièrement. Je tiens ~30 à 45 km avec un dénivelé modéré, à l\'aise sur les passages techniques simples (racines, pierres, descentes).' },
+  { n: 4, name: 'Confirmé', short: 'très bonne condition, allure soutenue',
+    detail: 'Je roule très souvent. Je tiens ~45 à 60 km ou un gros dénivelé à allure soutenue, à l\'aise sur sentiers techniques et descentes engagées.' },
+  { n: 5, name: 'Expert', short: 'pratique intensive, allure rapide',
+    detail: 'Pratique intensive ou compétition. Très à l\'aise partout (technique, longues distances, gros dénivelé), allure rapide, autonome en cas de pépin mécanique.' }
 ];
 function levelText(n) {
   const l = DEPART_LEVELS.find(x => x.n === Number(n));
-  return l ? '🚵 Niveau ' + l.n + '/5 · ' + l.name : '';
+  return l ? '🚵 Niveau du proposant : ' + l.n + '/5 · ' + l.name : '';
 }
 
 function escHtml(str) {
@@ -3176,7 +3176,7 @@ const departStatus = document.getElementById('depart-status');
 function closeDepartModal() { departModal.style.display = 'none'; }
 const departLevelSel = document.getElementById('depart-level');
 function fillDepartLevels() {
-  departLevelSel.innerHTML = '<option value="">Choisir un niveau…</option>' +
+  departLevelSel.innerHTML = '<option value="">Choisir mon niveau…</option>' +
     DEPART_LEVELS.map(l => '<option value="' + l.n + '">' + l.n + ' – ' + escHtml(l.name) + ' : ' + escHtml(l.short) + '</option>').join('');
   document.getElementById('depart-level-detail').textContent = '';
 }
@@ -3209,7 +3209,7 @@ document.getElementById('depart-send').addEventListener('click', async () => {
   const heure = document.getElementById('depart-time').value;
   const note = document.getElementById('depart-note').value.trim();
   const niveau = parseInt(departLevelSel.value, 10);
-  if (!date || !heure || !niveau) { departStatus.className = 'msg err'; departStatus.textContent = 'La date, l\'heure et le niveau sont obligatoires.'; return; }
+  if (!date || !heure || !niveau) { departStatus.className = 'msg err'; departStatus.textContent = 'La date, l\'heure et votre niveau sont obligatoires.'; return; }
   departStatus.className = 'msg'; departStatus.textContent = 'Envoi…';
   btn.disabled = true;
   try {
@@ -3217,7 +3217,7 @@ document.getElementById('depart-send').addEventListener('click', async () => {
       titre: ('Départ : ' + trace.name).slice(0, 100),
       date, heure,
       lieu: note.slice(0, 120),
-      description: 'Sortie proposée sur le parcours « ' + trace.name + ' » (' + trace.stats.distance_km + ' km) · ' + levelText(niveau).replace('🚵 ', '') + '.' + (note ? '\n' + note : ''),
+      description: 'Sortie proposée sur le parcours « ' + trace.name + ' » (' + trace.stats.distance_km + ' km) par un vététiste de niveau ' + niveau + '/5 (' + DEPART_LEVELS[niveau - 1].name + ').' + (note ? '\n' + note : ''),
       lien: '',
       niveau,
       proposePar: currentUser.displayName || currentUser.email,
