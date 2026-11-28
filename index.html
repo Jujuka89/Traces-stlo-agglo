@@ -1075,12 +1075,18 @@ let unsubPublicEvents = null;
    (identifiant « idDuDépart_uidParticipant »). */
 let participations = [];
 let unsubParticipations = null;
+function departParticipantCount(e) {
+  const uids = new Set(participations.filter(x => x.eventId === e._id).map(x => x.uid));
+  if (e.proposeParUid) uids.add(e.proposeParUid);
+  return uids.size;
+}
 function watchParticipations() {
   if (unsubParticipations) return;
   unsubParticipations = onSnapshot(collection(db, 'participations'), (snap) => {
     participations = [];
     snap.forEach(d => participations.push({ ...d.data(), _id: d.id }));
     renderTraceDeparts();
+    try { renderEvents(); } catch (e) {}
   }, () => { unsubParticipations = null; /* règles pas encore en place : pas de participations affichées */ });
 }
 
@@ -1654,7 +1660,8 @@ function renderHomeDeparts(list) {
   box.innerHTML = list.map(e => {
     const mois = e._d.toLocaleDateString('fr-FR', { month: 'short' }).replace('.', '');
     const nom = String(e.titre || '').replace(/^Départ\s*:\s*/, '');
-    const meta = [e.heure ? '🕘 ' + escHtml(e.heure) : '', e.lieu ? '📍 ' + escHtml(e.lieu) : '', e.niveau ? escHtml(levelText(e.niveau)) : ''].filter(Boolean).join(' · ');
+    const nbPart = departParticipantCount(e);
+    const meta = [e.heure ? '🕘 ' + escHtml(e.heure) : '', e.lieu ? '📍 ' + escHtml(e.lieu) : '', e.niveau ? escHtml(levelText(e.niveau)) : '', '👥 ' + nbPart].filter(Boolean).join(' · ');
     const id = departTraceId(e);
     return '<div class="event-card" ' + (id ? 'data-trace="' + escHtml(id) + '" ' : '') + 'style="margin-bottom:6px; padding:8px 12px; gap:10px; align-items:center;">' +
       '<div class="event-date" style="width:46px; padding:5px 0; align-self:center;"><div class="d" style="font-size:18px;">' + e._d.getDate() + '</div><div class="m" style="margin-top:2px;">' + escHtml(mois) + '</div></div>' +
@@ -1799,7 +1806,8 @@ function renderEvents() {
     .filter(departVisible)
     .sort((a, b) => a._d - b._d);
   // Accueil : les départs collectifs (avec niveau) ont leur propre bloc ; « Prochain événement » ne garde que les autres
-  renderHomeDeparts(upcoming.filter(e => e.niveau).slice(0, 3));
+  renderHomeDeparts(upcoming.filter(e => e.niveau).slice(0, 3)
+    .sort((a, b) => (departParticipantCount(b) - departParticipantCount(a)) || (a._d - b._d)));
   renderHomeNextEvent(upcoming.filter(e => !e.niveau)[0]);
   if (!upcoming.length) {
     list.innerHTML = '<div class="events-empty">Aucun événement à venir pour le moment.</div>';
