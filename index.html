@@ -672,6 +672,11 @@
       </div>
       <div class="msg" id="admin-season-msg"></div>
     </div>
+    <div class="admin-card" style="margin-bottom:22px;">
+      <div class="section-title" style="margin-top:0;">📰 Fil d'activité <span id="admin-feed-count"></span></div>
+      <div class="page-sub" style="margin-bottom:12px;">Ce que font les participants : inscriptions, parcours validés, notes, remarques et propositions d'événements (les plus récents d'abord).</div>
+      <div id="admin-feed" style="max-height:420px; overflow-y:auto; padding-right:2px;"></div>
+    </div>
     <div class="admin-grid">
       <div class="admin-col">
         <div class="section-title">Propositions en attente <span id="admin-pending-count"></span></div>
@@ -1022,6 +1027,7 @@ function adminCardHtml(e, pending) {
 }
 function renderAdminPending() {
   const list = Object.values(adminProposals).sort((a, b) => (b.dateProposition?.seconds || 0) - (a.dateProposition?.seconds || 0));
+  renderAdminFeed();
   document.getElementById('admin-pending-count').textContent = list.length ? '(' + list.length + ')' : '';
   document.getElementById('admin-pending').innerHTML = list.length
     ? list.map(e => adminCardHtml(e, true)).join('')
@@ -1071,6 +1077,7 @@ function renderAdminUsers() {
       setDoc(doc(db, 'stats', 'site'), { inscrits: realCount }, { merge: true }).catch(() => {});
     }
   }
+  renderAdminFeed();
   document.getElementById('admin-users-count').textContent = Object.keys(all).length ? '(' + Object.keys(all).length + ')' : '';
   box.innerHTML = list.length ? list.map(u => {
     const nb = participantsIndex && participantsIndex[u.uid] ? participantsIndex[u.uid].entries.length : 0;
@@ -1216,6 +1223,45 @@ document.getElementById('admin-export-btn').addEventListener('click', async () =
   }
 });
 
+/* ---------- FIL D'ACTIVITÉ (admin) ----------
+   Construit à partir des données déjà chargées : inscriptions, validations, notes, remarques, propositions. */
+function renderAdminFeed() {
+  const box = document.getElementById('admin-feed');
+  if (!box || !isAdmin()) return;
+  const items = [];
+  Object.values(adminUsers || {}).forEach(u => {
+    if (u.dateInscription && u.dateInscription.seconds) items.push({ sec: u.dateInscription.seconds, icon: '✍️', html: '<b>' + escHtml(u.nom || u.email || 'Un participant') + '</b> s\'est inscrit(e)' });
+  });
+  Object.keys(participantsIndex || {}).forEach(uid => {
+    const p = participantsIndex[uid];
+    p.entries.forEach(e => {
+      if (!(e.date && e.date.seconds)) return;
+      const t = TRACES[e.traceId];
+      const extra = (e.photo ? ' 📷' : '') + (e.viaGpx ? ' 🛰️' : '');
+      items.push({ sec: e.date.seconds, icon: '🏁', html: '<b>' + escHtml(p.nom || 'Anonyme') + '</b> a validé <span style="color:var(--accent);">' + escHtml(t ? t.name : e.traceId) + '</span>' + extra });
+    });
+  });
+  (allVotesFeed || []).forEach(v => {
+    if (!v.seconds) return;
+    const t = TRACES[v.traceId];
+    items.push({ sec: v.seconds, icon: '⭐', html: '<b>' + escHtml(v.nom) + '</b> a noté <span style="color:var(--accent);">' + escHtml(t ? t.name : v.traceId) + '</span> : ' + v.appr + '/20 appréciation' + (typeof v.diff === 'number' ? ', ' + v.diff + '/20 difficulté' : '') });
+  });
+  Object.values(adminRemarks || {}).forEach(r => {
+    if (r.date && r.date.seconds) items.push({ sec: r.date.seconds, icon: '💬', html: '<b>' + escHtml(r.nom || 'Anonyme') + '</b> a envoyé une remarque' });
+  });
+  Object.values(adminProposals || {}).forEach(e => {
+    if (e.dateProposition && e.dateProposition.seconds) items.push({ sec: e.dateProposition.seconds, icon: '📅', html: '<b>' + escHtml(e.proposePar || 'Un participant') + '</b> a proposé l\'événement « ' + escHtml(e.titre || '') + ' »' });
+  });
+  items.sort((a, b) => b.sec - a.sec);
+  const shown = items.slice(0, 60);
+  const cnt = document.getElementById('admin-feed-count');
+  if (cnt) cnt.textContent = items.length ? '(' + items.length + ')' : '';
+  box.innerHTML = shown.length ? shown.map(it => {
+    const d = new Date(it.sec * 1000).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    return '<div class="activity-row"><span>' + it.icon + '</span> ' + it.html + '<span class="activity-date">' + d + '</span></div>';
+  }).join('') : '<div class="events-empty">Aucune activité pour le moment.</div>';
+}
+
 let adminGalleryItems = [];
 function renderAdminGallery() {
   const box = document.getElementById('admin-photos');
@@ -1250,6 +1296,7 @@ function renderAdminRemarks() {
   const box = document.getElementById('admin-remarks');
   if (!box) return;
   const list = Object.values(adminRemarks).sort((a, b) => (b.date?.seconds || 0) - (a.date?.seconds || 0));
+  renderAdminFeed();
   document.getElementById('admin-remarks-count').textContent = list.length ? '(' + list.length + ')' : '';
   box.innerHTML = list.length ? list.map(r => {
     const dateStr = r.date?.seconds ? new Date(r.date.seconds * 1000).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
@@ -2167,15 +2214,18 @@ function watchAllParticipantCounts() {
 }
 
 let unsubRatings = null;
+let allVotesFeed = [];
 
 function watchAllRatings() {
   if (unsubRatings) unsubRatings();
   unsubRatings = onSnapshot(collectionGroup(db, 'votes'), (snap) => {
+    allVotesFeed = [];
     const sums = {}; // id de parcours -> { apprSum, diffSum, count }
     snap.forEach(docSnap => {
       const traceId = docSnap.ref.parent.parent.id;
       const data = docSnap.data();
       if (typeof data.appreciation !== 'number') return;
+      allVotesFeed.push({ traceId, nom: data.nom || 'Anonyme', appr: data.appreciation, diff: data.difficulte, seconds: (data.date && data.date.seconds) ? data.date.seconds : 0 });
       if (!sums[traceId]) sums[traceId] = { apprSum: 0, diffSum: 0, count: 0 };
       sums[traceId].apprSum += data.appreciation;
       if (typeof data.difficulte === 'number') sums[traceId].diffSum += data.difficulte;
@@ -2188,6 +2238,7 @@ function watchAllRatings() {
       t.voteCount = s ? s.count : 0;
     });
     renderTraceList();
+    renderAdminFeed();
   }, (e) => { /* pas grave si ça échoue, l'étoile reste à -- */ });
 }
 
