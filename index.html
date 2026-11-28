@@ -1600,8 +1600,8 @@ function renderTraceDeparts() {
   if (!box) return;
   const trace = TRACES[currentTraceId];
   const title = document.getElementById('trace-departs-title');
-  const th = TRACE_LIST.find(x => x.id === currentTraceId);
-  const show = !!trace && !!currentUser && isTraceUnlocked(currentTraceId) && !(th && th.validated);
+  // Les départs proposés restent affichés même si le parcours a déjà été effectué
+  const show = !!trace && !!currentUser && isTraceUnlocked(currentTraceId);
   if (title) title.style.display = show ? '' : 'none';
   if (!show) { box.innerHTML = ''; return; }
   const today = new Date(); today.setHours(0, 0, 0, 0);
