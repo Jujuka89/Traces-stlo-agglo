@@ -567,8 +567,8 @@
     <div class="visitor-only visitor-lock"><div class="vl-icon" aria-hidden="true"><svg viewBox="0 0 64 64" width="84" height="84" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M21 28V21a11 11 0 0 1 22 0v7" stroke="rgba(235,237,242,0.7)" stroke-width="3.5"/><rect x="12" y="28" width="40" height="28" rx="8" fill="rgba(235,237,242,0.14)" stroke="rgba(235,237,242,0.7)" stroke-width="3.5"/><circle cx="32" cy="41" r="3.6" fill="rgba(235,237,242,0.75)" stroke="none"/><path d="M32 44v5" stroke="rgba(235,237,242,0.75)" stroke-width="3.2"/></svg></div><div class="vl-text">Inscrivez-vous pour voir le classement</div></div>
     <div class="page-sub">Choisissez comment classer les participants.</div>
     <select id="leaderboard-sort" style="width:100%; padding:11px 12px; border:1px solid var(--line); border-radius:8px; background:var(--surface-2); color:var(--text); font-family:'Inter',sans-serif; font-size:14px; margin-bottom:8px;">
-      <option value="count">🏁 Parcours effectués</option>
       <option value="points">⭐ Points</option>
+      <option value="count">🏁 Parcours effectués</option>
     </select>
     <div id="leaderboard-points-legend" style="display:none; font-size:12px; color:var(--text-dim); margin:-4px 0 16px;">
       20 pts par parcours validé · +2 pts si photo envoyée · +5 pts si trace GPX envoyée
@@ -1419,7 +1419,7 @@ const POINTS_PHOTO = 2;     // par photo envoyée
 let unsubLeaderboard = null;
 let participantsIndex = {};
 let lastLeaderboardData = [];
-let leaderboardSortMode = 'count';
+let leaderboardSortMode = 'points';
 
 function watchLeaderboard() {
   if (unsubLeaderboard) unsubLeaderboard();
