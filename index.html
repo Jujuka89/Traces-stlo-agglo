@@ -530,7 +530,6 @@
 
         <div class="member-only">
           <div class="section-title" style="margin-top:0;">🧭 Parcours conseillé</div>
-          <div class="page-sub" id="trace-list-sub">Le tracé le mieux noté parmi ceux qu'il vous reste à faire.</div>
           <div id="trace-list"></div>
         </div>
 
@@ -2566,7 +2565,6 @@ function renderTraceList() {
     renderParcoursRanking();
     return;
   }
-  if (sub) sub.textContent = "Le tracé le mieux noté parmi ceux qu'il vous reste à faire.";
   const todo = TRACE_LIST
     .filter(t => !t.validated && isTraceUnlocked(t.id))
     .sort((a, b) => {
