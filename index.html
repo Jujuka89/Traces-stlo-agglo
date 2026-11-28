@@ -85,6 +85,11 @@
   .visitor-only { display: none; }
   body.is-visitor .visitor-only { display: block; }
   body.is-visitor .member-only { display: none !important; }
+  /* Visiteur : boutons Participer / Objectif juste au-dessus de la carte ; ils disparaissent de leur emplacement habituel */
+  .visitor-map-actions { display: none; gap: 10px; margin-bottom: 12px; }
+  body.is-visitor .visitor-map-actions { display: flex; }
+  .visitor-map-actions .btn-outline { flex: 1; width: auto; margin: 0; padding: 11px 12px; font-family: "Inter", sans-serif; font-size: 14px; cursor: pointer; }
+  body.is-visitor #join-btn-wrap, body.is-visitor #about-project-btn { display: none !important; }
   #join-btn { margin-bottom: 22px; font-family: "Inter", sans-serif; font-size: 14px; cursor: pointer; }
   #gate-back { display: inline-block; margin-top: 16px; font-size: 13px; color: var(--text-dim); cursor: pointer; text-decoration: none; }
   #gate-back:hover { color: var(--accent); }
@@ -480,11 +485,15 @@
           <p>Objectif : Découvrir les différents villages de l'agglo de Saint-Lô et leurs paysages.</p>
           </div>    
         </div>
+        <div class="visitor-map-actions">
+          <button class="btn btn-outline" id="join-btn-top" type="button">Participer gratuitement</button>
+          <button class="btn btn-outline" id="about-project-btn-top" type="button">🎯 Objectif</button>
+        </div>
         <div id="home-map-wrap" class="chart-card" style="padding:0; overflow:hidden;"><div id="home-map"></div></div>
       </div>
 
       <div class="home-col-todo">
-        <div class="visitor-only">
+        <div class="visitor-only" id="join-btn-wrap">
           <button class="btn btn-outline" id="join-btn" type="button">Participer gratuitement</button>
         </div>
 
@@ -3050,6 +3059,7 @@ document.getElementById('nav-logout-link').addEventListener('click', (e) => {
   if (currentUser) signOut(auth); else showGate();
 });
 document.getElementById('join-btn').addEventListener('click', showGate);
+document.getElementById('join-btn-top').addEventListener('click', showGate);
 
 let rulesLoaded = false;
 
@@ -3086,6 +3096,7 @@ document.getElementById('rules-close').addEventListener('click', () => {
   document.getElementById('rules-modal').style.display = 'none';
 });
 
+document.getElementById('about-project-btn-top').addEventListener('click', () => document.getElementById('about-project-btn').click());
 document.getElementById('about-project-btn').addEventListener('click', () => {
   const modal = document.getElementById('about-project-modal');
   if (modal) modal.style.display = 'flex';
