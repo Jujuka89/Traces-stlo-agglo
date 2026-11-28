@@ -1075,6 +1075,13 @@ let unsubPublicEvents = null;
    (identifiant « idDuDépart_uidParticipant »). */
 let participations = [];
 let unsubParticipations = null;
+// Pastille de niveau (1 vert → 5 rouge), placée en haut à droite d'un départ
+const DEPART_LEVEL_COLORS = { 1: '#2e9e4f', 2: '#8bc34a', 3: '#f5b301', 4: '#ff7a1a', 5: '#e03131' };
+function levelBadge(n) {
+  n = Number(n);
+  if (!(n >= 1 && n <= 5)) return '';
+  return '<div title="Niveau ' + n + ' sur 5" style="position:absolute; top:8px; right:8px; width:26px; height:26px; border-radius:50%; background:' + DEPART_LEVEL_COLORS[n] + '; color:' + (n === 3 ? '#1b1b1b' : '#fff') + '; font-family:\'Space Grotesk\',sans-serif; font-weight:700; font-size:14px; line-height:26px; text-align:center; box-shadow:0 1px 4px rgba(0,0,0,0.4);">' + n + '</div>';
+}
 function departParticipantCount(e) {
   const uids = new Set(participations.filter(x => x.eventId === e._id).map(x => x.uid));
   if (e.proposeParUid) uids.add(e.proposeParUid);
@@ -1663,7 +1670,7 @@ function renderHomeDeparts(list) {
     const nbPart = departParticipantCount(e);
     const meta = [e.heure ? '🕘 ' + escHtml(e.heure) : '', e.lieu ? '📍 ' + escHtml(e.lieu) : '', e.niveau ? escHtml(levelText(e.niveau)) : '', '👥 ' + nbPart].filter(Boolean).join(' · ');
     const id = departTraceId(e);
-    return '<div class="event-card" ' + (id ? 'data-trace="' + escHtml(id) + '" ' : '') + 'style="margin-bottom:6px; padding:8px 12px; gap:10px; align-items:center;">' +
+    return '<div class="event-card" ' + (id ? 'data-trace="' + escHtml(id) + '" ' : '') + 'style="position:relative; margin-bottom:6px; padding:8px 40px 8px 12px; gap:10px; align-items:center;">' + levelBadge(e.niveau) +
       '<div class="event-date" style="width:46px; padding:5px 0; align-self:center;"><div class="d" style="font-size:18px;">' + e._d.getDate() + '</div><div class="m" style="margin-top:2px;">' + escHtml(mois) + '</div></div>' +
       '<div class="event-body"><div class="event-title" style="font-size:14px; margin-bottom:2px;">' + escHtml(nom) + '</div>' +
       (meta ? '<div class="event-meta" style="margin-bottom:0;">' + meta + '</div>' : '') +
@@ -1702,7 +1709,7 @@ function renderTraceDeparts() {
     const isOrga = !!currentUser && e.proposeParUid === currentUser.uid;
     const mine = !!currentUser && parts.some(x => x.uid === currentUser.uid);
     const noms = parts.map(x => escHtml(x.nom || 'Anonyme')).join(', ');
-    return '<div class="event-card" style="margin-bottom:8px;' + (mine ? ' border-color:var(--validated);' : '') + '">' +
+    return '<div class="event-card" style="position:relative; padding-right:44px; margin-bottom:8px;' + (mine ? ' border-color:var(--validated);' : '') + '">' + levelBadge(e.niveau) +
       '<div class="event-date"><div class="d">' + e._d.getDate() + '</div><div class="m">' + escHtml(mois) + '</div><div class="y">' + e._d.getFullYear() + '</div></div>' +
       '<div class="event-body"><div class="event-title">Départ' + (e.heure ? ' à ' + escHtml(e.heure) : '') + '</div>' +
       (meta ? '<div class="event-meta">' + meta + '</div>' : '') +
