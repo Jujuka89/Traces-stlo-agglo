@@ -144,6 +144,19 @@
   .admin-user-meta { font-size: 11px; color: var(--text-dim); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .admin-user .btn { width: auto; flex: none; padding: 8px 12px; font-size: 12px; }
   #admin-users-search { width: 100%; box-sizing: border-box; margin-bottom: 10px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font-size: 14px; }
+  .admin-ptable-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); max-height: 520px; overflow-y: auto; }
+  .admin-ptable { min-width: 900px; font-size: 12.5px; }
+  .admin-ptable th { cursor: pointer; white-space: nowrap; user-select: none; position: sticky; top: 0; background: var(--surface-2); z-index: 1; padding: 10px 8px; }
+  .admin-ptable th:hover { color: var(--accent); }
+  .admin-ptable td { white-space: nowrap; padding: 9px 8px; }
+  .admin-ptable td.pt-email { max-width: 220px; overflow: hidden; text-overflow: ellipsis; color: var(--text-dim); }
+  .admin-ptable tbody tr { cursor: pointer; transition: background 0.12s ease; }
+  .admin-ptable tbody tr:hover { background: var(--accent-soft); }
+  .apm-row { display: flex; align-items: center; gap: 10px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; margin-bottom: 8px; }
+  .apm-row .apm-info { flex: 1; min-width: 0; }
+  .apm-row .apm-name { font-weight: 600; font-size: 13.5px; color: var(--text); }
+  .apm-row .apm-meta { font-size: 11.5px; color: var(--text-dim); margin-top: 2px; }
+  .apm-row .btn { width: auto; flex: none; padding: 7px 10px; font-size: 12px; }
   #nav-admin-link { display: none; color: var(--accent) !important; }
   #events-view { display: none; }
   #events-view.has-header .content { padding-top: 136px; padding-bottom: 70px; }
@@ -672,6 +685,12 @@
       </div>
       <div class="msg" id="admin-season-msg"></div>
     </div>
+    <div style="margin-bottom:28px;">
+      <div class="section-title" style="margin-top:0;">👥 Participants <span id="admin-ptable-count"></span></div>
+      <div class="page-sub" style="margin-bottom:10px;">Cliquez sur une ligne pour voir tout le détail d'un participant et supprimer un parcours qu'il a effectué. Cliquez sur un en-tête pour trier.</div>
+      <input type="search" id="admin-ptable-search" placeholder="Rechercher un nom ou un e-mail…" autocomplete="off" style="width:100%; box-sizing:border-box; margin-bottom:10px; padding:10px 12px; border-radius:10px; border:1px solid var(--line); background:var(--surface); color:var(--text); font-size:14px;">
+      <div class="admin-ptable-wrap"><table class="admin-ptable"><thead id="admin-ptable-head"></thead><tbody id="admin-ptable-body"></tbody></table></div>
+    </div>
     <div class="admin-grid">
       <div class="admin-col">
         <div class="section-title">Propositions en attente <span id="admin-pending-count"></span></div>
@@ -753,6 +772,13 @@
     </div>
 
     <div class="msg" id="my-vote-status" style="color:var(--text-dim); margin-bottom:30px;"></div>
+  </div>
+</div>
+
+<div id="admin-participant-modal" style="display:none; position:fixed; inset:0; background:rgba(8,9,11,0.9); z-index:2900; align-items:center; justify-content:center; padding:20px; box-sizing:border-box;">
+  <div style="background:var(--surface); border:1px solid var(--accent); border-radius:16px; padding:24px; max-width:560px; width:100%; max-height:88vh; overflow-y:auto; box-shadow:0 20px 50px rgba(0,0,0,0.5);">
+    <div id="apm-body"></div>
+    <button class="btn btn-grey" id="apm-close" type="button" style="width:100%; margin-top:14px;">Fermer</button>
   </div>
 </div>
 
@@ -1078,6 +1104,7 @@ function renderAdminUsers() {
     }
   }
   renderAdminFeed();
+  renderAdminParticipants();
   document.getElementById('admin-users-count').textContent = Object.keys(all).length ? '(' + Object.keys(all).length + ')' : '';
   box.innerHTML = list.length ? list.map(u => {
     const nb = participantsIndex && participantsIndex[u.uid] ? participantsIndex[u.uid].entries.length : 0;
@@ -1261,6 +1288,147 @@ function renderAdminFeed() {
     return '<div class="activity-row"><span>' + it.icon + '</span> ' + it.html + '<span class="activity-date">' + d + '</span></div>';
   }).join('') : '<div class="events-empty">Aucune activité pour le moment.</div>';
 }
+
+/* ---------- PARTICIPANTS (admin) : tableau détaillé + suppression d'un parcours ---------- */
+let adminPSort = { key: 'pts', dir: -1 };
+let adminOpenUid = null;
+const ADMIN_PCOLS = [
+  { k: 'nom', l: 'Nom' }, { k: 'email', l: 'E-mail' }, { k: 'inscrit', l: 'Inscrit le' },
+  { k: 'count', l: 'Parcours' }, { k: 'pts', l: 'Points' }, { k: 'dist', l: 'Km' }, { k: 'gain', l: 'D+ (m)' },
+  { k: 'dur', l: 'Temps' }, { k: 'photos', l: '📷' }, { k: 'gpx', l: '🛰️' }, { k: 'badges', l: '🏅' }, { k: 'last', l: 'Dernière activité' }
+];
+
+function buildAdminPeople() {
+  const people = {};
+  Object.values(adminUsers || {}).forEach(u => {
+    people[u._id] = { uid: u._id, nom: u.nom || '', email: u.email || '', inscrit: (u.dateInscription && u.dateInscription.seconds) ? u.dateInscription.seconds : 0, entries: [] };
+  });
+  Object.keys(participantsIndex || {}).forEach(uid => {
+    if (!people[uid]) people[uid] = { uid, nom: '', email: '', inscrit: 0, entries: [] };
+    if (!people[uid].nom) people[uid].nom = participantsIndex[uid].nom || '';
+    people[uid].entries = participantsIndex[uid].entries;
+  });
+  return Object.values(people).map(p => {
+    let dist = 0, gain = 0, dur = 0, photos = 0, gpx = 0, last = 0;
+    p.entries.forEach(e => {
+      const t = TRACES[e.traceId];
+      if (t) { dist += t.stats.distance_km; gain += t.stats.gain_m; }
+      if (typeof e.dureeSecondes === 'number') dur += e.dureeSecondes;
+      if (e.photo) photos++;
+      if (e.viaGpx) gpx++;
+      if (e.date && e.date.seconds && e.date.seconds > last) last = e.date.seconds;
+    });
+    const st = { count: p.entries.length, dist, gain, photos, gpx };
+    return Object.assign({}, p, {
+      count: p.entries.length, dist, gain, dur, photos, gpx, last,
+      pts: p.entries.length * POINTS_PARCOURS + photos * POINTS_PHOTO + gpx * POINTS_GPX,
+      badges: buildBadgeDefs().filter(d => st[d.metric] >= d.target).length
+    });
+  });
+}
+
+function fmtShortDate(sec, withTime) {
+  if (!sec) return '—';
+  const d = new Date(sec * 1000);
+  return withTime
+    ? d.toLocaleDateString('fr-FR') + ' ' + d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+    : d.toLocaleDateString('fr-FR');
+}
+
+function renderAdminParticipants() {
+  const head = document.getElementById('admin-ptable-head');
+  const body = document.getElementById('admin-ptable-body');
+  if (!head || !body || !isAdmin() || !tracesLoaded) return;
+  const q = (document.getElementById('admin-ptable-search').value || '').trim().toLowerCase();
+  let list = buildAdminPeople();
+  const total = list.length;
+  list = list.filter(p => !q || (p.nom + ' ' + p.email).toLowerCase().includes(q));
+  const { key, dir } = adminPSort;
+  list.sort((a, b) => {
+    const av = a[key], bv = b[key];
+    const r = (typeof av === 'string' || typeof bv === 'string')
+      ? String(av || '').localeCompare(String(bv || ''), 'fr', { sensitivity: 'base' })
+      : (av - bv);
+    return (r * dir) || (a.nom || '').localeCompare(b.nom || '', 'fr');
+  });
+  document.getElementById('admin-ptable-count').textContent = total ? '(' + total + ')' : '';
+  head.innerHTML = '<tr>' + ADMIN_PCOLS.map(c =>
+    '<th data-sort="' + c.k + '">' + c.l + (adminPSort.key === c.k ? (adminPSort.dir === 1 ? ' ▲' : ' ▼') : '') + '</th>').join('') + '</tr>';
+  body.innerHTML = list.length ? list.map(p =>
+    '<tr data-uid="' + escHtml(p.uid) + '">' +
+      '<td><strong>' + escHtml(p.nom || '(nom inconnu)') + '</strong>' + (ADMIN_UIDS.includes(p.uid) ? ' 🔧' : '') + '</td>' +
+      '<td class="pt-email" title="' + escHtml(p.email) + '">' + escHtml(p.email || '—') + '</td>' +
+      '<td>' + fmtShortDate(p.inscrit, false) + '</td>' +
+      '<td>' + p.count + '</td><td>' + p.pts + '</td>' +
+      '<td>' + p.dist.toFixed(1) + '</td><td>' + Math.round(p.gain) + '</td>' +
+      '<td>' + (p.dur ? formatDuration(p.dur) : '—') + '</td>' +
+      '<td>' + p.photos + '</td><td>' + p.gpx + '</td><td>' + p.badges + '</td>' +
+      '<td>' + fmtShortDate(p.last, true) + '</td></tr>'
+  ).join('') : '<tr><td colspan="' + ADMIN_PCOLS.length + '" style="color:var(--text-dim);">' + (q ? 'Aucun résultat.' : 'Aucun participant pour le moment.') + '</td></tr>';
+  if (adminOpenUid) renderAdminParticipantModal();
+}
+
+function renderAdminParticipantModal() {
+  const modal = document.getElementById('admin-participant-modal');
+  const p = buildAdminPeople().find(x => x.uid === adminOpenUid);
+  if (!p) { modal.style.display = 'none'; adminOpenUid = null; return; }
+  const entries = p.entries.slice().sort((a, b) => ((b.date && b.date.seconds) || 0) - ((a.date && a.date.seconds) || 0));
+  const stats = [
+    { v: p.count, l: 'Parcours' }, { v: p.pts + ' pts', l: 'Points' },
+    { v: p.dist.toFixed(1) + ' km', l: 'Distance' }, { v: '+' + Math.round(p.gain) + ' m', l: 'Dénivelé' },
+    { v: p.dur ? formatDuration(p.dur) : '--', l: 'Temps cumulé' }, { v: p.badges + ' / ' + buildBadgeDefs().length, l: 'Badges' }
+  ];
+  document.getElementById('apm-body').innerHTML =
+    '<div style="font-family:\'Space Grotesk\',sans-serif; font-size:20px; font-weight:700; color:var(--text);">' + escHtml(p.nom || '(nom inconnu)') + '</div>' +
+    '<div style="font-size:12.5px; color:var(--text-dim); margin:4px 0 14px; line-height:1.6;">' +
+      escHtml(p.email || 'e-mail inconnu') + '<br>Inscrit le ' + fmtShortDate(p.inscrit, true) + ' · Dernière activité : ' + fmtShortDate(p.last, true) + '<br>' +
+      '<span style="opacity:0.7;">UID : ' + escHtml(p.uid) + '</span></div>' +
+    '<div class="stats-grid" style="grid-template-columns:repeat(3,1fr); margin-bottom:16px;">' +
+      stats.map(s => '<div class="stat-card" style="padding:10px;"><div class="stat-value" style="font-size:17px;">' + s.v + '</div><div class="stat-label">' + s.l + '</div></div>').join('') + '</div>' +
+    '<div class="section-title" style="margin-top:6px;">Parcours effectués (' + entries.length + ')</div>' +
+    (entries.length ? entries.map(e => {
+      const t = TRACES[e.traceId];
+      const pts = POINTS_PARCOURS + (e.photo ? POINTS_PHOTO : 0) + (e.viaGpx ? POINTS_GPX : 0);
+      const ph = safeUrl(e.photo, true);
+      const meta = [fmtShortDate(e.date && e.date.seconds, true), t ? t.stats.distance_km + ' km' : '', e.dureeSecondes ? formatDuration(e.dureeSecondes) : '', e.viaGpx ? '🛰️ GPX' : '', pts + ' pts'].filter(Boolean).join(' · ');
+      return '<div class="apm-row">' +
+        (ph ? '<img class="thumb" alt="" src="' + escHtml(ph) + '" data-full="' + escHtml(ph) + '">' : '<div class="thumb" style="background:var(--surface); display:flex; align-items:center; justify-content:center; color:var(--text-dim); cursor:default;">—</div>') +
+        '<div class="apm-info"><div class="apm-name">' + escHtml(t ? t.name : e.traceId) + '</div><div class="apm-meta">' + escHtml(meta) + '</div></div>' +
+        '<button class="btn btn-danger" type="button" data-apm-del="1" data-uid="' + escHtml(p.uid) + '" data-trace="' + escHtml(e.traceId) + '" data-name="' + escHtml(t ? t.name : e.traceId) + '">🗑 Supprimer</button></div>';
+    }).join('') : '<div class="events-empty">Aucun parcours effectué.</div>');
+}
+
+document.getElementById('admin-ptable-search').addEventListener('input', renderAdminParticipants);
+document.getElementById('admin-ptable-head').addEventListener('click', (e) => {
+  const th = e.target.closest('th[data-sort]');
+  if (!th) return;
+  const k = th.dataset.sort;
+  adminPSort = (adminPSort.key === k) ? { key: k, dir: -adminPSort.dir } : { key: k, dir: (k === 'nom' || k === 'email') ? 1 : -1 };
+  renderAdminParticipants();
+});
+document.getElementById('admin-ptable-body').addEventListener('click', (e) => {
+  const tr = e.target.closest('tr[data-uid]');
+  if (!tr || !isAdmin()) return;
+  adminOpenUid = tr.dataset.uid;
+  renderAdminParticipantModal();
+  document.getElementById('admin-participant-modal').style.display = 'flex';
+});
+document.getElementById('admin-participant-modal').addEventListener('click', async (e) => {
+  const modal = document.getElementById('admin-participant-modal');
+  if (e.target === modal || e.target.id === 'apm-close') { modal.style.display = 'none'; adminOpenUid = null; return; }
+  const btn = e.target.closest('[data-apm-del]');
+  if (!btn || !isAdmin()) return;
+  const uid = btn.dataset.uid, traceId = btn.dataset.trace;
+  if (!confirm('Supprimer le parcours « ' + btn.dataset.name + ' » de ce participant ?\n\nSa validation (photo, trace GPX, temps, points) et la note qu\'il a donnée à ce parcours seront effacées. Cette action est définitive.')) return;
+  btn.disabled = true;
+  try {
+    await deleteDoc(doc(db, 'traces', traceId, 'validations', uid));
+    try { await deleteDoc(doc(db, 'traces', traceId, 'votes', uid)); } catch (err) { /* pas de note : rien à effacer */ }
+  } catch (err) {
+    alert('Erreur : ' + (err.code || err.message));
+    btn.disabled = false;
+  }
+});
 
 let adminGalleryItems = [];
 function renderAdminGallery() {
