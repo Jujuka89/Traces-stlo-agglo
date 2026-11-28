@@ -276,7 +276,8 @@
   .gallery-lock-icon { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 72px; line-height: 1; z-index: 10; pointer-events: none; filter: drop-shadow(0 4px 14px rgba(0,0,0,0.7)); }
   /* Visiteur : cadenas centré + message à la place du classement et de la galerie */
   .visitor-lock { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; z-index: 10; pointer-events: none; width: 90%; max-width: 360px; }
-  .visitor-lock .vl-icon { font-size: 72px; line-height: 1; filter: drop-shadow(0 4px 14px rgba(0,0,0,0.7)); }
+  .visitor-lock .vl-icon { line-height: 0; filter: drop-shadow(0 4px 14px rgba(0,0,0,0.45)); }
+  .visitor-lock .vl-icon svg { backdrop-filter: blur(4px); }
   .visitor-lock .vl-text { margin-top: 14px; font-family: "Space Grotesk", sans-serif; font-weight: 600; font-size: 17px; color: var(--text); text-shadow: 0 1px 4px rgba(0,0,0,0.8); }
   body.is-visitor #leaderboard-sort, body.is-visitor #leaderboard-points-legend, body.is-visitor #leaderboard-list,
   body.is-visitor #gallery-grid, body.is-visitor #leaderboard-view .page-sub, body.is-visitor #gallery-view .page-sub { display: none !important; }
@@ -559,7 +560,7 @@
 <div id="leaderboard-view">
   <div class="content">
     <div class="page-title" style="margin-top:20px;">Classement</div>
-    <div class="visitor-only visitor-lock"><div class="vl-icon" aria-hidden="true">🔒</div><div class="vl-text">Inscrivez-vous pour voir le classement</div></div>
+    <div class="visitor-only visitor-lock"><div class="vl-icon" aria-hidden="true"><svg viewBox="0 0 64 64" width="84" height="84" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M21 28V21a11 11 0 0 1 22 0v7" stroke="rgba(235,237,242,0.7)" stroke-width="3.5"/><rect x="12" y="28" width="40" height="28" rx="8" fill="rgba(235,237,242,0.14)" stroke="rgba(235,237,242,0.7)" stroke-width="3.5"/><circle cx="32" cy="41" r="3.6" fill="rgba(235,237,242,0.75)" stroke="none"/><path d="M32 44v5" stroke="rgba(235,237,242,0.75)" stroke-width="3.2"/></svg></div><div class="vl-text">Inscrivez-vous pour voir le classement</div></div>
     <div class="page-sub">Choisissez comment classer les participants.</div>
     <select id="leaderboard-sort" style="width:100%; padding:11px 12px; border:1px solid var(--line); border-radius:8px; background:var(--surface-2); color:var(--text); font-family:'Inter',sans-serif; font-size:14px; margin-bottom:8px;">
       <option value="count">🏁 Parcours effectués</option>
@@ -595,7 +596,7 @@
   <div class="content">
     <div class="page-title" style="margin-top:20px;">Galerie</div>
     <div class="page-sub">Les photos partagées par les participants, tous parcours confondus.</div>
-    <div class="visitor-only visitor-lock"><div class="vl-icon" aria-hidden="true">🔒</div><div class="vl-text">Inscrivez-vous pour voir les photos</div></div>
+    <div class="visitor-only visitor-lock"><div class="vl-icon" aria-hidden="true"><svg viewBox="0 0 64 64" width="84" height="84" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M21 28V21a11 11 0 0 1 22 0v7" stroke="rgba(235,237,242,0.7)" stroke-width="3.5"/><rect x="12" y="28" width="40" height="28" rx="8" fill="rgba(235,237,242,0.14)" stroke="rgba(235,237,242,0.7)" stroke-width="3.5"/><circle cx="32" cy="41" r="3.6" fill="rgba(235,237,242,0.75)" stroke="none"/><path d="M32 44v5" stroke="rgba(235,237,242,0.75)" stroke-width="3.2"/></svg></div><div class="vl-text">Inscrivez-vous pour voir les photos</div></div>
     <div id="gallery-grid" class="gallery-grid"><div style="color:var(--text-dim);">Chargement…</div></div>
   </div>
 </div>
