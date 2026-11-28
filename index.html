@@ -534,7 +534,10 @@
           <div id="trace-list"></div>
         </div>
 
-        <div class="section-title" style="margin-top:0;">📅 Prochain événement</div>
+        <div class="section-title" style="margin-top:0;">🚴 Prochains départs collectifs</div>
+        <div id="home-departs" style="cursor:pointer;" title="Voir tous les événements"></div>
+
+        <div class="section-title" style="margin-top:26px;">📅 Prochain événement</div>
         <div id="home-next-event" style="cursor:pointer;" title="Voir tous les événements"></div>
 
         <div class="section-title" style="margin-top:26px;">🌦️ Météo à Saint-Lô</div>
@@ -1568,7 +1571,24 @@ function renderHomeNextEvent(e) {
     (e.description ? '<div class="event-desc">' + escHtml(e.description) + '</div>' : '') +
     '</div></div>';
 }
+function renderHomeDeparts(list) {
+  const box = document.getElementById('home-departs');
+  if (!box) return;
+  if (!list.length) { box.innerHTML = '<div style="color:var(--text-dim); font-size:13px;">Aucun départ collectif proposé pour le moment.</div>'; return; }
+  box.innerHTML = list.map(e => {
+    const jour = e._d.getDate();
+    const mois = e._d.toLocaleDateString('fr-FR', { month: 'short' }).replace('.', '');
+    const meta = [e.heure ? '🕘 ' + escHtml(e.heure) : '', e.lieu ? '📍 ' + escHtml(e.lieu) : '', e.niveau ? escHtml(levelText(e.niveau)) : ''].filter(Boolean).join(' · ');
+    return '<div class="event-card" style="margin-bottom:8px;">' +
+      '<div class="event-date"><div class="d">' + jour + '</div><div class="m">' + escHtml(mois) + '</div><div class="y">' + e._d.getFullYear() + '</div></div>' +
+      '<div class="event-body"><div class="event-title">' + escHtml(e.titre) + '</div>' +
+      (meta ? '<div class="event-meta">' + meta + '</div>' : '') +
+      (e.proposePar ? '<div class="event-desc">Proposé par ' + escHtml(e.proposePar) + '</div>' : '') +
+      '</div></div>';
+  }).join('');
+}
 document.getElementById('home-next-event').addEventListener('click', () => showEvents());
+document.getElementById('home-departs').addEventListener('click', () => showEvents());
 
 function renderEvents() {
   const list = document.getElementById('events-list');
@@ -1577,7 +1597,9 @@ function renderEvents() {
     .map(e => ({ ...e, _d: new Date(e.date + 'T00:00:00') }))
     .filter(e => !isNaN(e._d) && e._d >= today)
     .sort((a, b) => a._d - b._d);
-  renderHomeNextEvent(upcoming[0]);
+  // Accueil : les départs collectifs (avec niveau) ont leur propre bloc ; « Prochain événement » ne garde que les autres
+  renderHomeDeparts(upcoming.filter(e => e.niveau).slice(0, 3));
+  renderHomeNextEvent(upcoming.filter(e => !e.niveau)[0]);
   if (!upcoming.length) {
     list.innerHTML = '<div class="events-empty">Aucun événement à venir pour le moment.</div>';
     return;
