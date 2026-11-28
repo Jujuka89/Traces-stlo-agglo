@@ -534,8 +534,8 @@
           <div id="trace-list"></div>
         </div>
 
-        <div class="section-title" style="margin-top:0;">🚴 Prochains départs collectifs</div>
-        <div id="home-departs" style="cursor:pointer;" title="Voir tous les événements"></div>
+        <div class="section-title member-only" style="margin-top:0;">🚴 Prochains départs collectifs</div>
+        <div id="home-departs" class="member-only" style="cursor:pointer;" title="Voir tous les événements"></div>
 
         <div class="section-title" style="margin-top:26px;">📅 Prochain événement</div>
         <div id="home-next-event" style="cursor:pointer;" title="Voir tous les événements"></div>
@@ -762,7 +762,7 @@
     <a class="btn-outline" id="gpx-share" href="#" style="margin-top:8px; display:none;">📲 Ouvrir dans une appli</a>
     <div class="msg" id="gpx-open-msg" style="color:var(--text-dim); margin-top:8px;"></div>
 
-    <div class="section-title">🚴 Départs proposés</div>
+    <div class="section-title" id="trace-departs-title">🚴 Départs proposés</div>
     <div id="trace-departs"></div>
 
     <div class="section-title">Valider mon parcours</div>
@@ -1599,7 +1599,11 @@ function renderTraceDeparts() {
   const box = document.getElementById('trace-departs');
   if (!box) return;
   const trace = TRACES[currentTraceId];
-  if (!trace) { box.innerHTML = ''; return; }
+  const title = document.getElementById('trace-departs-title');
+  const th = TRACE_LIST.find(x => x.id === currentTraceId);
+  const show = !!trace && !!currentUser && isTraceUnlocked(currentTraceId) && !(th && th.validated);
+  if (title) title.style.display = show ? '' : 'none';
+  if (!show) { box.innerHTML = ''; return; }
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const list = publicEvents
     .filter(e => e.niveau && e.titre === ('Départ : ' + trace.name).slice(0, 100))
@@ -1619,12 +1623,27 @@ function renderTraceDeparts() {
   }).join('');
 }
 
+// Un départ collectif (événement avec niveau) n'est visible que pour un participant connecté
+// dont le parcours concerné est débloqué et pas encore effectué. Les autres événements restent visibles par tous.
+function departTraceId(e) {
+  const t = TRACE_LIST.find(x => ('Départ : ' + x.name).slice(0, 100) === e.titre);
+  return t ? t.id : null;
+}
+function departVisible(e) {
+  if (!e.niveau) return true;
+  const id = departTraceId(e);
+  if (!id || !currentUser) return false;
+  const t = TRACE_LIST.find(x => x.id === id);
+  return isTraceUnlocked(id) && !(t && t.validated);
+}
+
 function renderEvents() {
   const list = document.getElementById('events-list');
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const upcoming = EVENEMENTS.concat(publicEvents)
     .map(e => ({ ...e, _d: new Date(e.date + 'T00:00:00') }))
     .filter(e => !isNaN(e._d) && e._d >= today)
+    .filter(departVisible)
     .sort((a, b) => a._d - b._d);
   // Accueil : les départs collectifs (avec niveau) ont leur propre bloc ; « Prochain événement » ne garde que les autres
   renderHomeDeparts(upcoming.filter(e => e.niveau).slice(0, 3));
@@ -2440,6 +2459,7 @@ function watchAllParticipantCounts() {
     onSnapshot(collection(db, 'traces', t.id, 'validations'), (snap) => {
       t.participants = snap.size;
       t.validated = currentUser ? snap.docs.some(d => d.id === currentUser.uid) : false;
+      renderEvents(); renderTraceDeparts();
       updateTraceLabel(t); // ✓ devant le nom si validé
       if (t._polygon) {
         t._polygon.setStyle(t.validated
@@ -2887,6 +2907,7 @@ function applySeasonView() {
     }
   });
   renderTraceList();
+  renderEvents();
   if (homeMap) { renderHomeTraces(); refreshHomeColors(); fitHomeView(); }
   renderAdminSeason();
 }
@@ -3007,6 +3028,7 @@ async function unlockNearbyTraces(traceId) {
     await setDoc(doc(db, 'users', currentUser.uid), { unlockedTraces: arrayUnion(...toUnlock) }, { merge: true });
   } catch (e) { /* la mise à jour locale reste valable pour cette session */ }
   renderTraceList();
+  renderEvents();
   if (homeMap) renderHomeTraces();
   refreshHomeColors();
   if (newlyUnlocked.length) showUnlockPopup(newlyUnlocked);
@@ -3080,6 +3102,7 @@ if (startTraceConfirmBtn) {
       const modalEl = document.getElementById('start-trace-modal');
       if (modalEl) modalEl.style.display = 'none';
       renderTraceList();
+      renderEvents();
       if (homeMap) {
         renderHomeTraces();
         if (TRACES[chosenStartTraceId] && TRACES[chosenStartTraceId].coords) {
