@@ -1063,7 +1063,20 @@ function safeUrl(u, allowData) {
 
 let publicEvents = [];
 let unsubPublicEvents = null;
+/* Participations aux départs proposés : collection « participations », un document par personne et par départ
+   (identifiant « idDuDépart_uidParticipant »). */
+let participations = [];
+let unsubParticipations = null;
+function watchParticipations() {
+  if (unsubParticipations) return;
+  unsubParticipations = onSnapshot(collection(db, 'participations'), (snap) => {
+    participations = [];
+    snap.forEach(d => participations.push({ ...d.data(), _id: d.id }));
+    renderTraceDeparts();
+  }, () => { /* règles pas encore en place : pas de participations affichées */ });
+}
 function watchPublicEvents() {
+  watchParticipations();
   if (unsubPublicEvents) return;
   unsubPublicEvents = onSnapshot(collection(db, 'evenements'), (snap) => {
     publicEvents = [];
@@ -1639,14 +1652,33 @@ function renderTraceDeparts() {
   box.innerHTML = list.map(e => {
     const mois = e._d.toLocaleDateString('fr-FR', { month: 'short' }).replace('.', '');
     const meta = [e.lieu ? '📍 ' + escHtml(e.lieu) : '', e.niveau ? escHtml(levelText(e.niveau)) : ''].filter(Boolean).join(' · ');
-    return '<div class="event-card" style="margin-bottom:8px;">' +
+    const parts = participations.filter(x => x.eventId === e._id);
+    const mine = !!currentUser && parts.some(x => x.uid === currentUser.uid);
+    const noms = parts.map(x => escHtml(x.nom || 'Anonyme')).join(', ');
+    return '<div class="event-card" data-depart="' + escHtml(e._id) + '" style="margin-bottom:8px; cursor:pointer;' + (mine ? ' border-color:var(--validated);' : '') + '">' +
       '<div class="event-date"><div class="d">' + e._d.getDate() + '</div><div class="m">' + escHtml(mois) + '</div><div class="y">' + e._d.getFullYear() + '</div></div>' +
       '<div class="event-body"><div class="event-title">Départ' + (e.heure ? ' à ' + escHtml(e.heure) : '') + '</div>' +
       (meta ? '<div class="event-meta">' + meta + '</div>' : '') +
       (e.proposePar ? '<div class="event-desc">Proposé par ' + escHtml(e.proposePar) + '</div>' : '') +
+      '<div class="event-desc" style="margin-top:6px;">👥 ' + parts.length + ' participant' + (parts.length > 1 ? 's' : '') + (noms ? ' : ' + noms : '') + '</div>' +
+      '<div style="margin-top:8px; font-size:13px; font-weight:600; color:' + (mine ? 'var(--validated)' : 'var(--accent)') + ';">' + (mine ? '✅ Je participe · toucher pour annuler' : '🙋 Toucher pour signaler ma participation') + '</div>' +
       '</div></div>';
   }).join('');
 }
+
+document.getElementById('trace-departs').addEventListener('click', async (ev) => {
+  const card = ev.target.closest('[data-depart]');
+  if (!card) return;
+  if (!currentUser) { showGate(); return; }
+  const eventId = card.dataset.depart;
+  const ref = doc(db, 'participations', eventId + '_' + currentUser.uid);
+  try {
+    if (participations.some(x => x._id === eventId + '_' + currentUser.uid)) await deleteDoc(ref);
+    else await setDoc(ref, { eventId, uid: currentUser.uid, nom: currentUser.displayName || currentUser.email || 'Anonyme', date: serverTimestamp() });
+  } catch (e) {
+    alert('Impossible d\'enregistrer votre participation pour le moment (' + (e.code || e.message) + ').');
+  }
+});
 
 // Un départ collectif (événement avec niveau) n'est visible que pour un participant connecté
 // dont le parcours concerné est débloqué et pas encore effectué. Les autres événements restent visibles par tous.
