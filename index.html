@@ -1300,10 +1300,7 @@ document.getElementById('admin-view').addEventListener('click', async (ev) => {
    - heure, lieu, description, lien, affiche : facultatifs (laisser "" si inutile)
    - affiche : adresse d'une image (ex : "affiches/sortie.jpg")
    Les événements passés disparaissent automatiquement de la page. */
-const EVENEMENTS = [
-  { date: "2026-12-12", heure: "09:00", titre: "Sortie de fin d'année", lieu: "Saint-Lô", description: "Sortie collective ouverte à tous les participants du challenge.", lien: "" },
-  { date: "2027-03-20", heure: "", titre: "Ouverture de la saison 2027", lieu: "", description: "Détails à venir.", lien: "" }
-];
+const EVENEMENTS = [];
 
 function escHtml(str) {
   return String(str).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
