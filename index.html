@@ -2875,12 +2875,12 @@ function buildBadgeDefs() {
 
   // Distance cumulée
   [[50, '🛣️', 'Échauffement', 'bronze'], [100, '🧭', 'Centurion', 'silver'], [250, '🗺️', 'Explorateur', 'silver'],
-   [500, '🌍', 'Globe-trotteur', 'gold'], [1000, '🏆', 'Mille bornes', 'legend']].forEach(b =>
+   [500, '🌍', 'Globe-trotteur', 'gold'], [1000, '🏆', 'Mille bornes', 'platinum']].forEach(b =>
     add('dist', b[0], b[1], b[2], 'Cumuler ' + b[0] + ' km', b[3]));
 
   // Dénivelé cumulé
   [[500, '⛰️', 'Petite bosse', 'bronze'], [1500, '🏔️', 'Grimpeur', 'silver'], [3000, '🧗', 'Montagnard', 'silver'],
-   [6000, '🗻', 'Chèvre de montagne', 'gold'], [10000, '🌋', 'Sommet', 'legend']].forEach(b =>
+   [6000, '🗻', 'Chèvre de montagne', 'gold'], [10000, '🌋', 'Sommet', 'platinum']].forEach(b =>
     add('gain', b[0], b[1], b[2], 'Cumuler ' + b[0] + ' m de D+', b[3]));
 
   // Contribution
