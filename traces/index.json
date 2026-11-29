@@ -18,6 +18,12 @@
     "distance_km": 22.78
   },
   {
+    "id": "beaucoudray",
+    "name": "Beaucoudray",
+    "subtitle": "",
+    "distance_km": 28.42
+  },
+  {
     "id": "bourgvall_es_1",
     "name": "Bourgvallées 1",
     "subtitle": "",
