@@ -132,6 +132,12 @@
     "distance_km": 21.67
   },
   {
+    "id": "st_vigor_des_monts",
+    "name": "St-Vigor-des-Monts",
+    "subtitle": "",
+    "distance_km": 22.7
+  },
+  {
     "id": "villiers_fossard",
     "name": "Villiers Fossard",
     "subtitle": "",
