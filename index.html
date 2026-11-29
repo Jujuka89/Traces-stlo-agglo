@@ -1255,7 +1255,7 @@ function buildResultsExport() {
       if (e.viaGpx) gpx++;
     });
     const pts = p.entries.length * POINTS_PARCOURS + photos * POINTS_PHOTO + gpx * POINTS_GPX;
-    const st = { count: p.entries.length, dist, gain, photos, gpx };
+    const st = { count: p.entries.length, dist, gain, photos, gpx, saintlo: p.entries.some(e => isSaintLoTrace(e.traceId)) ? 1 : 0 };
     const badges = buildBadgeDefs().filter(d => st[d.metric] >= d.target).map(d => d.name);
     return { p, count: p.entries.length, pts, dist, gain, dur, photos, gpx, badges };
   }).sort((a, b) => (b.pts - a.pts) || (b.dist - a.dist) || (a.p.nom || '').localeCompare(b.p.nom || '', 'fr'));
@@ -1408,7 +1408,7 @@ function buildAdminPeople() {
       if (e.viaGpx) gpx++;
       if (e.date && e.date.seconds && e.date.seconds > last) last = e.date.seconds;
     });
-    const st = { count: p.entries.length, dist, gain, photos, gpx };
+    const st = { count: p.entries.length, dist, gain, photos, gpx, saintlo: p.entries.some(e => isSaintLoTrace(e.traceId)) ? 1 : 0 };
     return Object.assign({}, p, {
       count: p.entries.length, dist, gain, dur, photos, gpx, last,
       pts: p.entries.length * POINTS_PARCOURS + photos * POINTS_PHOTO + gpx * POINTS_GPX,
@@ -2776,7 +2776,7 @@ function showParticipant() { adminView.style.display = 'none'; eventsView.style.
 /* ---------- BADGES ----------
    Calculés à partir des validations du participant (aucune donnée supplémentaire stockée).
    Pour ajouter un badge : une ligne dans buildBadgeDefs(). Métriques : count (parcours),
-   dist (km cumulés), gain (D+ cumulé en m), photos, gpx. Niveaux : bronze, silver, gold, legend. */
+   dist (km cumulés), gain (D+ cumulé en m), photos, gpx, saintlo. Niveaux : bronze, silver, gold, legend. */
 const BADGE_TIERS = {
   bronze: { outer: '#B87333', inner: '#8A5524', ring: '#E0A36B', ribbon: '#6B3F18' },
   silver: { outer: '#BCC2CC', inner: '#7F8793', ring: '#EEF1F6', ribbon: '#555D69' },
@@ -2815,18 +2815,29 @@ function buildBadgeDefs() {
   [[1, '🛰️', 'Traceur', 'bronze'], [5, '📡', 'Fidèle au GPS', 'silver'], [15, '📲', 'Maître du GPX', 'gold']].forEach(b =>
     add('gpx', b[0], b[1], b[2], b[0] === 1 ? 'Valider avec une trace GPX' : 'Valider ' + b[0] + ' fois avec une trace GPX', b[3]));
 
+  // Spécial
+  add('saintlo', 1, '🏛️', 'La Capitale', 'Terminer le tracé de Saint-Lô', 'gold');
+
   return defs;
 }
 
+// Tracé de la commune de Saint-Lô (badge « La Capitale ») : repéré par son id ou son nom
+function isSaintLoTrace(traceId) {
+  const norm = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  const t = TRACES[traceId];
+  return [traceId, t && t.name].some(v => norm(v) === 'saint-lo');
+}
+
 function statsFromEntries(entries) {
-  let dist = 0, gain = 0, photos = 0, gpx = 0;
+  let dist = 0, gain = 0, photos = 0, gpx = 0, saintlo = 0;
   entries.forEach(e => {
     const t = TRACES[e.traceId];
     if (t) { dist += t.stats.distance_km; gain += t.stats.gain_m; }
     if (e.photo) photos++;
     if (e.viaGpx) gpx++;
+    if (isSaintLoTrace(e.traceId)) saintlo = 1;
   });
-  return { count: entries.length, dist, gain, photos, gpx };
+  return { count: entries.length, dist, gain, photos, gpx, saintlo };
 }
 
 function badgeUnlockedIds(stats) {
