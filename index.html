@@ -1341,13 +1341,46 @@ document.getElementById('admin-export-btn').addEventListener('click', async () =
 });
 
 /* ---------- FIL D'ACTIVITÉ (admin) ----------
-   Construit à partir des données déjà chargées : inscriptions, validations, notes, remarques, propositions. */
+   Les événements (inscriptions, validations, notes, remarques, propositions) sont recalculés à partir des
+   données en cours, puis enregistrés un par un dans la collection Firestore « activite » (id stable = pas de doublon).
+   Les 50 plus récents sont conservés : un événement reste dans le fil même si la personne est supprimée ensuite.
+   Règle Firestore à ajouter : match /activite/{id} { allow read, write: if <admin>; } (comme « news »). */
+const FEED_MAX = 50;
+let storedFeed = {};
+let storedFeedLoaded = false;
+let unsubFeed = null;
+let feedError = '';
+const feedWritten = new Set();
+const feedDeleted = new Set();
+
+function watchActivityFeed() {
+  if (unsubFeed || !isAdmin()) return;
+  unsubFeed = onSnapshot(collection(db, 'activite'), (snap) => {
+    storedFeed = {};
+    snap.forEach(d => { storedFeed[d.id] = d.data(); });
+    storedFeedLoaded = true; feedError = '';
+    renderAdminFeed();
+  }, (e) => {
+    feedError = (e.code || e.message || 'erreur');
+    renderAdminFeed();
+  });
+}
+
+function feedKey(raw) { return String(raw).replace(/[^A-Za-z0-9_-]+/g, '_').slice(0, 150); }
+
 function renderAdminFeed() {
   const box = document.getElementById('admin-feed');
   if (!box || !isAdmin()) return;
-  const items = [];
+  const byKey = {};
+  // 1) événements déjà enregistrés (survivent à la suppression d'une personne)
+  Object.keys(storedFeed).forEach(k => {
+    const d = storedFeed[k];
+    if (d && d.sec) byKey[k] = { key: k, sec: d.sec, icon: d.icon || '•', html: d.html || '' };
+  });
+  // 2) événements recalculés à partir des données actuelles
+  const add = (key, sec, icon, html) => { byKey[feedKey(key)] = { key: feedKey(key), sec, icon, html }; };
   Object.values(adminUsers || {}).forEach(u => {
-    if (u.dateInscription && u.dateInscription.seconds) items.push({ sec: u.dateInscription.seconds, icon: '✍️', html: '<b>' + escHtml(u.nom || u.email || 'Un participant') + '</b> s\'est inscrit(e)' });
+    if (u.dateInscription && u.dateInscription.seconds) add('ins_' + u._id, u.dateInscription.seconds, '✍️', '<b>' + escHtml(u.nom || u.email || 'Un participant') + '</b> s\'est inscrit(e)');
   });
   Object.keys(participantsIndex || {}).forEach(uid => {
     const p = participantsIndex[uid];
@@ -1355,28 +1388,44 @@ function renderAdminFeed() {
       if (!(e.date && e.date.seconds)) return;
       const t = TRACES[e.traceId];
       const extra = (e.photo ? ' 📷' : '') + (e.viaGpx ? ' 🛰️' : '');
-      items.push({ sec: e.date.seconds, icon: '🏁', html: '<b>' + escHtml(p.nom || 'Anonyme') + '</b> a validé <span style="color:var(--accent);">' + escHtml(t ? t.name : e.traceId) + '</span>' + extra });
+      add('val_' + uid + '_' + e.traceId + '_' + e.date.seconds, e.date.seconds, '🏁', '<b>' + escHtml(p.nom || 'Anonyme') + '</b> a validé <span style="color:var(--accent);">' + escHtml(t ? t.name : e.traceId) + '</span>' + extra);
     });
   });
   (allVotesFeed || []).forEach(v => {
     if (!v.seconds) return;
     const t = TRACES[v.traceId];
-    items.push({ sec: v.seconds, icon: '⭐', html: '<b>' + escHtml(v.nom) + '</b> a noté <span style="color:var(--accent);">' + escHtml(t ? t.name : v.traceId) + '</span> : ' + v.appr + '/20 appréciation' + (typeof v.diff === 'number' ? ', ' + v.diff + '/20 difficulté' : '') });
+    add('note_' + v.traceId + '_' + v.nom + '_' + v.seconds, v.seconds, '⭐', '<b>' + escHtml(v.nom) + '</b> a noté <span style="color:var(--accent);">' + escHtml(t ? t.name : v.traceId) + '</span> : ' + v.appr + '/20 appréciation' + (typeof v.diff === 'number' ? ', ' + v.diff + '/20 difficulté' : ''));
   });
   Object.values(adminRemarks || {}).forEach(r => {
-    if (r.date && r.date.seconds) items.push({ sec: r.date.seconds, icon: '💬', html: '<b>' + escHtml(r.nom || 'Anonyme') + '</b> a envoyé une remarque' });
+    if (r.date && r.date.seconds) add('rem_' + r._id, r.date.seconds, '💬', '<b>' + escHtml(r.nom || 'Anonyme') + '</b> a envoyé une remarque');
   });
   Object.values(adminProposals || {}).forEach(e => {
-    if (e.dateProposition && e.dateProposition.seconds) items.push({ sec: e.dateProposition.seconds, icon: '📅', html: '<b>' + escHtml(e.proposePar || 'Un participant') + '</b> a proposé l\'événement « ' + escHtml(e.titre || '') + ' »' });
+    if (e.dateProposition && e.dateProposition.seconds) add('prop_' + e._id, e.dateProposition.seconds, '📅', '<b>' + escHtml(e.proposePar || 'Un participant') + '</b> a proposé l\'événement « ' + escHtml(e.titre || '') + ' »');
   });
-  items.sort((a, b) => b.sec - a.sec);
-  const shown = items.slice(0, 60);
+  const items = Object.values(byKey).sort((a, b) => b.sec - a.sec);
+  const shown = items.slice(0, FEED_MAX);
+
+  // 3) enregistrement des nouveaux événements, suppression de ceux au-delà de 50
+  if (storedFeedLoaded && !feedError) {
+    shown.forEach(it => {
+      if (storedFeed[it.key] || feedWritten.has(it.key)) return;
+      feedWritten.add(it.key);
+      setDoc(doc(db, 'activite', it.key), { sec: it.sec, icon: it.icon, html: it.html }).catch((e) => { feedWritten.delete(it.key); feedError = e.code || e.message || 'erreur'; });
+    });
+    items.slice(FEED_MAX).forEach(it => {
+      if (!storedFeed[it.key] || feedDeleted.has(it.key)) return;
+      feedDeleted.add(it.key);
+      deleteDoc(doc(db, 'activite', it.key)).catch(() => { feedDeleted.delete(it.key); });
+    });
+  }
+
   const cnt = document.getElementById('admin-feed-count');
-  if (cnt) cnt.textContent = items.length ? '(' + items.length + ')' : '';
-  box.innerHTML = shown.length ? shown.map(it => {
+  if (cnt) cnt.textContent = shown.length ? '(' + shown.length + ')' : '';
+  const warn = feedError ? '<div class="events-empty" style="color:#FF6B6B;">Mémorisation du fil impossible (' + escHtml(feedError) + '). Ajoutez la règle Firestore pour la collection « activite ».</div>' : '';
+  box.innerHTML = warn + (shown.length ? shown.map(it => {
     const d = new Date(it.sec * 1000).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
     return '<div class="activity-row"><span>' + it.icon + '</span> ' + it.html + '<span class="activity-date">' + d + '</span></div>';
-  }).join('') : '<div class="events-empty">Aucune activité pour le moment.</div>';
+  }).join('') : '<div class="events-empty">Aucune activité pour le moment.</div>');
 }
 
 /* ---------- PARTICIPANTS (admin) : tableau détaillé + suppression d'un parcours ---------- */
@@ -2764,7 +2813,7 @@ function showAdmin() {
   gateView.style.display = 'none'; siteHeader.style.display = 'flex'; siteFooter.style.display = 'flex';
   homeView.style.display = 'none'; appView.style.display = 'none'; leaderboardView.style.display = 'none'; parcoursView.style.display = 'none'; galleryView.style.display = 'none'; participantView.style.display = 'none'; eventsView.style.display = 'none';
   adminView.classList.add('has-header'); adminView.style.display = 'block';
-  watchAdminProposals(); watchPublicEvents(); renderAdminPublished(); watchAdminUsers(); renderAdminUsers(); renderAdminGallery(); watchAdminRemarks(); renderAdminRemarks(); renderAdminSeason();
+  watchAdminProposals(); watchPublicEvents(); renderAdminPublished(); watchAdminUsers(); watchActivityFeed(); renderAdminUsers(); renderAdminGallery(); watchAdminRemarks(); renderAdminRemarks(); renderAdminSeason();
   window.scrollTo(0, 0);
 }
 function showParticipant() { adminView.style.display = 'none'; eventsView.style.display = 'none';
@@ -3807,6 +3856,7 @@ onAuthStateChanged(auth, async (user) => {
   updateAdminUI();
   if (user) { watchParticipations(); watchAnnulations(); } else { stopParticipationWatchers(); }
   if (!isAdmin() && unsubAdminProposals) { unsubAdminProposals(); unsubAdminProposals = null; }
+  if (!isAdmin() && unsubFeed) { unsubFeed(); unsubFeed = null; storedFeed = {}; storedFeedLoaded = false; }
   if (!isAdmin() && unsubAdminUsers) { unsubAdminUsers(); unsubAdminUsers = null; adminUsers = {}; }
   if (!isAdmin() && unsubAdminRemarks) { unsubAdminRemarks(); unsubAdminRemarks = null; adminRemarks = {}; }
   if (user) {
