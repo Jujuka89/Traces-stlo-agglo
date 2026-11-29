@@ -138,6 +138,12 @@
     "distance_km": 22.7
   },
   {
+    "id": "tessy_bocage",
+    "name": "Tessy Bocage",
+    "subtitle": "",
+    "distance_km": 30.07
+  },
+  {
     "id": "villiers_fossard",
     "name": "Villiers Fossard",
     "subtitle": "",
