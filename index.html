@@ -974,7 +974,7 @@ import {
   signOut, onAuthStateChanged, updateProfile
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
-  getFirestore, doc, setDoc, getDoc, collection, collectionGroup, onSnapshot, serverTimestamp, increment, arrayUnion, deleteDoc, updateDoc, deleteField, query, where
+  getFirestore, doc, setDoc, getDoc, collection, collectionGroup, onSnapshot, serverTimestamp, increment, arrayUnion, arrayRemove, deleteDoc, updateDoc, deleteField, query, where
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -1434,7 +1434,7 @@ let adminOpenUid = null;
 const ADMIN_PCOLS = [
   { k: 'nom', l: 'Nom' }, { k: 'email', l: 'E-mail' }, { k: 'inscrit', l: 'Inscrit le' },
   { k: 'count', l: 'Parcours' }, { k: 'pts', l: 'Points' }, { k: 'dist', l: 'Km' }, { k: 'gain', l: 'D+ (m)' },
-  { k: 'dur', l: 'Temps' }, { k: 'photos', l: '📷' }, { k: 'gpx', l: '🛰️' }, { k: 'badges', l: '🏅' }, { k: 'last', l: 'Dernière activité' }
+  { k: 'dur', l: 'Temps' }, { k: 'photos', l: '📷' }, { k: 'gpx', l: '🛰️' }, { k: 'badges', l: '🏅' }, { k: 'last', l: 'Dernière activité' }, { k: 'tester', l: '🧪 Testeur' }
 ];
 
 function buildAdminPeople() {
@@ -1461,7 +1461,8 @@ function buildAdminPeople() {
     return Object.assign({}, p, {
       count: p.entries.length, dist, gain, dur, photos, gpx, last,
       pts: p.entries.length * POINTS_PARCOURS + photos * POINTS_PHOTO + gpx * POINTS_GPX,
-      badges: buildBadgeDefs().filter(d => st[d.metric] >= d.target).length
+      badges: buildBadgeDefs().filter(d => st[d.metric] >= d.target).length,
+      tester: (seasonState.testers || []).includes(p.uid) ? 1 : 0
     });
   });
 }
@@ -1503,6 +1504,7 @@ function renderAdminParticipants() {
       '<td>' + (p.dur ? formatDuration(p.dur) : '—') + '</td>' +
       '<td>' + p.photos + '</td><td>' + p.gpx + '</td><td>' + p.badges + '</td>' +
       '<td>' + fmtShortDate(p.last, true) + '</td>' +
+      '<td class="pt-tester" style="text-align:center;">' + (ADMIN_UIDS.includes(p.uid) ? '' : '<input type="checkbox" data-tester="' + escHtml(p.uid) + '" title="Testeur : accès au site avant le lancement de la saison"' + (p.tester ? ' checked' : '') + ' style="width:18px; height:18px; cursor:pointer;">') + '</td>' +
       '<td style="text-align:right;">' + (ADMIN_UIDS.includes(p.uid) ? '' : '<button class="btn btn-danger" type="button" title="Supprimer ce participant" data-admin="deluser" data-id="' + escHtml(p.uid) + '" data-name="' + escHtml(p.nom || p.email || p.uid) + '" style="width:auto; padding:5px 9px; font-size:13px;">🗑</button>') + '</td></tr>'
   ).join('') : '<tr><td colspan="' + (ADMIN_PCOLS.length + 1) + '" style="color:var(--text-dim);">' + (q ? 'Aucun résultat.' : 'Aucun participant pour le moment.') + '</td></tr>';
   if (adminOpenUid) renderAdminParticipantModal();
@@ -1547,12 +1549,25 @@ document.getElementById('admin-ptable-head').addEventListener('click', (e) => {
   renderAdminParticipants();
 });
 document.getElementById('admin-ptable-body').addEventListener('click', (e) => {
-  if (e.target.closest('[data-admin]')) return; // clic sur la corbeille : pas d'ouverture de la fiche
+  if (e.target.closest('[data-admin]') || e.target.closest('.pt-tester')) return; // corbeille ou case testeur : pas d'ouverture de la fiche
   const tr = e.target.closest('tr[data-uid]');
   if (!tr || !isAdmin()) return;
   adminOpenUid = tr.dataset.uid;
   renderAdminParticipantModal();
   document.getElementById('admin-participant-modal').style.display = 'flex';
+});
+document.getElementById('admin-ptable-body').addEventListener('change', async (e) => {
+  const cb = e.target.closest('input[data-tester]');
+  if (!cb || !isAdmin()) return;
+  const uid = cb.dataset.tester;
+  cb.disabled = true;
+  try {
+    await setDoc(doc(db, 'config', 'season'), { testers: cb.checked ? arrayUnion(uid) : arrayRemove(uid), updatedAt: serverTimestamp() }, { merge: true });
+  } catch (err) {
+    cb.checked = !cb.checked;
+    alert('Impossible de modifier le testeur (' + (err.code || err.message) + '). Vérifiez les règles Firestore pour « config/season ».');
+  }
+  cb.disabled = false;
 });
 document.getElementById('admin-participant-modal').addEventListener('click', async (e) => {
   const modal = document.getElementById('admin-participant-modal');
@@ -3122,13 +3137,15 @@ document.getElementById('hero-profile-link').addEventListener('click', (e) => {
 /* ---------- SAISON (ouverture / attente) ----------
    Document Firestore config/season : { started: true|false, startDate: 'AAAA-MM-JJ' }.
    Tant que started n'est pas true, les participants (hors admin) ne peuvent ni voir ni ouvrir les tracés :
-   ils voient « Début de la saison le … > Soyez prêt ». Les admins voient toujours tout (pour tester). */
+   ils voient « Début de la saison le … > Soyez prêt ». Les admins voient toujours tout (pour tester).
+   Le champ testers (liste d'UID, coché dans Admin > Participants) donne le même accès à des testeurs avant le lancement. */
 const SEASON_START_DEFAULT = '2027-01-15';
-let seasonState = { started: false, startDate: SEASON_START_DEFAULT, error: null };
+let seasonState = { started: false, startDate: SEASON_START_DEFAULT, testers: [], error: null };
 let unsubSeason = null;
 
 function startTraceId() { return (unlockedTraces && unlockedTraces.length) ? unlockedTraces[0] : null; }
-function seasonLocked() { return !seasonState.started && !isAdmin(); }
+function isTester() { return !!currentUser && Array.isArray(seasonState.testers) && seasonState.testers.includes(currentUser.uid); }
+function seasonLocked() { return !seasonState.started && !isAdmin() && !isTester(); }
 function seasonDateLabel() {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(seasonState.startDate || '');
   const d = m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(2027, 0, 15);
@@ -3140,12 +3157,13 @@ function seasonFromSnap(snap) {
   return {
     started: d.started === true,
     startDate: (typeof d.startDate === 'string' && d.startDate) ? d.startDate : SEASON_START_DEFAULT,
+    testers: Array.isArray(d.testers) ? d.testers.filter(x => typeof x === 'string') : [],
     error: null
   };
 }
 async function loadSeason() {
   try { seasonState = seasonFromSnap(await getDoc(doc(db, 'config', 'season'))); }
-  catch (e) { seasonState = { started: false, startDate: SEASON_START_DEFAULT, error: e.code || e.message }; }
+  catch (e) { seasonState = { started: false, startDate: SEASON_START_DEFAULT, testers: [], error: e.code || e.message }; }
 }
 
 // Réaffiche l'accueil selon l'état de la saison (tracés masqués ou affichés)
@@ -3170,9 +3188,10 @@ function watchSeason() {
   if (unsubSeason) unsubSeason();
   unsubSeason = onSnapshot(doc(db, 'config', 'season'), (snap) => {
     const next = seasonFromSnap(snap);
-    const changed = next.started !== seasonState.started || next.startDate !== seasonState.startDate || !!seasonState.error;
+    const changed = next.started !== seasonState.started || next.startDate !== seasonState.startDate || !!seasonState.error || next.testers.slice().sort().join() !== (seasonState.testers || []).slice().sort().join();
     seasonState = next;
     if (changed) applySeasonView(); else renderAdminSeason();
+    if (isAdmin()) renderAdminParticipants();
   }, (e) => {
     seasonState = Object.assign({}, seasonState, { error: e.code || e.message });
     renderAdminSeason();
@@ -3189,7 +3208,7 @@ function renderAdminSeason() {
   } else if (seasonState.started) {
     status.innerHTML = '✅ <strong>Saison démarrée.</strong> Les participants peuvent voir et ouvrir leurs parcours.';
   } else {
-    status.innerHTML = '⏳ <strong>Saison en attente</strong> — début annoncé le ' + escHtml(seasonDateLabel()) + '. Les participants voient un message d\'attente à la place des tracés (vous, en tant qu\'admin, voyez tout).';
+    status.innerHTML = '⏳ <strong>Saison en attente</strong> — début annoncé le ' + escHtml(seasonDateLabel()) + '. Les participants voient un message d\'attente à la place des tracés (vous, en tant qu\'admin, voyez tout)' + ((seasonState.testers || []).length ? ' ; ' + seasonState.testers.length + ' testeur' + (seasonState.testers.length > 1 ? 's' : '') + ' 🧪 ont déjà accès.' : '.');
   }
   if (btn) btn.textContent = seasonState.started ? '⏸ Remettre en attente' : '▶ Démarrer la saison';
   if (dateInput && document.activeElement !== dateInput) dateInput.value = seasonState.startDate;
