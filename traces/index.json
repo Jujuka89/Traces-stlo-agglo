@@ -54,6 +54,12 @@
     "distance_km": 29.21
   },
   {
+    "id": "gouvet",
+    "name": "Gouvet",
+    "subtitle": "",
+    "distance_km": 28.57
+  },
+  {
     "id": "la_luzerne",
     "name": "La Luzerne",
     "subtitle": "",
