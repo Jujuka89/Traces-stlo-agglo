@@ -325,6 +325,11 @@
   .badge-name { font-family: "Space Grotesk", sans-serif; font-weight: 600; font-size: 12px; color: var(--text); margin-top: 4px; line-height: 1.2; }
   .badge-desc { font-size: 10.5px; color: var(--text-dim); margin-top: 3px; line-height: 1.3; }
   .badge-progress { font-size: 10.5px; color: var(--accent); font-weight: 600; margin-top: 3px; }
+  .badge-platinum { overflow: visible; }
+  .badge-item.is-unlocked .badge-platinum, .badge-popup-row .badge-platinum { filter: drop-shadow(0 0 5px rgba(190,220,255,0.75)); }
+  .badge-sparkle { transform-box: fill-box; transform-origin: center; animation: badge-twinkle 2.4s ease-in-out infinite; }
+  @keyframes badge-twinkle { 0%, 100% { opacity: 0.2; transform: scale(0.5) rotate(0deg); } 50% { opacity: 1; transform: scale(1.15) rotate(45deg); } }
+  @media (prefers-reduced-motion: reduce) { .badge-sparkle { animation: none; opacity: 0.9; } }
   .badge-popup-row { display: flex; align-items: center; gap: 12px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; margin-bottom: 8px; }
   .badge-popup-row .badge-art svg { width: 52px; height: 60px; }
   .content { max-width: 660px; margin: 0 auto; padding: 20px; box-sizing: border-box; }
@@ -2840,12 +2845,13 @@ function showParticipant() { adminView.style.display = 'none'; eventsView.style.
 /* ---------- BADGES ----------
    Calculés à partir des validations du participant (aucune donnée supplémentaire stockée).
    Pour ajouter un badge : une ligne dans buildBadgeDefs(). Métriques : count (parcours),
-   dist (km cumulés), gain (D+ cumulé en m), photos, gpx, saintlo. Niveaux : bronze, silver, gold, legend. */
+   dist (km cumulés), gain (D+ cumulé en m), photos, gpx, saintlo. Niveaux : bronze, silver, gold, legend, platinum (brille d'étoiles). */
 const BADGE_TIERS = {
   bronze: { outer: '#B87333', inner: '#8A5524', ring: '#E0A36B', ribbon: '#6B3F18' },
   silver: { outer: '#BCC2CC', inner: '#7F8793', ring: '#EEF1F6', ribbon: '#555D69' },
   gold:   { outer: '#F2B93B', inner: '#B87F0E', ring: '#FFE08A', ribbon: '#8F6006' },
-  legend: { outer: '#FF5A1F', inner: '#A8340A', ring: '#FFA37A', ribbon: '#7A2306' }
+  legend: { outer: '#FF5A1F', inner: '#A8340A', ring: '#FFA37A', ribbon: '#7A2306' },
+  platinum: { outer: '#DCE6F2', inner: '#5F7391', ring: '#FFFFFF', ribbon: '#3E4C63' }
 };
 
 const SEASON_LABEL = 'Saison 1'; // à changer à l'ouverture de la saison suivante
@@ -2857,11 +2863,15 @@ function buildBadgeDefs() {
     defs.push({ id: metric + '-' + target, metric, target, icon, name, desc, tier });
 
   // Nombre de parcours
+  const half = Math.ceil(total / 2);
   [[1, '🚩', 'Premier tour', 'bronze'], [5, '🚵', 'Cinq étapes', 'bronze'], [10, '🔥', 'Dix parcours', 'silver'],
    [25, '⚡', 'Quart de siècle', 'silver'], [50, '👑', 'Cinquante', 'gold']].forEach(b => {
-    if (b[0] < total) add('count', b[0], b[1], b[2], b[0] === 1 ? 'Valider un parcours' : 'Valider ' + b[0] + ' parcours', b[3]);
+    if (b[0] < total && b[0] !== half) add('count', b[0], b[1], b[2], b[0] === 1 ? 'Valider un parcours' : 'Valider ' + b[0] + ' parcours', b[3]);
   });
-  if (total > 0) add('count', total, '🏁', 'Tous les parcours', 'Valider les ' + total + ' parcours', 'legend');
+  // Mi-parcours : la moitié des parcours du challenge
+  if (total >= 4) defs.push({ id: 'count-half', metric: 'count', target: half, icon: '🌗', name: 'Mi-parcours', desc: 'Valider la moitié des parcours (' + half + ' sur ' + total + ')', tier: 'gold' });
+  defs.sort((a, b) => a.target - b.target);
+  if (total > 0) add('count', total, '🏁', 'Tous les parcours', 'Valider les ' + total + ' parcours', 'platinum');
 
   // Distance cumulée
   [[50, '🛣️', 'Échauffement', 'bronze'], [100, '🧭', 'Centurion', 'silver'], [250, '🗺️', 'Explorateur', 'silver'],
@@ -2910,12 +2920,17 @@ function badgeUnlockedIds(stats) {
 
 function badgeSvg(d) {
   const c = BADGE_TIERS[d.tier];
-  return '<svg viewBox="0 0 80 92" width="64" height="74" aria-hidden="true">' +
+  // niveau platine : étoiles scintillantes autour de la médaille
+  const sparkles = d.tier === 'platinum'
+    ? [[9, 14, 1, 0], [71, 9, 1.25, 0.6], [74, 50, 0.9, 1.2], [6, 52, 0.8, 1.8], [40, 3, 0.8, 0.9], [60, 70, 0.7, 0.3]].map(a =>
+        '<path class="badge-sparkle" style="animation-delay:' + a[3] + 's" fill="#FFFFFF" stroke="#BFD9FF" stroke-width="0.5" transform="translate(' + a[0] + ' ' + a[1] + ') scale(' + a[2] + ')" d="M0 -5 L1.3 -1.3 L5 0 L1.3 1.3 L0 5 L-1.3 1.3 L-5 0 L-1.3 -1.3 Z"/>').join('')
+    : '';
+  return '<svg viewBox="0 0 80 92" width="64" height="74" aria-hidden="true"' + (d.tier === 'platinum' ? ' class="badge-platinum"' : '') + '>' +
     '<path d="M25 58 L15 88 L29 81 L37 90 L43 62 Z" fill="' + c.ribbon + '"/>' +
     '<path d="M55 58 L65 88 L51 81 L43 90 L37 62 Z" fill="' + c.ribbon + '"/>' +
     '<circle cx="40" cy="38" r="33" fill="' + c.outer + '" stroke="' + c.ring + '" stroke-width="2"/>' +
     '<circle cx="40" cy="38" r="25" fill="' + c.inner + '" stroke="' + c.ring + '" stroke-width="1.5" stroke-dasharray="2 3"/>' +
-    '<text x="40" y="48" text-anchor="middle" font-size="28">' + d.icon + '</text></svg>';
+    '<text x="40" y="48" text-anchor="middle" font-size="28">' + d.icon + '</text>' + sparkles + '</svg>';
 }
 
 function badgeProgressText(d, stats) {
