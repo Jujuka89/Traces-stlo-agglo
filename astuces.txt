@@ -2,12 +2,6 @@
 
 * <strong style="color:var(--text);">Pas de téléphone ou de GPS ?</strong> Inscrivez-vous dans les départs collectifs pour rouler en groupe.
 * Vous pouvez aussi proposer votre propre départ depuis la fiche d'un parcours, en indiquant la date, l'heure, votre niveau et le lieu de rendez-vous.
-* Retrouvez tous les départs à venir dans la page Événements.
-
-# 🏁 Pour rouler sereinement
-
-* Téléchargez la trace et chargez votre batterie avant de partir : le réseau est parfois faible dans le bocage.
-* Choisissez un parcours adapté à votre niveau et prévenez un proche de votre itinéraire.
 
 # 🏁 Pour utiliser la navigation depuis le site :
 
@@ -15,3 +9,6 @@
 * Activer le mode économie d'énergie du téléphone. Il ne coupe pas le GPS du navigateur.
 * Partir avec une batterie bien chargée, ou emporter une batterie externe pour les longues sorties.
 
+# 🏁 Pour rouler sereinement
+
+* Choisissez un parcours adapté à votre niveau et prévenez un proche de votre itinéraire.
