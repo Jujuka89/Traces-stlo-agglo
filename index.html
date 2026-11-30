@@ -295,7 +295,7 @@
   .nav-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; text-align: center; }
   .nav-stats b { display: block; font-family: "Space Grotesk", sans-serif; font-size: 17px; }
   .nav-stats span { font-size: 10.5px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.4px; }
-  #nav-controls button { pointer-events: auto; flex: 1; width: auto; padding: 14px 10px; font-size: 15px; box-shadow: 0 6px 18px rgba(0,0,0,0.45); }
+  #nav-controls button { pointer-events: auto; flex: 1; width: auto; padding: 14px 6px; font-size: 14px; box-shadow: 0 6px 18px rgba(0,0,0,0.45); }
   .nav-me { position: relative; width: 26px; height: 26px; }
   .nav-me .dot { position: absolute; inset: 4px; border-radius: 50%; background: #2F8CFF; border: 3px solid #fff; box-shadow: 0 0 0 4px rgba(47,140,255,0.3); }
   .nav-me .arrow { position: absolute; left: 50%; top: -9px; margin-left: -6px; width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 12px solid #2F8CFF; display: none; transform-origin: 6px 22px; }
@@ -784,6 +784,7 @@
         </div>
       </div>
       <div id="nav-controls">
+        <button class="btn btn-grey" id="nav-eco" type="button">🔋 Éco : non</button>
         <button class="btn btn-grey" id="nav-recenter" type="button">🎯 Recentrer</button>
         <button class="btn btn-primary" id="nav-stop" type="button">⏹ Arrêter</button>
       </div>
@@ -798,6 +799,7 @@
     </div>
 
     <button class="btn btn-primary" id="nav-start-btn" type="button" style="width:100%; margin-top:12px; padding:13px; font-size:15px;">🧭 Naviguer sur le tracé</button>
+    <div style="font-size:11.5px; color:var(--text-dim); margin:6px 0 2px; text-align:center;">🔋 La navigation garde l'écran allumé : pensez à bien charger votre téléphone.</div>
     <div class="gpx-actions-row">
       <a class="btn-outline" id="gpx-download" download>⬇ Télécharger le GPX</a>
       <button class="btn btn-outline" id="propose-depart-btn" type="button">📅 Proposer un départ</button>
@@ -3517,8 +3519,9 @@ function startNav() {
   if (!('geolocation' in navigator)) { alert('La géolocalisation n\'est pas disponible sur cet appareil.'); return; }
   if (!window.isSecureContext) { alert('La navigation GPS nécessite une connexion sécurisée (https).'); return; }
   const coords = trace.coords;
-  nav = { trace, coords, cum: navBuildCum(coords), idx: null, follow: true, first: true, offRoute: false, arrived: false, lastPos: null, wake: null };
+  nav = { trace, coords, cum: navBuildCum(coords), eco: navEcoLoad(), lastProc: 0, idx: null, follow: true, first: true, offRoute: false, arrived: false, lastPos: null, wake: null };
   nav.total = nav.cum[nav.cum.length - 1];
+  navEcoLabel();
   navWrap.classList.add('nav-active');
   document.body.style.overflow = 'hidden';
   setTimeout(() => map.invalidateSize(), 60);
@@ -3529,6 +3532,8 @@ function startNav() {
   nav.watchId = navigator.geolocation.watchPosition(navOnPos, navOnErr, { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 });
   navKeepAwake();
 }
+function navEcoLoad() { try { return localStorage.getItem('navEco') === '1'; } catch (e) { return false; } }
+function navEcoLabel() { navEl('nav-eco').textContent = '🔋 Éco : ' + (nav && nav.eco ? 'oui' : 'non'); }
 function navOnDrag() { if (nav) nav.follow = false; }
 
 function navOnErr(err) {
@@ -3540,6 +3545,9 @@ function navOnErr(err) {
 
 function navOnPos(pos) {
   if (!nav) return;
+  // Mode éco : au plus une mise à jour toutes les 5 s (moins de calculs et de redessins de la carte)
+  if (nav.eco && nav.lastProc && pos.timestamp - nav.lastProc < 5000) return;
+  nav.lastProc = pos.timestamp;
   const lat = pos.coords.latitude, lon = pos.coords.longitude, acc = pos.coords.accuracy || 0;
   const ll = [lat, lon];
   // Marqueur + cercle de précision
@@ -3598,7 +3606,7 @@ function navOnPos(pos) {
   // Suivi de la carte
   if (nav.follow) {
     if (nav.first) { map.setView(ll, Math.max(map.getZoom(), 17), { animate: false }); nav.first = false; }
-    else map.panTo(ll, { animate: true, duration: 0.6 });
+    else map.panTo(ll, { animate: !nav.eco, duration: 0.6 });
   }
 }
 
@@ -3615,6 +3623,12 @@ function stopNav() {
 }
 navEl('nav-start-btn').addEventListener('click', startNav);
 navEl('nav-stop').addEventListener('click', stopNav);
+navEl('nav-eco').addEventListener('click', () => {
+  if (!nav) return;
+  nav.eco = !nav.eco;
+  try { localStorage.setItem('navEco', nav.eco ? '1' : '0'); } catch (e) { /* facultatif */ }
+  navEcoLabel();
+});
 navEl('nav-recenter').addEventListener('click', () => {
   if (!nav) return;
   nav.follow = true;
