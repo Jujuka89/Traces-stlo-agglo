@@ -276,6 +276,29 @@
 
   #app-view { display: none; }
   #app-view.has-header .content { padding-top: 136px; padding-bottom: 70px; }
+  /* ---- Navigation GPS dans la page ---- */
+  #map-wrap { position: relative; }
+  #map-wrap.nav-active { position: fixed; inset: 0; z-index: 3500; margin: 0; border-radius: 0 !important; border: none; background: var(--bg, #101114); }
+  #map-wrap.nav-active #map { height: 100%; }
+  #nav-hud, #nav-controls { display: none; position: absolute; left: 0; right: 0; z-index: 1200; pointer-events: none; padding: 0 10px; box-sizing: border-box; }
+  #nav-hud { top: 0; padding-top: max(10px, env(safe-area-inset-top)); }
+  #nav-controls { bottom: 0; padding-bottom: max(14px, env(safe-area-inset-bottom)); gap: 10px; }
+  #map-wrap.nav-active #nav-hud { display: block; }
+  #map-wrap.nav-active #nav-controls { display: flex; }
+  .nav-card { background: rgba(16,17,20,0.9); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; color: var(--text); margin-bottom: 8px; backdrop-filter: blur(6px); box-shadow: 0 6px 18px rgba(0,0,0,0.4); }
+  #nav-turn { display: flex; align-items: center; gap: 12px; }
+  #nav-turn-ico { font-size: 30px; line-height: 1; width: 38px; text-align: center; }
+  #nav-turn-main { font-family: "Space Grotesk", sans-serif; font-weight: 700; font-size: 18px; }
+  #nav-turn-sub { font-size: 12px; color: var(--text-dim); margin-top: 2px; }
+  #nav-turn.off { border-color: #FF6B6B; background: rgba(90,20,20,0.92); }
+  #nav-turn.done { border-color: #3DDC84; }
+  .nav-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; text-align: center; }
+  .nav-stats b { display: block; font-family: "Space Grotesk", sans-serif; font-size: 17px; }
+  .nav-stats span { font-size: 10.5px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.4px; }
+  #nav-controls button { pointer-events: auto; flex: 1; width: auto; padding: 14px 10px; font-size: 15px; box-shadow: 0 6px 18px rgba(0,0,0,0.45); }
+  .nav-me { position: relative; width: 26px; height: 26px; }
+  .nav-me .dot { position: absolute; inset: 4px; border-radius: 50%; background: #2F8CFF; border: 3px solid #fff; box-shadow: 0 0 0 4px rgba(47,140,255,0.3); }
+  .nav-me .arrow { position: absolute; left: 50%; top: -9px; margin-left: -6px; width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 12px solid #2F8CFF; display: none; transform-origin: 6px 22px; }
   #map { width: 100%; height: 300px; display: block; filter: saturate(0.9) brightness(0.95); }
 
   #leaderboard-view { display: none; }
@@ -749,7 +772,22 @@
     <div class="page-title" style="margin-top:16px;" id="app-trace-title">…</div>
     <div class="page-sub" id="app-trace-sub">…</div>
 
-    <div id="map-wrap" class="chart-card" style="padding:0; overflow:hidden;"><div id="map"></div></div>
+    <div id="map-wrap" class="chart-card" style="padding:0; overflow:hidden;">
+      <div id="map"></div>
+      <div id="nav-hud">
+        <div class="nav-card" id="nav-turn"><div id="nav-turn-ico">⬆️</div><div><div id="nav-turn-main">Recherche du signal GPS…</div><div id="nav-turn-sub"></div></div></div>
+        <div class="nav-card nav-stats">
+          <div><b id="nav-remaining">--</b><span>Restant</span></div>
+          <div><b id="nav-done">--</b><span>Parcouru</span></div>
+          <div><b id="nav-speed">--</b><span>km/h</span></div>
+          <div><b id="nav-pct">--</b><span>Avancement</span></div>
+        </div>
+      </div>
+      <div id="nav-controls">
+        <button class="btn btn-grey" id="nav-recenter" type="button">🎯 Recentrer</button>
+        <button class="btn btn-primary" id="nav-stop" type="button">⏹ Arrêter</button>
+      </div>
+    </div>
 
     <div class="stats-grid" id="stats-grid" style="margin-top:20px;"></div>
 
@@ -759,6 +797,7 @@
       <div id="elev-legend" style="display:flex; flex-wrap:wrap; gap:10px; margin-top:10px; font-size:11px; color:var(--text-dim);"></div>
     </div>
 
+    <button class="btn btn-primary" id="nav-start-btn" type="button" style="width:100%; margin-top:12px; padding:13px; font-size:15px;">🧭 Naviguer sur le tracé</button>
     <div class="gpx-actions-row">
       <a class="btn-outline" id="gpx-download" download>⬇ Télécharger le GPX</a>
       <button class="btn btn-outline" id="propose-depart-btn" type="button">📅 Proposer un départ</button>
@@ -3405,8 +3444,186 @@ if (startTraceConfirmBtn) {
   });
 }
 
+/* ---------- NAVIGATION GPS DANS LA PAGE ----------
+   Suit la position de l'utilisateur (API de géolocalisation) sur la trace affichée : position en direct, distance restante,
+   prochain virage, alerte hors tracé. Nécessite HTTPS et l'autorisation de localisation du navigateur. */
+/* NAV-PURE-START */
+const NAV_OFFROUTE_M = 50;
+function navToRad(d) { return d * Math.PI / 180; }
+function navBuildCum(coords) {
+  const cum = [0];
+  for (let i = 1; i < coords.length; i++) cum.push(cum[i - 1] + haversineMeters(coords[i - 1][0], coords[i - 1][1], coords[i][0], coords[i][1]));
+  return cum;
+}
+// Projette (lat, lon) sur la trace : renvoie l'index du segment, l'abscisse curviligne (m) et l'écart à la trace (m).
+function navLocate(coords, cum, lat, lon, from, to) {
+  const k = Math.cos(navToRad(lat)) * 111320, kk = 110540;
+  let best = { i: from, along: cum[from], d: Infinity };
+  for (let i = from; i <= to; i++) {
+    const ax = (coords[i][1] - lon) * k, ay = (coords[i][0] - lat) * kk;
+    const bx = (coords[i + 1][1] - lon) * k, by = (coords[i + 1][0] - lat) * kk;
+    const dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy;
+    let t = len2 ? -(ax * dx + ay * dy) / len2 : 0;
+    t = Math.max(0, Math.min(1, t));
+    const px = ax + t * dx, py = ay + t * dy, d = Math.sqrt(px * px + py * py);
+    if (d < best.d) best = { i, along: cum[i] + t * (cum[i + 1] - cum[i]), d };
+  }
+  return best;
+}
+function navPointAt(coords, cum, along) {
+  const a = Math.max(0, Math.min(cum[cum.length - 1], along));
+  let lo = 0, hi = cum.length - 2;
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (cum[mid] <= a) lo = mid; else hi = mid - 1; }
+  const seg = cum[lo + 1] - cum[lo], t = seg ? (a - cum[lo]) / seg : 0;
+  return [coords[lo][0] + t * (coords[lo + 1][0] - coords[lo][0]), coords[lo][1] + t * (coords[lo + 1][1] - coords[lo][1])];
+}
+function navBearing(p, q) {
+  const f1 = navToRad(p[0]), f2 = navToRad(q[0]), dl = navToRad(q[1] - p[1]);
+  const y = Math.sin(dl) * Math.cos(f2), x = Math.cos(f1) * Math.sin(f2) - Math.sin(f1) * Math.cos(f2) * Math.cos(dl);
+  return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+}
+// Premier virage (> 45° par rapport au cap actuel) dans les 300 m devant. Renvoie { dist, dir: 'right'|'left', sharp } ou null.
+function navNextTurn(coords, cum, along) {
+  const total = cum[cum.length - 1];
+  const head = (a) => navBearing(navPointAt(coords, cum, a), navPointAt(coords, cum, Math.min(total, a + 30)));
+  const h0 = head(along);
+  for (let s = 20; s <= 300 && along + s < total - 15; s += 20) {
+    let delta = head(along + s) - h0;
+    delta = ((delta + 540) % 360) - 180;
+    if (Math.abs(delta) > 45) return { dist: s, dir: delta > 0 ? 'right' : 'left', sharp: Math.abs(delta) > 110 };
+  }
+  return null;
+}
+/* NAV-PURE-END */
+
+let nav = null;
+const navWrap = document.getElementById('map-wrap');
+const navEl = (id) => document.getElementById(id);
+function navFmtKm(m) { return m >= 1000 ? (m / 1000).toFixed(1) + ' km' : Math.round(m) + ' m'; }
+function navSetTurn(ico, main, sub, cls) {
+  navEl('nav-turn-ico').textContent = ico; navEl('nav-turn-main').textContent = main;
+  navEl('nav-turn-sub').textContent = sub || '';
+  navEl('nav-turn').className = 'nav-card' + (cls ? ' ' + cls : '');
+}
+
+async function navKeepAwake() {
+  try { if (nav && 'wakeLock' in navigator) nav.wake = await navigator.wakeLock.request('screen'); } catch (e) { /* facultatif */ }
+}
+document.addEventListener('visibilitychange', () => { if (nav && document.visibilityState === 'visible') navKeepAwake(); });
+
+function startNav() {
+  const trace = TRACES[currentTraceId];
+  if (!trace || nav) return;
+  if (!('geolocation' in navigator)) { alert('La géolocalisation n\'est pas disponible sur cet appareil.'); return; }
+  if (!window.isSecureContext) { alert('La navigation GPS nécessite une connexion sécurisée (https).'); return; }
+  const coords = trace.coords;
+  nav = { trace, coords, cum: navBuildCum(coords), idx: null, follow: true, first: true, offRoute: false, arrived: false, lastPos: null, wake: null };
+  nav.total = nav.cum[nav.cum.length - 1];
+  navWrap.classList.add('nav-active');
+  document.body.style.overflow = 'hidden';
+  setTimeout(() => map.invalidateSize(), 60);
+  navSetTurn('📡', 'Recherche du signal GPS…', 'Autorisez la localisation si votre navigateur la demande');
+  ['nav-remaining', 'nav-done', 'nav-speed', 'nav-pct'].forEach(id => navEl(id).textContent = '--');
+  nav.meIcon = L.divIcon({ className: '', html: '<div class="nav-me"><div class="arrow"></div><div class="dot"></div></div>', iconSize: [26, 26], iconAnchor: [13, 13] });
+  map.on('dragstart', navOnDrag);
+  nav.watchId = navigator.geolocation.watchPosition(navOnPos, navOnErr, { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 });
+  navKeepAwake();
+}
+function navOnDrag() { if (nav) nav.follow = false; }
+
+function navOnErr(err) {
+  if (!nav) return;
+  if (err.code === 1) { navSetTurn('🚫', 'Localisation refusée', 'Autorisez la localisation pour ce site dans les réglages du navigateur', 'off'); }
+  else if (err.code === 2) { navSetTurn('📡', 'Position indisponible', 'Sortez à découvert, le signal GPS est faible'); }
+  // code 3 (délai dépassé) : on continue d'attendre
+}
+
+function navOnPos(pos) {
+  if (!nav) return;
+  const lat = pos.coords.latitude, lon = pos.coords.longitude, acc = pos.coords.accuracy || 0;
+  const ll = [lat, lon];
+  // Marqueur + cercle de précision
+  if (!nav.marker) {
+    nav.marker = L.marker(ll, { icon: nav.meIcon, zIndexOffset: 1000, interactive: false }).addTo(map);
+    nav.circle = L.circle(ll, { radius: acc, weight: 1, color: '#2F8CFF', fillOpacity: 0.1, interactive: false }).addTo(map);
+  } else { nav.marker.setLatLng(ll); nav.circle.setLatLng(ll).setRadius(acc); }
+  const arrow = nav.marker.getElement() && nav.marker.getElement().querySelector('.arrow');
+  if (arrow) {
+    if (typeof pos.coords.heading === 'number' && !isNaN(pos.coords.heading) && (pos.coords.speed || 0) > 0.8) {
+      arrow.style.display = 'block'; arrow.style.transform = 'rotate(' + pos.coords.heading + 'deg)';
+    } else arrow.style.display = 'none';
+  }
+  // Vitesse
+  let kmh = (typeof pos.coords.speed === 'number' && !isNaN(pos.coords.speed)) ? pos.coords.speed * 3.6 : null;
+  if (kmh === null && nav.lastPos) {
+    const dt = (pos.timestamp - nav.lastPos.t) / 1000;
+    if (dt > 0) kmh = haversineMeters(nav.lastPos.lat, nav.lastPos.lon, lat, lon) / dt * 3.6;
+  }
+  nav.lastPos = { lat, lon, t: pos.timestamp };
+  navEl('nav-speed').textContent = kmh === null ? '--' : Math.round(kmh);
+  // Position sur la trace (recherche locale autour du dernier point connu, globale au début ou si l'on s'est perdu)
+  const last = nav.coords.length - 2;
+  let loc;
+  if (nav.idx === null || nav.offRoute) loc = navLocate(nav.coords, nav.cum, lat, lon, 0, last);
+  else {
+    loc = navLocate(nav.coords, nav.cum, lat, lon, Math.max(0, nav.idx - 15), Math.min(last, nav.idx + 250));
+    if (loc.d > 120) loc = navLocate(nav.coords, nav.cum, lat, lon, 0, last);
+  }
+  nav.idx = loc.i;
+  const remaining = Math.max(0, nav.total - loc.along);
+  navEl('nav-remaining').textContent = navFmtKm(remaining);
+  navEl('nav-done').textContent = navFmtKm(loc.along);
+  navEl('nav-pct').textContent = Math.round(100 * loc.along / nav.total) + ' %';
+  // Message principal
+  if (loc.d > NAV_OFFROUTE_M) {
+    if (!nav.offRoute && navigator.vibrate) navigator.vibrate([250, 120, 250]);
+    nav.offRoute = true;
+    navSetTurn('⚠️', 'Hors tracé : ' + Math.round(loc.d) + ' m', 'Rejoignez la ligne du parcours', 'off');
+  } else {
+    nav.offRoute = false;
+    if (remaining < 40 && loc.along > nav.total * 0.5) {
+      if (!nav.arrived && navigator.vibrate) navigator.vibrate([300, 150, 300, 150, 300]);
+      nav.arrived = true;
+      navSetTurn('🏁', 'Arrivée !', 'Vous avez terminé le parcours', 'done');
+    } else {
+      nav.arrived = false;
+      const turn = navNextTurn(nav.coords, nav.cum, loc.along);
+      if (turn) {
+        const ico = turn.dir === 'right' ? (turn.sharp ? '↪️' : '➡️') : (turn.sharp ? '↩️' : '⬅️');
+        navSetTurn(ico, 'Virage à ' + (turn.dir === 'right' ? 'droite' : 'gauche') + ' dans ' + navFmtKm(turn.dist), 'Encore ' + navFmtKm(remaining) + ' jusqu\'à l\'arrivée');
+      } else navSetTurn('⬆️', 'Continuez tout droit', 'Encore ' + navFmtKm(remaining) + ' jusqu\'à l\'arrivée');
+    }
+  }
+  if (acc > 60) navEl('nav-turn-sub').textContent += ' · GPS imprécis (±' + Math.round(acc) + ' m)';
+  // Suivi de la carte
+  if (nav.follow) {
+    if (nav.first) { map.setView(ll, Math.max(map.getZoom(), 17), { animate: false }); nav.first = false; }
+    else map.panTo(ll, { animate: true, duration: 0.6 });
+  }
+}
+
+function stopNav() {
+  if (!nav) return;
+  navigator.geolocation.clearWatch(nav.watchId);
+  map.off('dragstart', navOnDrag);
+  if (nav.marker) { map.removeLayer(nav.marker); map.removeLayer(nav.circle); }
+  try { if (nav.wake) nav.wake.release(); } catch (e) { /* ignore */ }
+  nav = null;
+  navWrap.classList.remove('nav-active');
+  document.body.style.overflow = '';
+  setTimeout(() => { map.invalidateSize(); if (track) map.fitBounds(track.getBounds(), { padding: [20, 20] }); }, 60);
+}
+navEl('nav-start-btn').addEventListener('click', startNav);
+navEl('nav-stop').addEventListener('click', stopNav);
+navEl('nav-recenter').addEventListener('click', () => {
+  if (!nav) return;
+  nav.follow = true;
+  if (nav.marker) map.setView(nav.marker.getLatLng(), Math.max(map.getZoom(), 17), { animate: true });
+});
+
 /* ---------- OUVERTURE D'UN PARCOURS ---------- */
 function openTrace(id) {
+  stopNav();
   const trace = TRACES[id];
   if (!trace) return;
   if (!isTraceUnlocked(id)) {
