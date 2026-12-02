@@ -298,6 +298,14 @@
   .nav-stats b { display: block; font-family: "Space Grotesk", sans-serif; font-size: 17px; }
   .nav-stats span { font-size: 10.5px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.4px; }
   #nav-controls button { pointer-events: auto; flex: 1; width: auto; padding: 14px 6px; font-size: 14px; box-shadow: 0 6px 18px rgba(0,0,0,0.45); }
+  /* Verrouillage de l'écran : un calque bloque tous les appuis, déverrouillage par appui long */
+  #nav-lock { display: none; position: absolute; inset: 0; z-index: 1300; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; padding: 0 10px max(14px, env(safe-area-inset-bottom)); box-sizing: border-box; align-items: flex-end; }
+  #map-wrap.nav-locked #nav-lock { display: flex; }
+  #map-wrap.nav-locked #nav-controls { visibility: hidden; }
+  #nav-unlock { position: relative; overflow: hidden; width: 100%; padding: 14px 6px; border-radius: 12px; border: 1px solid var(--line); background: rgba(16,17,20,0.92); color: var(--text); font-family: inherit; font-size: 14px; touch-action: none; box-shadow: 0 6px 18px rgba(0,0,0,0.45); }
+  #nav-unlock .fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: rgba(47,140,255,0.45); }
+  #nav-unlock.hold .fill { width: 100%; transition: width 1.2s linear; }
+  #nav-unlock span { position: relative; }
   .nav-me { position: relative; width: 26px; height: 26px; }
   .nav-me .dot { position: absolute; inset: 4px; border-radius: 50%; background: #2F8CFF; border: 3px solid #fff; box-shadow: 0 0 0 4px rgba(47,140,255,0.3); }
   .nav-me .arrow { position: absolute; left: 50%; top: -9px; margin-left: -6px; width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 12px solid #2F8CFF; display: none; transform-origin: 6px 22px; transition: transform 0.6s linear; }
@@ -786,9 +794,10 @@
       </div>
       <div id="nav-controls">
         <button class="btn btn-grey" id="nav-eco" type="button">🔋 Éco : non</button>
-        <button class="btn btn-grey" id="nav-recenter" type="button">🎯 Recentrer</button>
+        <button class="btn btn-grey" id="nav-lockbtn" type="button">🔒 Verrouiller</button>
         <button class="btn btn-primary" id="nav-stop" type="button">⏹ Arrêter</button>
       </div>
+      <div id="nav-lock"><button id="nav-unlock" type="button"><div class="fill"></div><span>🔒 Écran verrouillé · maintenez pour déverrouiller</span></button></div>
     </div>
 
     <div class="stats-grid" id="stats-grid" style="margin-top:20px;"></div>
@@ -3623,6 +3632,7 @@ function stopNav() {
   navigator.geolocation.clearWatch(nav.watchId);
   map.off('dragstart', navOnDrag);
   map.dragging.enable();
+  navSetLock(false);
   navEl('map').style.transform = '';
   if (nav.marker) { map.removeLayer(nav.marker); map.removeLayer(nav.circle); }
   try { if (nav.wake) nav.wake.release(); } catch (e) { /* ignore */ }
@@ -3639,11 +3649,20 @@ navEl('nav-eco').addEventListener('click', () => {
   try { localStorage.setItem('navEco', nav.eco ? '1' : '0'); } catch (e) { /* facultatif */ }
   navEcoLabel();
 });
-navEl('nav-recenter').addEventListener('click', () => {
-  if (!nav) return;
-  nav.follow = true;
-  if (nav.marker) map.setView(nav.marker.getLatLng(), Math.max(map.getZoom(), 17), { animate: true });
+// Verrouillage anti fausses manips : le calque bloque la carte et les boutons, il faut maintenir 1,2 s pour déverrouiller
+function navSetLock(on) { navWrap.classList.toggle('nav-locked', on); navUnlockCancel(); }
+let navUnlockTimer = null;
+function navUnlockCancel() { clearTimeout(navUnlockTimer); navUnlockTimer = null; navEl('nav-unlock').classList.remove('hold'); }
+navEl('nav-lockbtn').addEventListener('click', () => { if (nav) navSetLock(true); });
+const navUnlockBtn = navEl('nav-unlock');
+navUnlockBtn.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  navUnlockBtn.classList.add('hold');
+  clearTimeout(navUnlockTimer);
+  navUnlockTimer = setTimeout(() => { navSetLock(false); if (navigator.vibrate) navigator.vibrate(60); }, 1200);
 });
+['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => navUnlockBtn.addEventListener(ev, navUnlockCancel));
+navEl('nav-lock').addEventListener('contextmenu', (e) => e.preventDefault());
 
 /* ---------- OUVERTURE D'UN PARCOURS ---------- */
 function openTrace(id) {
