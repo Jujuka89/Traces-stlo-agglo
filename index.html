@@ -95,6 +95,13 @@
   .visitor-map-actions .btn-outline { flex: 1; width: auto; margin: 0; padding: 11px 12px; font-family: "Inter", sans-serif; font-size: 14px; cursor: pointer; }
   body.is-visitor #join-btn-wrap, body.is-visitor #about-project-btn, body.is-visitor #rules-btn, body.is-visitor #feedback-btn { display: none !important; }
   #join-btn { margin-bottom: 22px; font-family: "Inter", sans-serif; font-size: 14px; cursor: pointer; }
+  .social-btn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; box-sizing: border-box; padding: 12px; margin-bottom: 10px; border-radius: 10px; border: 1px solid transparent; font-family: "Inter", sans-serif; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .social-btn svg { width: 18px; height: 18px; flex: none; }
+  .social-btn.google { background: #fff; color: #1f1f1f; border-color: #dadce0; }
+  .social-btn.facebook { background: #1877F2; color: #fff; }
+  .social-btn:disabled { opacity: 0.6; cursor: default; }
+  .gate-or { display: flex; align-items: center; gap: 10px; margin: 14px 0 16px; font-size: 12px; color: var(--text-dim); }
+  .gate-or::before, .gate-or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
   #gate-back { display: inline-block; margin-top: 16px; font-size: 13px; color: var(--text-dim); cursor: pointer; text-decoration: none; }
   #gate-back:hover { color: var(--accent); }
   #gate-view .card { max-width: 380px; width: 100%; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 32px; box-shadow: 0 20px 50px rgba(0,0,0,0.35); }
@@ -518,6 +525,9 @@
   <div class="card">
     <div style="font-family:'Space Grotesk',sans-serif; font-size:21px; font-weight:700; color:var(--text); margin-bottom:6px;">Challenge VTT "Ride-to-Saint-Lô"</div>
     <div style="font-size:13px; color:var(--text-dim); margin-bottom:22px;">Connectez-vous pour retrouver vos parcours</div>
+    <button class="social-btn google" id="gate-google" type="button"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.9-6.1C.9 16.5 0 20.1 0 24s.9 7.5 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.9 2.3-8.4 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>Continuer avec Google</button>
+    <button class="social-btn facebook" id="gate-facebook" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M24 12.07C24 5.4 18.63 0 12 0S0 5.4 0 12.07C0 18.1 4.39 23.1 10.13 24v-8.44H7.08v-3.49h3.05V9.41c0-3.02 1.79-4.69 4.53-4.69 1.31 0 2.68.24 2.68.24v2.97h-1.51c-1.49 0-1.96.93-1.96 1.89v2.25h3.33l-.53 3.49h-2.8V24C19.61 23.1 24 18.1 24 12.07z"/></svg>Continuer avec Facebook</button>
+    <div class="gate-or">ou avec une adresse e-mail</div>
     <input type="text" id="gate-firstname" placeholder="Prénom (à l'inscription)" autocomplete="given-name">
     <input type="text" id="gate-lastname" placeholder="Nom (à l'inscription)" autocomplete="family-name">
     <input type="email" id="gate-email" placeholder="Adresse email">
@@ -1027,7 +1037,8 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
   getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword,
-  signOut, onAuthStateChanged, updateProfile
+  signOut, onAuthStateChanged, updateProfile,
+  GoogleAuthProvider, FacebookAuthProvider, signInWithPopup
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
   getFirestore, doc, setDoc, getDoc, collection, collectionGroup, onSnapshot, serverTimestamp, increment, arrayUnion, arrayRemove, deleteDoc, updateDoc, deleteField, query, where
@@ -3955,7 +3966,13 @@ function errFr(code) {
     'auth/wrong-password': 'Mot de passe incorrect.',
     'auth/user-not-found': 'Aucun compte avec cette adresse.',
     'auth/too-many-requests': 'Trop de tentatives, réessayez plus tard.',
-    'auth/operation-not-allowed': "L'authentification par email n'est pas activée dans Firebase."
+    'auth/operation-not-allowed': "Ce mode de connexion n'est pas activé dans Firebase.",
+    'auth/popup-closed-by-user': 'Connexion annulée.',
+    'auth/cancelled-popup-request': 'Connexion annulée.',
+    'auth/popup-blocked': 'La fenêtre de connexion a été bloquée par le navigateur : autorisez les pop-ups pour ce site.',
+    'auth/account-exists-with-different-credential': 'Un compte existe déjà avec cette adresse e-mail via une autre méthode (Google, Facebook ou e-mail) : utilisez celle-ci.',
+    'auth/unauthorized-domain': "Ce site n'est pas autorisé dans Firebase (Authentication > Paramètres > Domaines autorisés).",
+    'auth/network-request-failed': 'Problème de connexion réseau, réessayez.'
   };
   return m[code] || 'Erreur : ' + code;
 }
@@ -3998,6 +4015,32 @@ document.getElementById('gate-login').addEventListener('click', async () => {
   } catch (e) {
     gateMsg.className = 'msg err'; gateMsg.textContent = errFr(e.code);
   }
+});
+// Connexion avec Google / Facebook (fenêtre pop-up Firebase). Un nouveau compte est inscrit comme à l'inscription par e-mail
+// (document users + compteur d'inscrits) : voir onAuthStateChanged.
+let socialPending = false;
+async function socialSignIn(provider, btn) {
+  gateMsg.className = 'msg'; gateMsg.textContent = 'Connexion…';
+  socialPending = true;
+  document.querySelectorAll('.social-btn').forEach(b => b.disabled = true);
+  try {
+    await signInWithPopup(auth, provider);
+  } catch (e) {
+    gateMsg.className = 'msg err'; gateMsg.textContent = errFr(e.code);
+  } finally {
+    document.querySelectorAll('.social-btn').forEach(b => b.disabled = false);
+    setTimeout(() => { socialPending = false; }, 4000); // laisse le temps à onAuthStateChanged de lire l'indicateur
+  }
+}
+document.getElementById('gate-google').addEventListener('click', () => {
+  const p = new GoogleAuthProvider();
+  p.setCustomParameters({ prompt: 'select_account' });
+  socialSignIn(p);
+});
+document.getElementById('gate-facebook').addEventListener('click', () => {
+  const p = new FacebookAuthProvider();
+  p.addScope('email');
+  socialSignIn(p);
 });
 // Footer : "Déconnexion" si connecté, "Se connecter" pour un visiteur
 document.getElementById('nav-logout-link').addEventListener('click', (e) => {
@@ -4159,6 +4202,9 @@ async function enterVisitorMode() {
 
 onAuthStateChanged(auth, async (user) => {
   currentUser = user;
+  // Premier accès via Google / Facebook : compte tout juste créé (date de création = date de connexion)
+  const socialNew = !!(user && socialPending && !justSignedUp && user.metadata && user.metadata.creationTime === user.metadata.lastSignInTime);
+  if (socialNew) justSignedUp = true;
   updateAdminUI();
   if (user) { watchParticipations(); watchAnnulations(); } else { stopParticipationWatchers(); }
   if (!isAdmin() && unsubAdminProposals) { unsubAdminProposals(); unsubAdminProposals = null; }
@@ -4169,6 +4215,10 @@ onAuthStateChanged(auth, async (user) => {
     document.body.classList.remove('is-visitor');
     document.getElementById('nav-logout-link').textContent = 'Déconnexion';
     try {
+      if (socialNew) {
+        try { await setDoc(doc(db, 'users', user.uid), { nom: user.displayName || '', email: user.email || '', dateInscription: serverTimestamp() }, { merge: true }); } catch (e) { /* ignoré */ }
+        setDoc(doc(db, 'stats', 'site'), { inscrits: increment(1) }, { merge: true }).catch(() => {});
+      }
       if (!tracesLoaded) await loadTraces();
       await loadUnlockedTraces();
       await loadSeason();
