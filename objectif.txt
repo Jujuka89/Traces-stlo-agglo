@@ -1,0 +1,31 @@
+Bienvenue dans le challenge <strong style="color:var(--text);">Saint-Lô Agglo en VTT</strong> !
+
+Le principe est simple : découvrir le territoire de Saint-Lô Agglo à vélo et réaliser un maximum de parcours.
+
+* 🏘️ 65 communes à découvrir
+* 🚵 Un parcours VTT par commune
+* 🗺️ Des traces GPX accessibles directement depuis la carte
+* 🤝 Un challenge ouvert à tous les amateurs de VTT
+* 📸 Possibilité de partager ses sorties et de valider ses parcours réalisés
+
+# Comment participer au challenge VTT ?
+
+1. Créez gratuitement votre compte de participant.
+2. Choisissez votre parcours de départ : les tracés voisins se débloquent ensuite au fil de vos sorties.
+3. Téléchargez la trace GPX du parcours et ouvrez-la dans votre application de navigation ou sur votre GPS.
+4. Roulez, puis validez votre parcours avec une photo ou en important l'enregistrement GPX de votre sortie.
+5. Notez le parcours (difficulté et appréciation) pour aider les autres vététistes à choisir.
+
+# Points, classement et badges
+
+Chaque parcours validé rapporte 20 points, avec un bonus pour une photo partagée et un autre pour une trace GPX reconnue. Les participants sont classés selon le nombre de parcours effectués ou selon leurs points, et des badges récompensent la distance, le dénivelé et la régularité. Les photos de la galerie et les événements proposés par la communauté font vivre le challenge tout au long de la saison.
+
+# Un territoire à découvrir à VTT
+
+Autour de Saint-Lô, dans la Manche en Normandie, les sentiers longent la vallée de la Vire et traversent le bocage normand, ses chemins creux, ses bois et ses villages. Que vous soyez vététiste débutant ou confirmé, chaque parcours est une occasion de sortir des itinéraires habituels et de rouler différemment : le challenge Ride to Saint-Lô vous invite à explorer l'agglomération commune après commune.
+
+Choisissez un parcours, téléchargez la trace GPX, partez à l'aventure et découvrez les chemins, villages et paysages de l'Agglo.
+
+Objectif : parcourir tout le territoire, commune après commune !
+
+> À vous de jouer et de relever le challenge !
