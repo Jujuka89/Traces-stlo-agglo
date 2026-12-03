@@ -919,7 +919,7 @@
 <div id="about-project-modal" style="display:none; position:fixed; inset:0; background:rgba(8,9,11,0.9); z-index:3650; align-items:center; justify-content:center; padding:20px; box-sizing:border-box;">
   <div style="background:var(--surface); border:1px solid var(--accent); border-radius:16px; padding:28px; max-width:460px; width:100%; max-height:85vh; overflow-y:auto; box-shadow:0 20px 50px rgba(0,0,0,0.5);">
     <h2 style="font-size:21px; font-weight:700; margin:0 0 4px; color:var(--text);">🚵 Challenge VTT Ride to Saint-Lô – Saint-Lô Agglo en VTT</h2>
-    <div style="font-size:14px; color:var(--text-dim); line-height:1.65; text-align:left;">
+    <div id="about-project-content" style="font-size:14px; color:var(--text-dim); line-height:1.65; text-align:left;">
       <p style="margin:12px 0;">Bienvenue dans le challenge <strong style="color:var(--text);">Saint-Lô Agglo en VTT</strong> !</p>
       <p style="margin:12px 0;">Le principe est simple : découvrir le territoire de Saint-Lô Agglo à vélo et réaliser un maximum de parcours.</p>
       <ul style="margin:12px 0; padding-left:20px; display:flex; flex-direction:column; gap:6px;">
@@ -4143,9 +4143,33 @@ document.getElementById('rules-close').addEventListener('click', () => {
 });
 
 document.getElementById('about-project-btn-top').addEventListener('click', () => document.getElementById('about-project-btn').click());
-document.getElementById('about-project-btn').addEventListener('click', () => {
+// Objectif : texte lu dans objectif.txt (modifiable depuis GitHub). Si le fichier est introuvable, le texte intégré à la page reste affiché.
+// Format : paragraphes séparés par une ligne vide ; "# Titre" ; "* puce" ; "1. étape numérotée" ; "> phrase mise en valeur". HTML simple autorisé (<strong>…).
+function formatObjectifText(text) {
+  return text.trim().split(/\n\s*\n/).map(block => {
+    const lines = block.split('\n').map(l => l.trim()).filter(Boolean);
+    if (!lines.length) return '';
+    if (lines.every(l => /^\d+\.\s/.test(l))) {
+      return '<ol style="margin:8px 0; padding-left:20px; display:flex; flex-direction:column; gap:6px;">' +
+        lines.map(l => '<li>' + l.replace(/^\d+\.\s+/, '') + '</li>').join('') + '</ol>';
+    }
+    if (lines.length === 1 && lines[0].startsWith('> ')) {
+      return '<p style="margin:12px 0; color:var(--accent); font-weight:600;">' + lines[0].slice(2) + '</p>';
+    }
+    return formatRulesText(block);
+  }).join('');
+}
+let aboutLoaded = false;
+document.getElementById('about-project-btn').addEventListener('click', async () => {
   const modal = document.getElementById('about-project-modal');
   if (modal) modal.style.display = 'flex';
+  if (aboutLoaded) return;
+  try {
+    const res = await fetch('objectif.txt', { cache: 'no-store' });
+    if (!res.ok) throw new Error('fichier introuvable');
+    const text = await res.text();
+    if (text.trim()) { document.getElementById('about-project-content').innerHTML = formatObjectifText(text); aboutLoaded = true; }
+  } catch (e) { /* on garde le texte intégré */ }
 });
 document.getElementById('about-project-close').addEventListener('click', () => {
   const modal = document.getElementById('about-project-modal');
