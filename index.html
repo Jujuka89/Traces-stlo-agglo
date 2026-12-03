@@ -289,6 +289,10 @@
   /* Carte plus grande que l'écran et tournée selon le cap : le haut de l'écran = la direction de déplacement */
   #map-wrap.nav-active #map { position: absolute; width: 170vmax; height: 170vmax; left: 50%; top: 58%; margin: -85vmax 0 0 -85vmax; transform-origin: 50% 50%; transition: transform 0.6s linear; will-change: transform; }
   #map-wrap.nav-active .leaflet-control-container { display: none; }
+  #map-wrap.nav-active #map { touch-action: none; cursor: grab; -webkit-user-select: none; user-select: none; }
+  #map-wrap.nav-active #map.nav-dragging { cursor: grabbing; transition: none; }
+  #nav-recenter { display: none; position: absolute; right: 10px; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 62px); z-index: 1200; width: auto; padding: 12px 18px; border-radius: 999px; background: #2F8CFF; color: #fff; box-shadow: 0 6px 18px rgba(0,0,0,0.45); }
+  #map-wrap.nav-active.nav-free #nav-recenter { display: block; }
   #nav-hud, #nav-controls { display: none; position: absolute; left: 0; right: 0; z-index: 1200; pointer-events: none; padding: 0 10px; box-sizing: border-box; }
   #nav-hud { top: 0; padding-top: max(10px, env(safe-area-inset-top)); }
   #nav-controls { bottom: 0; padding-bottom: max(14px, env(safe-area-inset-bottom)); gap: 10px; }
@@ -809,6 +813,7 @@
           <div><b id="nav-pct">--</b><span>Avancement</span></div>
         </div>
       </div>
+      <button class="btn" id="nav-recenter" type="button">🎯 Recentrer</button>
       <div id="nav-controls">
         <button class="btn btn-grey" id="nav-eco" type="button">🔋 Éco : non</button>
         <button class="btn btn-grey" id="nav-lockbtn" type="button">🔒 Verrouiller</button>
@@ -3552,8 +3557,8 @@ function startNav() {
   navSetTurn('📡', 'Recherche du signal GPS…', 'Autorisez la localisation si votre navigateur la demande');
   ['nav-remaining', 'nav-done', 'nav-pct'].forEach(id => navEl(id).textContent = '--');
   nav.meIcon = L.divIcon({ className: '', html: '<div class="nav-me"><div class="arrow"></div><div class="dot"></div></div>', iconSize: [26, 26], iconAnchor: [13, 13] });
-  map.on('dragstart', navOnDrag);
-  map.dragging.disable(); // la carte tourne : le glisser-déposer serait décalé, elle suit toujours la personne
+  map.dragging.disable(); // glisser natif remplacé par navPointerMove (compatible avec la carte tournée)
+  navZoomCentered(true);
   nav.watchId = navigator.geolocation.watchPosition(navOnPos, navOnErr, { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 });
   navKeepAwake();
 }
@@ -3564,11 +3569,86 @@ function navSetHeading(h) {
   if (!nav) return;
   if (nav.rot === null) nav.rot = h;
   else nav.rot += ((h - nav.rot) % 360 + 540) % 360 - 180;
-  navEl('map').style.transform = 'rotate(' + (-nav.rot) + 'deg)';
+  if (nav.follow) navApplyRotation(); // carte déplacée à la main : on ne la fait pas tourner sous le doigt
   const arrow = nav.marker && nav.marker.getElement() && nav.marker.getElement().querySelector('.arrow');
   if (arrow) { arrow.style.display = 'block'; arrow.style.transform = 'rotate(' + nav.rot + 'deg)'; }
 }
-function navOnDrag() { if (nav) nav.follow = false; }
+function navApplyRotation() {
+  if (!nav || nav.rot === null) return;
+  nav.shownRot = nav.rot;
+  navEl('map').style.transform = 'rotate(' + (-nav.rot) + 'deg)';
+}
+
+/* Déplacement de la carte à la souris ou au doigt. La carte étant tournée par CSS, le glisser natif de Leaflet
+   partirait de travers : on le gère ici en convertissant le mouvement de l'écran dans le repère de la carte. */
+const NAV_DRAG_MIN_PX = 8; // en dessous, c'est un simple appui : le suivi continue
+const navPointers = new Map(); // appuis en cours sur la carte
+let navDrag = null;            // glisser à un doigt (ou souris)
+function navDragReset() { navDrag = null; navEl('map').classList.remove('nav-dragging'); }
+function navSetFollow(on) {
+  if (!nav) return;
+  nav.follow = on;
+  navWrap.classList.toggle('nav-free', !on);
+}
+function navPointerDown(e) {
+  if (!nav || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  if (e.isPrimary) navPointers.clear(); // purge d'un éventuel appui resté coincé
+  navPointers.set(e.pointerId, true);
+  if (navPointers.size > 1) { navDragReset(); return; } // deux doigts : zoom, pas de déplacement
+  navDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, restX: 0, restY: 0 };
+}
+function navPointerMove(e) {
+  if (!nav || !navDrag || e.pointerId !== navDrag.id) return;
+  const dx = e.clientX - navDrag.x, dy = e.clientY - navDrag.y;
+  if (!navDrag.moved) {
+    if (Math.hypot(dx, dy) < NAV_DRAG_MIN_PX) return;
+    navDrag.moved = true;
+    if (nav.follow) { nav.followZoom = map.getZoom(); navSetFollow(false); }
+    map.stop();
+    navEl('map').classList.add('nav-dragging');
+    try { navEl('map').setPointerCapture(e.pointerId); } catch (err) { /* facultatif */ }
+  }
+  navDrag.x = e.clientX; navDrag.y = e.clientY;
+  const a = navToRad(nav.shownRot || 0);
+  const mx = dx * Math.cos(a) - dy * Math.sin(a) + navDrag.restX;
+  const my = dx * Math.sin(a) + dy * Math.cos(a) + navDrag.restY;
+  const px = Math.round(mx), py = Math.round(my);
+  navDrag.restX = mx - px; navDrag.restY = my - py; // on garde les fractions de pixel pour ne pas dériver
+  if (px || py) map.panBy([-px, -py], { animate: false });
+}
+function navPointerEnd(e) {
+  navPointers.delete(e.pointerId);
+  if (navDrag && e.pointerId === navDrag.id) navDragReset();
+}
+navEl('map').addEventListener('pointerdown', navPointerDown);
+window.addEventListener('pointermove', navPointerMove);
+window.addEventListener('pointerup', navPointerEnd);
+window.addEventListener('pointercancel', navPointerEnd);
+
+function navRecenter() {
+  if (!nav) return;
+  navDragReset();
+  navSetFollow(true);
+  navApplyRotation();
+  if (nav.marker) {
+    map.setView(nav.marker.getLatLng(), nav.followZoom || Math.max(map.getZoom(), 17), { animate: false });
+    nav.first = false;
+  }
+}
+navEl('nav-recenter').addEventListener('click', navRecenter);
+
+// Pendant la navigation, les zooms (pincement, molette, double-clic) se font autour du centre : fiable même carte tournée
+const NAV_ZOOM_OPTS = ['touchZoom', 'scrollWheelZoom', 'doubleClickZoom'];
+let navSavedZoomOpts = null;
+function navZoomCentered(on) {
+  if (on) {
+    navSavedZoomOpts = NAV_ZOOM_OPTS.map(k => map.options[k]);
+    NAV_ZOOM_OPTS.forEach(k => { map.options[k] = 'center'; });
+  } else if (navSavedZoomOpts) {
+    NAV_ZOOM_OPTS.forEach((k, i) => { map.options[k] = navSavedZoomOpts[i]; });
+    navSavedZoomOpts = null;
+  }
+}
 
 function navOnErr(err) {
   if (!nav) return;
@@ -3635,7 +3715,7 @@ function navOnPos(pos) {
   }
   if (acc > 60) navEl('nav-turn-sub').textContent += ' · GPS imprécis (±' + Math.round(acc) + ' m)';
   // Suivi de la carte
-  if (nav.follow) {
+  if (nav.follow && !navPointers.size) { // pas de recentrage pendant qu'un doigt touche la carte
     if (nav.first) { map.setView(ll, Math.max(map.getZoom(), 17), { animate: false }); nav.first = false; }
     else map.panTo(ll, { animate: !nav.eco, duration: 0.6 });
   }
@@ -3644,8 +3724,10 @@ function navOnPos(pos) {
 function stopNav() {
   if (!nav) return;
   navigator.geolocation.clearWatch(nav.watchId);
-  map.off('dragstart', navOnDrag);
   map.dragging.enable();
+  navZoomCentered(false);
+  navPointers.clear(); navDragReset();
+  navWrap.classList.remove('nav-free');
   navSetLock(false);
   navEl('map').style.transform = '';
   if (nav.marker) { map.removeLayer(nav.marker); map.removeLayer(nav.circle); }
@@ -3667,7 +3749,7 @@ navEl('nav-eco').addEventListener('click', () => {
 function navSetLock(on) { navWrap.classList.toggle('nav-locked', on); navUnlockCancel(); }
 let navUnlockTimer = null;
 function navUnlockCancel() { clearTimeout(navUnlockTimer); navUnlockTimer = null; navEl('nav-unlock').classList.remove('hold'); }
-navEl('nav-lockbtn').addEventListener('click', () => { if (nav) navSetLock(true); });
+navEl('nav-lockbtn').addEventListener('click', () => { if (nav) { navRecenter(); navSetLock(true); } }); // verrouiller = repartir : on recentre
 const navUnlockBtn = navEl('nav-unlock');
 navUnlockBtn.addEventListener('pointerdown', (e) => {
   e.preventDefault();
