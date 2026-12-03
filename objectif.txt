@@ -1,4 +1,4 @@
-Bienvenue dans le challenge <strong style="color:var(--text);">Saint-Lô Agglo en VTT</strong> !
+Bienvenue dans le challenge <strong style="color:var(--text);">Ride-to-Saint-Lô en VTT</strong> !
 
 Le principe est simple : découvrir le territoire de Saint-Lô Agglo à vélo et réaliser un maximum de parcours.
 
