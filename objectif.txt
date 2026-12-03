@@ -2,7 +2,7 @@ Bienvenue dans le challenge <strong style="color:var(--text);">Saint-Lô Agglo e
 
 Le principe est simple : découvrir le territoire de Saint-Lô Agglo à vélo et réaliser un maximum de parcours.
 
-* 🏘️ 65 communes à découvrir
+* 🏘️ 61 communes à découvrir
 * 🚵 Un parcours VTT par commune
 * 🗺️ Des traces GPX accessibles directement depuis la carte
 * 🤝 Un challenge ouvert à tous les amateurs de VTT
