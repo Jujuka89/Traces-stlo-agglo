@@ -14,3 +14,8 @@
 # Exemples (à copier, adapter, puis retirer le # au début) :
 # saint-lo | vue | Point de vue sur la Vire | 49.1155, -1.0902 | Pause photo, vue dégagée sur la vallée
 # * | danger | Descente technique | 49.1100, -1.0800 | Racines et pierres, freinez avant la descente
+
+
+
+ 
+* | vue | La Tour des Beaux-Regards | 49.115102, -1.097802 | Promenade des Moulleries, Saint-Lô : point de vue sur la ville
