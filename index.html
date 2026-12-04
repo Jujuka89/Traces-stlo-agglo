@@ -2423,7 +2423,8 @@ const parkingIcon = L.divIcon({
 /* ---------- LIEUX FAVORIS ----------
    Lus dans lieux.txt (modifiable depuis GitHub) : repères sur la carte du parcours + alerte pendant la navigation GPS.
    Format d'une ligne : parcours | type | nom | latitude, longitude | indication  (le type est facultatif ; # = commentaire). */
-const LIEU_TYPES = { vue: '🌄', eau: '💧', danger: '⚠️', ravito: '🥐', photo: '📸', parking: '🅿️', autre: '📍' };
+const LIEU_TYPES = { coeur: '❤️', vue: '🌄', eau: '💧', danger: '⚠️', ravito: '🥐', photo: '📸', parking: '🅿️', autre: '📍' };
+const LIEU_LABELS = { coeur: 'Coup de cœur', vue: 'Point de vue', eau: 'Point d\'eau', danger: 'Danger', ravito: 'Ravitaillement', photo: 'Spot photo', parking: 'Parking', autre: '' };
 const LIEU_ALERT_M = 100;     // distance à partir de laquelle le lieu est annoncé en navigation
 const LIEU_NEAR_TRACE_M = 100; // pour « * » : le lieu n'apparaît que s'il est à moins de 100 m de la trace
 let LIEUX = [];
@@ -2471,7 +2472,7 @@ function renderLieux(trace) {
   lieuxForTrace(trace).forEach(l => {
     const icon = L.divIcon({ className: '', html: '<div class="start-marker-inner" style="font-size:12px; width:19px; height:19px;">' + LIEU_TYPES[l.type] + '</div>', iconSize: [19, 19], iconAnchor: [10, 10] });
     lieuxMarkers.push(L.marker([l.lat, l.lon], { icon }).addTo(map)
-      .bindPopup('<b>' + LIEU_TYPES[l.type] + ' ' + escHtml(l.nom) + '</b>' + (l.text ? '<br>' + escHtml(l.text) : '')));
+      .bindPopup('<b>' + LIEU_TYPES[l.type] + ' ' + escHtml(l.nom) + '</b>' + (LIEU_LABELS[l.type] ? '<br><i>' + LIEU_LABELS[l.type] + '</i>' : '') + (l.text ? '<br>' + escHtml(l.text) : '')));
   });
 }
 
