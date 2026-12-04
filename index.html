@@ -291,7 +291,7 @@
   #map-wrap.nav-active .leaflet-control-container { display: none; }
   #map-wrap.nav-active #map { touch-action: none; cursor: grab; -webkit-user-select: none; user-select: none; }
   #map-wrap.nav-active #map.nav-dragging { cursor: grabbing; transition: none; }
-  #nav-recenter { display: none; position: absolute; right: 10px; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 160px); z-index: 1200; width: auto; padding: 12px 18px; border-radius: 999px; background: #2F8CFF; color: #fff; box-shadow: 0 6px 18px rgba(0,0,0,0.45); }
+  #nav-recenter { display: none; position: absolute; right: 10px; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 244px); z-index: 1200; width: auto; padding: 12px 18px; border-radius: 999px; background: #2F8CFF; color: #fff; box-shadow: 0 6px 18px rgba(0,0,0,0.45); }
   #map-wrap.nav-active.nav-free #nav-recenter { display: block; }
   #nav-hud, #nav-controls { display: none; position: absolute; left: 0; right: 0; z-index: 1200; pointer-events: none; padding: 0 10px; box-sizing: border-box; }
   #nav-hud { top: 0; padding-top: max(10px, env(safe-area-inset-top)); }
@@ -320,8 +320,9 @@
   #nav-signal button { pointer-events: auto; width: 74px; height: 74px; padding: 0; border-radius: 50%; border: 3px solid rgba(255,255,255,0.9); font-size: 34px; line-height: 1; cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 18px rgba(0,0,0,0.5); -webkit-tap-highlight-color: transparent; }
   #nav-signal button:active { transform: scale(0.92); }
   #nav-sig-heart { background: #fff; }
+  #nav-sig-gras { background: #C9A27A; }
   #nav-sig-danger { background: #FFB020; }
-  #nav-toast { display: none; position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 92px); z-index: 1250; max-width: 160px; text-align: center; padding: 9px 14px; border-radius: 14px; background: rgba(16,17,20,0.92); color: var(--text); font-size: 13.5px; font-weight: 600; pointer-events: none; }
+  #nav-toast { display: none; position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 160px); z-index: 1250; max-width: 200px; text-align: center; padding: 9px 14px; border-radius: 14px; background: rgba(16,17,20,0.92); color: var(--text); font-size: 13.5px; font-weight: 600; pointer-events: none; }
   #nav-lock { display: none; position: absolute; inset: 0; z-index: 1300; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; padding: 0 10px max(14px, env(safe-area-inset-bottom)); box-sizing: border-box; align-items: flex-end; }
   #map-wrap.nav-locked #nav-lock { display: flex; }
   #map-wrap.nav-locked #nav-controls { visibility: hidden; }
@@ -801,7 +802,7 @@
     <div class="section-title" style="margin-top:32px;">Remarques reçues <span id="admin-remarks-count"></span></div>
     <div id="admin-remarks"></div>
     <div class="section-title" style="margin-top:32px;">❤️ ⚠️ Signalements des participants <span id="admin-sigs-count"></span></div>
-    <div class="page-sub" style="margin-bottom:12px;">Coups de cœur et dangers signalés pendant la navigation (les plus récents d'abord). Les dangers disparaissent de la carte après 30 jours, ils restent listés ici jusqu'à suppression.</div>
+    <div class="page-sub" style="margin-bottom:12px;">Coups de cœur, dangers et passages gras signalés pendant la navigation (les plus récents d'abord). Les dangers disparaissent de la carte après 30 jours et les passages gras après 14 jours, ils restent listés ici jusqu'à suppression.</div>
     <div id="admin-sigs"></div>
     <div class="admin-card" style="margin-top:32px;">
       <div class="section-title" style="margin-top:0;">📰 Fil d'activité <span id="admin-feed-count"></span></div>
@@ -834,7 +835,7 @@
         <button class="btn btn-grey" id="nav-lockbtn" type="button">🔒 Verrouiller</button>
         <button class="btn btn-primary" id="nav-stop" type="button">⏹ Arrêter</button>
       </div>
-      <div id="nav-signal"><button id="nav-sig-heart" type="button" aria-label="Signaler un coup de cœur">❤️</button><button id="nav-sig-danger" type="button" aria-label="Signaler un danger">⚠️</button></div>
+      <div id="nav-signal"><button id="nav-sig-heart" type="button" aria-label="Signaler un coup de cœur">❤️</button><button id="nav-sig-gras" type="button" aria-label="Signaler un passage très gras">🟤</button><button id="nav-sig-danger" type="button" aria-label="Signaler un danger">⚠️</button></div>
       <div id="nav-toast"></div>
       <div id="nav-lock"><button id="nav-unlock" type="button"><div class="fill"></div><span>🔒 Écran verrouillé · maintenez pour déverrouiller</span></button></div>
     </div>
@@ -1749,10 +1750,10 @@ function renderAdminSigs() {
   const box = document.getElementById('admin-sigs');
   if (!box) return;
   const list = Object.values(adminSigs).sort((a, b) => (b.date?.seconds || 0) - (a.date?.seconds || 0));
-  const nbC = list.filter(x => x.type !== 'danger').length, nbD = list.length - nbC;
-  document.getElementById('admin-sigs-count').textContent = list.length ? '(❤️ ' + nbC + ' · ⚠️ ' + nbD + ')' : '';
+  const nb = t => list.filter(x => (SIG_INFO[x.type] ? x.type : 'coeur') === t).length;
+  document.getElementById('admin-sigs-count').textContent = list.length ? '(❤️ ' + nb('coeur') + ' · ⚠️ ' + nb('danger') + ' · 🟤 ' + nb('gras') + ')' : '';
   box.innerHTML = list.length ? list.map(x => {
-    const danger = x.type === 'danger';
+    const info = SIG_INFO[x.type] || SIG_INFO.coeur;
     const t = TRACES[x.traceId];
     const dateStr = x.date?.seconds ? new Date(x.date.seconds * 1000).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
     const meta = [t ? t.name : x.traceId, x.nom || 'Anonyme', dateStr].filter(Boolean).join(' · ');
@@ -1760,7 +1761,7 @@ function renderAdminSigs() {
     const link = isFinite(lat) && isFinite(lon)
       ? ' <a href="https://www.openstreetmap.org/?mlat=' + lat + '&mlon=' + lon + '#map=17/' + lat + '/' + lon + '" target="_blank" rel="noopener" style="color:var(--accent);">📍 Voir sur la carte</a>' : '';
     return '<div class="admin-card">' +
-      '<div style="font-weight:700; color:var(--text);">' + (danger ? '⚠️ Danger' : '❤️ Coup de cœur') + '</div>' +
+      '<div style="font-weight:700; color:var(--text);">' + (info.ico + ' ' + (x.type === 'danger' ? 'Danger' : info.nom)) + '</div>' +
       '<div class="event-meta" style="margin:4px 0 8px;">' + escHtml(meta) + link + '</div>' +
       '<div class="admin-actions"><button class="btn btn-danger" data-admin="delsig" data-id="' + escHtml(x._id) + '">🗑 Supprimer</button></div>' +
     '</div>';
@@ -2477,8 +2478,8 @@ const parkingIcon = L.divIcon({
 /* ---------- LIEUX FAVORIS ----------
    Lus dans lieux.txt (modifiable depuis GitHub) : repères sur la carte du parcours + alerte pendant la navigation GPS.
    Format d'une ligne : parcours | type | nom | latitude, longitude | indication  (le type est facultatif ; # = commentaire). */
-const LIEU_TYPES = { coeur: '❤️', vue: '🌄', eau: '💧', danger: '⚠️', ravito: '🥐', photo: '📸', parking: '🅿️', autre: '📍' };
-const LIEU_LABELS = { coeur: 'Coup de cœur', vue: 'Point de vue', eau: 'Point d\'eau', danger: 'Danger', ravito: 'Ravitaillement', photo: 'Spot photo', parking: 'Parking', autre: '' };
+const LIEU_TYPES = { coeur: '❤️', vue: '🌄', eau: '💧', danger: '⚠️', gras: '🟤', ravito: '🥐', photo: '📸', parking: '🅿️', autre: '📍' };
+const LIEU_LABELS = { coeur: 'Coup de cœur', vue: 'Point de vue', eau: 'Point d\'eau', danger: 'Danger', gras: 'Passage gras', ravito: 'Ravitaillement', photo: 'Spot photo', parking: 'Parking', autre: '' };
 const LIEU_ALERT_M = 200;     // distance à partir de laquelle le lieu est annoncé en navigation
 const LIEU_NEAR_TRACE_M = 100; // pour « * » : le lieu n'apparaît que s'il est à moins de 100 m de la trace
 let LIEUX = [];
@@ -2531,17 +2532,23 @@ function renderLieux(trace) {
 }
 
 /* ---------- SIGNALEMENTS DES PARTICIPANTS (❤️ coup de cœur / ⚠️ danger) ----------
-   Collection Firestore « signalements » : { traceId, type: 'coeur'|'danger', lat, lon, uid, nom, date }.
+   Collection Firestore « signalements » : { traceId, type: 'coeur'|'danger'|'gras', lat, lon, uid, nom, date }.
    Les dangers ne sont plus affichés au bout de SIG_DANGER_DAYS jours (les coups de cœur restent). */
 const SIG_DANGER_DAYS = 30;
 const SIG_MAX_TRACE_M = 100; // il faut être à moins de 100 m du tracé pour signaler
 const SIG_DUP_M = 25; // même type déjà signalé à moins de 25 m : pas de doublon
+// Types de signalement : icône, texte affiché, durée d'affichage en jours (0 = permanent), message de confirmation
+const SIG_INFO = {
+  coeur:  { ico: '❤️', nom: 'Coup de cœur',       text: 'Un participant a aimé cet endroit', days: 0,  toast: '❤️ Enregistré' },
+  danger: { ico: '⚠️', nom: 'Danger signalé',     text: 'Soyez prudent',                     days: SIG_DANGER_DAYS, toast: '⚠️ Danger signalé' },
+  gras:   { ico: '🟤', nom: 'Passage très gras',  text: 'Ça glisse : prudence',              days: 14, toast: '🟤 Gras signalé' }
+};
 let unsubSignalements = null;
 let sigDocs = {};      // id -> objet (conservé d'une mise à jour à l'autre, pour ne pas ré-annoncer)
 let sigMarkers = [];
 function sigActive() {
   const now = Date.now();
-  return Object.values(sigDocs).filter(x => x.type !== 'danger' || !x.ms || now - x.ms < SIG_DANGER_DAYS * 86400000);
+  return Object.values(sigDocs).filter(x => { const d = (SIG_INFO[x.type] || SIG_INFO.coeur).days; return !d || !x.ms || now - x.ms < d * 86400000; });
 }
 function watchSignalements(traceId) {
   if (unsubSignalements) { unsubSignalements(); unsubSignalements = null; }
@@ -2555,9 +2562,9 @@ function watchSignalements(traceId) {
       if (typeof v.lat !== 'number' || typeof v.lon !== 'number') return;
       ids.add(d.id);
       const o = sigDocs[d.id] || (sigDocs[d.id] = { id: d.id });
-      Object.assign(o, { type: v.type === 'danger' ? 'danger' : 'coeur', lat: v.lat, lon: v.lon, uid: v.uid || '', ms: v.date && v.date.seconds ? v.date.seconds * 1000 : 0 });
-      o.nom = o.type === 'danger' ? 'Danger signalé' : 'Coup de cœur';
-      o.text = o.type === 'danger' ? 'Soyez prudent' : 'Un participant a aimé cet endroit';
+      Object.assign(o, { type: SIG_INFO[v.type] ? v.type : 'coeur', lat: v.lat, lon: v.lon, uid: v.uid || '', ms: v.date && v.date.seconds ? v.date.seconds * 1000 : 0 });
+      o.nom = SIG_INFO[o.type].nom;
+      o.text = SIG_INFO[o.type].text;
     });
     Object.keys(sigDocs).forEach(id => { if (!ids.has(id)) delete sigDocs[id]; });
     renderSignalements();
@@ -2568,7 +2575,7 @@ function renderSignalements() {
   sigMarkers = [];
   if (!map) return;
   sigActive().forEach(x => {
-    const ico = x.type === 'danger' ? '⚠️' : '❤️';
+    const ico = (SIG_INFO[x.type] || SIG_INFO.coeur).ico;
     const icon = L.divIcon({ className: '', html: '<div class="start-marker-inner poi-icon" style="font-size:13px; width:21px; height:21px;">' + ico + '</div>', iconSize: [21, 21], iconAnchor: [11, 11] });
     const dateStr = x.ms ? new Date(x.ms).toLocaleDateString('fr-FR') : '';
     const canDel = currentUser && (isAdmin() || x.uid === currentUser.uid);
@@ -2600,10 +2607,10 @@ async function navSignal(type) {
   if (sigActive().some(x => x.type === type && haversineMeters(lat, lng, x.lat, x.lon) <= SIG_DUP_M)) { navToast('Déjà signalé ici'); return; }
   const ref = doc(collection(db, 'signalements'));
   // L'auteur n'est pas alerté de son propre signalement
-  const o = sigDocs[ref.id] = { id: ref.id, type, lat, lon: lng, uid: currentUser.uid, ms: Date.now(), nom: type === 'danger' ? 'Danger signalé' : 'Coup de cœur', text: '' };
+  const o = sigDocs[ref.id] = { id: ref.id, type, lat, lon: lng, uid: currentUser.uid, ms: Date.now(), nom: SIG_INFO[type].nom, text: '' };
   nav.lieuSeen.add(o);
   if (navigator.vibrate) navigator.vibrate(60);
-  navToast(type === 'danger' ? '⚠️ Danger signalé' : '❤️ Enregistré');
+  navToast(SIG_INFO[type].toast);
   renderSignalements();
   try {
     await setDoc(ref, { traceId: currentTraceId, type, lat, lon: lng, uid: currentUser.uid, nom: currentUser.displayName || currentUser.email || 'Anonyme', date: serverTimestamp() });
@@ -2613,6 +2620,7 @@ async function navSignal(type) {
   }
 }
 document.getElementById('nav-sig-heart').addEventListener('click', () => navSignal('coeur'));
+document.getElementById('nav-sig-gras').addEventListener('click', () => navSignal('gras'));
 document.getElementById('nav-sig-danger').addEventListener('click', () => navSignal('danger'));
 
 // Survol d'un tracé : copie mise en évidence sur un calque supérieur (hoverPane).
