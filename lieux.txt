@@ -28,7 +28,7 @@
 
 #Saint Gilles
 * | coeur | Le bois de Mingrey | 49.11072287383986, -1.1635010602887117 | 
-stgilles | danger | Descente dangereuse | 49.11370555911914, -1.1075962733389908 | 
+st_gilles | danger | Descente dangereuse | 49.11370555911914, -1.1075962733389908 | 
 
 #Mesnil Raoult
 * | danger | Descente dangereuse | 49.030640139731034, -1.0566217466957044 | 
