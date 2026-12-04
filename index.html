@@ -310,6 +310,9 @@
   .nav-stats span { font-size: 10.5px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.4px; }
   #nav-controls button { pointer-events: auto; flex: 1; width: auto; padding: 14px 6px; font-size: 14px; box-shadow: 0 6px 18px rgba(0,0,0,0.45); }
   /* Verrouillage de l'écran : un calque bloque tous les appuis, déverrouillage par appui long */
+  /* Repères (lieux favoris et signalements) : agrandis et gardés droits pendant la navigation, même quand la carte tourne */
+  .poi-icon { transition: transform 0.6s linear; }
+  #map-wrap.nav-active .poi-icon { transform: rotate(var(--nav-rot, 0deg)) scale(1.6); }
   /* Signalements en navigation : ❤️ à gauche, ⚠️ à droite */
   #nav-signal { display: none; position: absolute; left: 0; right: 0; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 72px); z-index: 1200; padding: 0 14px; box-sizing: border-box; justify-content: space-between; align-items: flex-end; pointer-events: none; }
   #map-wrap.nav-active #nav-signal { display: flex; }
@@ -2521,7 +2524,7 @@ function renderLieux(trace) {
   lieuxMarkers = [];
   if (!lieuxLoaded) { loadLieux().then(() => { if (map && currentTraceId === trace.id) renderLieux(trace); }); return; }
   lieuxForTrace(trace).forEach(l => {
-    const icon = L.divIcon({ className: '', html: '<div class="start-marker-inner" style="font-size:12px; width:19px; height:19px;">' + LIEU_TYPES[l.type] + '</div>', iconSize: [19, 19], iconAnchor: [10, 10] });
+    const icon = L.divIcon({ className: '', html: '<div class="start-marker-inner poi-icon" style="font-size:12px; width:19px; height:19px;">' + LIEU_TYPES[l.type] + '</div>', iconSize: [19, 19], iconAnchor: [10, 10] });
     lieuxMarkers.push(L.marker([l.lat, l.lon], { icon }).addTo(map)
       .bindPopup('<b>' + LIEU_TYPES[l.type] + ' ' + escHtml(l.nom) + '</b>' + (LIEU_LABELS[l.type] ? '<br><i>' + LIEU_LABELS[l.type] + '</i>' : '') + (l.text ? '<br>' + escHtml(l.text) : '')));
   });
@@ -2566,10 +2569,10 @@ function renderSignalements() {
   if (!map) return;
   sigActive().forEach(x => {
     const ico = x.type === 'danger' ? '⚠️' : '❤️';
-    const icon = L.divIcon({ className: '', html: '<div class="start-marker-inner" style="font-size:13px; width:21px; height:21px;">' + ico + '</div>', iconSize: [21, 21], iconAnchor: [11, 11] });
+    const icon = L.divIcon({ className: '', html: '<div class="start-marker-inner poi-icon" style="font-size:13px; width:21px; height:21px;">' + ico + '</div>', iconSize: [21, 21], iconAnchor: [11, 11] });
     const dateStr = x.ms ? new Date(x.ms).toLocaleDateString('fr-FR') : '';
     const canDel = currentUser && (isAdmin() || x.uid === currentUser.uid);
-    sigMarkers.push(L.marker([x.lat, x.lon], { icon }).addTo(map).bindPopup(
+    sigMarkers.push(L.marker([x.lat, x.lon], { icon, zIndexOffset: 500 }).addTo(map).bindPopup(
       '<b>' + ico + ' ' + x.nom + '</b>' + (dateStr ? '<br>Signalé le ' + dateStr : '') +
       (canDel ? '<br><button type="button" data-sig-del="' + escHtml(x.id) + '" style="margin-top:6px; padding:5px 10px; border-radius:8px; border:1px solid #ccc; background:#fff; cursor:pointer;">🗑 Supprimer</button>' : '')));
   });
@@ -3750,6 +3753,7 @@ function startNav() {
   nav = { trace, coords, cum: navBuildCum(coords), eco: navEcoLoad(), lastProc: 0, idx: null, follow: true, first: true, offRoute: false, arrived: false, lastPos: null, rot: null, wake: null };
   nav.total = nav.cum[nav.cum.length - 1];
   nav.lieux = lieuxForTrace(trace); nav.lieuIn = new Set(); nav.lieuSeen = new Set();
+  renderSignalements();
   loadLieux().then(() => { if (nav && nav.trace === trace) nav.lieux = lieuxForTrace(trace); });
   navEcoLabel();
   navWrap.classList.add('nav-active');
@@ -3777,6 +3781,7 @@ function navSetHeading(h) {
 function navApplyRotation() {
   if (!nav || nav.rot === null) return;
   nav.shownRot = nav.rot;
+  navEl('map').style.setProperty('--nav-rot', nav.rot + 'deg');
   navEl('map').style.transform = 'rotate(' + (-nav.rot) + 'deg)';
 }
 
@@ -3944,6 +3949,7 @@ function stopNav() {
   navWrap.classList.remove('nav-free');
   navSetLock(false);
   navEl('map').style.transform = '';
+  navEl('map').style.removeProperty('--nav-rot');
   if (nav.marker) { map.removeLayer(nav.marker); map.removeLayer(nav.circle); }
   try { if (nav.wake) nav.wake.release(); } catch (e) { /* ignore */ }
   nav = null;
