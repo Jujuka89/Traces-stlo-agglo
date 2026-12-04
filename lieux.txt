@@ -26,7 +26,12 @@
 
 * | coeur | La Chapelle-sur-Vire | 49.00736145934284, -1.0584807367476503 | 
 
+#Saint Gilles
 * | coeur | Le bois de Mingrey | 49.11072287383986, -1.1635010602887117 | 
+* | danger | Descente dangereuse | 49.11370555911914, -1.1075962733389908 | 
+
+
+
 
 
 
