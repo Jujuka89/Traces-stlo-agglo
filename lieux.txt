@@ -20,6 +20,10 @@
  
 * | coeur | La Tour des Beaux-Regards | 49.11511987813952, -1.0978167295631536 | Promenade des Moulleries, Saint-Lô : point de vue sur la ville
 
+* | coeur | Base de loisirs | 49.0410272682112, -1.0425648317074685 | 
+
+
+
 
 
 
