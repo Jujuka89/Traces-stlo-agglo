@@ -4,8 +4,8 @@
 #   parcours | type | nom | latitude, longitude | indication
 #
 # - parcours : identifiant du parcours (nom du fichier dans traces/, sans .json). Mettre * pour l'afficher sur
-#   tous les parcours qui passent à moins de 100 m du lieu.
-# - type (facultatif, la ligne peut aussi avoir 4 champs sans le type) : vue, eau, danger, ravito, photo, parking ou autre
+#   tous les parcours qui passent à moins de 200 m du lieu.
+# - type (facultatif, la ligne peut aussi avoir 4 champs sans le type) : coeur, eau, danger, ravito, photo, parking ou autre
 #   (coeur (❤️ Coup de cœur), eau = 💧, danger = ⚠️, ravito = 🥐, photo = 📸, parking = 🅿️, autre = 📍)
 # - coordonnées : appui long sur le lieu dans Google Maps ou Apple Plans, puis copier les coordonnées (avec des points, pas de virgules décimales)
 # - indication : le texte affiché dans la bulle et pendant la navigation
@@ -28,7 +28,7 @@
 
 #Saint Gilles
 * | coeur | Le bois de Mingrey | 49.11072287383986, -1.1635010602887117 | 
-* | danger | Descente dangereuse | 49.11370555911914, -1.1075962733389908 | 
+stgilles | danger | Descente dangereuse | 49.11370555911914, -1.1075962733389908 | 
 
 #Mesnil Raoult
 * | danger | Descente dangereuse | 49.030640139731034, -1.0566217466957044 | 
