@@ -18,4 +18,8 @@
 
 
  
-* | vue | La Tour des Beaux-Regards | 49.115102, -1.097802 | Promenade des Moulleries, Saint-Lô : point de vue sur la ville
+* | vue | La Tour des Beaux-Regards | 49.11511987813952, -1.0978167295631536 | Promenade des Moulleries, Saint-Lô : point de vue sur la ville
+
+
+
+
