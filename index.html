@@ -797,6 +797,9 @@
 
     <div class="section-title" style="margin-top:32px;">Remarques reçues <span id="admin-remarks-count"></span></div>
     <div id="admin-remarks"></div>
+    <div class="section-title" style="margin-top:32px;">❤️ ⚠️ Signalements des participants <span id="admin-sigs-count"></span></div>
+    <div class="page-sub" style="margin-bottom:12px;">Coups de cœur et dangers signalés pendant la navigation (les plus récents d'abord). Les dangers disparaissent de la carte après 30 jours, ils restent listés ici jusqu'à suppression.</div>
+    <div id="admin-sigs"></div>
     <div class="admin-card" style="margin-top:32px;">
       <div class="section-title" style="margin-top:0;">📰 Fil d'activité <span id="admin-feed-count"></span></div>
       <div class="page-sub" style="margin-bottom:12px;">Ce que font les participants : inscriptions, parcours validés, notes, remarques et propositions d'événements (les plus récents d'abord).</div>
@@ -1726,6 +1729,41 @@ function renderAdminRemarks() {
   }).join('') : '<div class="events-empty">Aucune remarque pour le moment.</div>';
 }
 
+/* ---------- SIGNALEMENTS (admin) : liste de tous les ❤️ / ⚠️ de tous les parcours ---------- */
+let adminSigs = {};
+let unsubAdminSigs = null;
+function watchAdminSigs() {
+  if (unsubAdminSigs) return;
+  unsubAdminSigs = onSnapshot(collection(db, 'signalements'), (snap) => {
+    adminSigs = {};
+    snap.forEach(d => { adminSigs[d.id] = { ...d.data(), _id: d.id }; });
+    renderAdminSigs();
+  }, (e) => {
+    document.getElementById('admin-sigs').innerHTML = '<div class="events-empty" style="color:#FF6B6B;">Lecture impossible (' + escHtml(e.code || e.message) + '). Vérifiez vos règles Firestore.</div>';
+  });
+}
+function renderAdminSigs() {
+  const box = document.getElementById('admin-sigs');
+  if (!box) return;
+  const list = Object.values(adminSigs).sort((a, b) => (b.date?.seconds || 0) - (a.date?.seconds || 0));
+  const nbC = list.filter(x => x.type !== 'danger').length, nbD = list.length - nbC;
+  document.getElementById('admin-sigs-count').textContent = list.length ? '(❤️ ' + nbC + ' · ⚠️ ' + nbD + ')' : '';
+  box.innerHTML = list.length ? list.map(x => {
+    const danger = x.type === 'danger';
+    const t = TRACES[x.traceId];
+    const dateStr = x.date?.seconds ? new Date(x.date.seconds * 1000).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+    const meta = [t ? t.name : x.traceId, x.nom || 'Anonyme', dateStr].filter(Boolean).join(' · ');
+    const lat = Number(x.lat), lon = Number(x.lon);
+    const link = isFinite(lat) && isFinite(lon)
+      ? ' <a href="https://www.openstreetmap.org/?mlat=' + lat + '&mlon=' + lon + '#map=17/' + lat + '/' + lon + '" target="_blank" rel="noopener" style="color:var(--accent);">📍 Voir sur la carte</a>' : '';
+    return '<div class="admin-card">' +
+      '<div style="font-weight:700; color:var(--text);">' + (danger ? '⚠️ Danger' : '❤️ Coup de cœur') + '</div>' +
+      '<div class="event-meta" style="margin:4px 0 8px;">' + escHtml(meta) + link + '</div>' +
+      '<div class="admin-actions"><button class="btn btn-danger" data-admin="delsig" data-id="' + escHtml(x._id) + '">🗑 Supprimer</button></div>' +
+    '</div>';
+  }).join('') : '<div class="events-empty">Aucun signalement pour le moment.</div>';
+}
+
 document.getElementById('admin-view').addEventListener('click', async (ev) => {
   const btn = ev.target.closest('[data-admin]');
   if (!btn || !isAdmin()) return;
@@ -1748,6 +1786,8 @@ document.getElementById('admin-view').addEventListener('click', async (ev) => {
       if (confirm('Refuser et supprimer cette proposition ?')) await deleteDoc(doc(db, 'evenements_proposes', id));
     } else if (action === 'unpublish') {
       if (confirm('Retirer cet événement du site ?')) await deleteDoc(doc(db, 'evenements', id));
+    } else if (action === 'delsig') {
+      if (confirm('Supprimer ce signalement ?')) await deleteDoc(doc(db, 'signalements', id));
     } else if (action === 'delremark') {
       if (confirm('Supprimer cette remarque ?')) await deleteDoc(doc(db, 'remarques', id));
     } else if (action === 'delphoto') {
@@ -3062,7 +3102,7 @@ function showAdmin() {
   gateView.style.display = 'none'; siteHeader.style.display = 'flex'; siteFooter.style.display = 'flex';
   homeView.style.display = 'none'; appView.style.display = 'none'; leaderboardView.style.display = 'none'; parcoursView.style.display = 'none'; galleryView.style.display = 'none'; participantView.style.display = 'none'; eventsView.style.display = 'none';
   adminView.classList.add('has-header'); adminView.style.display = 'block';
-  watchAdminProposals(); watchPublicEvents(); renderAdminPublished(); watchAdminUsers(); watchActivityFeed(); renderAdminUsers(); renderAdminGallery(); watchAdminRemarks(); renderAdminRemarks(); renderAdminSeason();
+  watchAdminProposals(); watchPublicEvents(); renderAdminPublished(); watchAdminUsers(); watchActivityFeed(); renderAdminUsers(); renderAdminGallery(); watchAdminRemarks(); renderAdminRemarks(); watchAdminSigs(); renderAdminSigs(); renderAdminSeason();
   window.scrollTo(0, 0);
 }
 function showParticipant() { adminView.style.display = 'none'; eventsView.style.display = 'none';
@@ -4447,6 +4487,7 @@ onAuthStateChanged(auth, async (user) => {
   if (!isAdmin() && unsubFeed) { unsubFeed(); unsubFeed = null; storedFeed = {}; storedFeedLoaded = false; }
   if (!isAdmin() && unsubAdminUsers) { unsubAdminUsers(); unsubAdminUsers = null; adminUsers = {}; }
   if (!isAdmin() && unsubAdminRemarks) { unsubAdminRemarks(); unsubAdminRemarks = null; adminRemarks = {}; }
+  if (!isAdmin() && unsubAdminSigs) { unsubAdminSigs(); unsubAdminSigs = null; adminSigs = {}; }
   if (user) {
     document.body.classList.remove('is-visitor');
     document.getElementById('nav-logout-link').textContent = 'Déconnexion';
