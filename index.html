@@ -2425,7 +2425,7 @@ const parkingIcon = L.divIcon({
    Format d'une ligne : parcours | type | nom | latitude, longitude | indication  (le type est facultatif ; # = commentaire). */
 const LIEU_TYPES = { coeur: '❤️', vue: '🌄', eau: '💧', danger: '⚠️', ravito: '🥐', photo: '📸', parking: '🅿️', autre: '📍' };
 const LIEU_LABELS = { coeur: 'Coup de cœur', vue: 'Point de vue', eau: 'Point d\'eau', danger: 'Danger', ravito: 'Ravitaillement', photo: 'Spot photo', parking: 'Parking', autre: '' };
-const LIEU_ALERT_M = 100;     // distance à partir de laquelle le lieu est annoncé en navigation
+const LIEU_ALERT_M = 200;     // distance à partir de laquelle le lieu est annoncé en navigation
 const LIEU_NEAR_TRACE_M = 100; // pour « * » : le lieu n'apparaît que s'il est à moins de 100 m de la trace
 let LIEUX = [];
 let lieuxLoaded = false, lieuxLoading = null;
