@@ -2420,6 +2420,61 @@ const parkingIcon = L.divIcon({
   iconAnchor: [8, 8]
 });
 
+/* ---------- LIEUX FAVORIS ----------
+   Lus dans lieux.txt (modifiable depuis GitHub) : repères sur la carte du parcours + alerte pendant la navigation GPS.
+   Format d'une ligne : parcours | type | nom | latitude, longitude | indication  (le type est facultatif ; # = commentaire). */
+const LIEU_TYPES = { vue: '🌄', eau: '💧', danger: '⚠️', ravito: '🥐', photo: '📸', parking: '🅿️', autre: '📍' };
+const LIEU_ALERT_M = 100;     // distance à partir de laquelle le lieu est annoncé en navigation
+const LIEU_NEAR_TRACE_M = 100; // pour « * » : le lieu n'apparaît que s'il est à moins de 100 m de la trace
+let LIEUX = [];
+let lieuxLoaded = false, lieuxLoading = null;
+let lieuxMarkers = [];
+function parseLieux(text) {
+  const out = [];
+  String(text || '').split(/\r?\n/).forEach(raw => {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) return;
+    const f = line.split('|').map(x => x.trim());
+    if (f.length < 4) return;
+    let parcours, type, nom, coord, texte;
+    if (f.length >= 5) [parcours, type, nom, coord] = f, texte = f.slice(4).join(' | ');
+    else [parcours, nom, coord, texte] = f, type = 'autre';
+    const m = coord.match(/(-?\d+(?:\.\d+)?)\s*[,; ]\s*(-?\d+(?:\.\d+)?)/);
+    if (!m || !nom) return;
+    const lat = parseFloat(m[1]), lon = parseFloat(m[2]);
+    if (!isFinite(lat) || !isFinite(lon)) return;
+    type = (type || 'autre').toLowerCase();
+    out.push({ parcours: parcours || '*', type: LIEU_TYPES[type] ? type : 'autre', nom, lat, lon, text: texte || '' });
+  });
+  return out;
+}
+function loadLieux() {
+  if (lieuxLoaded) return Promise.resolve();
+  if (lieuxLoading) return lieuxLoading;
+  lieuxLoading = fetch('lieux.txt', { cache: 'no-store' })
+    .then(res => { if (!res.ok) throw new Error('fichier introuvable'); return res.text(); })
+    .then(text => { LIEUX = parseLieux(text); })
+    .catch(() => { LIEUX = []; })
+    .then(() => { lieuxLoaded = true; lieuxLoading = null; });
+  return lieuxLoading;
+}
+function lieuxForTrace(trace) {
+  if (!trace) return [];
+  return LIEUX.filter(l => l.parcours === '*'
+    ? trace.coords.some(c => haversineMeters(l.lat, l.lon, c[0], c[1]) <= LIEU_NEAR_TRACE_M)
+    : l.parcours === trace.id);
+}
+function renderLieux(trace) {
+  lieuxMarkers.forEach(m => map.removeLayer(m));
+  lieuxMarkers = [];
+  if (!lieuxLoaded) { loadLieux().then(() => { if (map && currentTraceId === trace.id) renderLieux(trace); }); return; }
+  lieuxForTrace(trace).forEach(l => {
+    const icon = L.divIcon({ className: '', html: '<div class="start-marker-inner" style="font-size:12px; width:19px; height:19px;">' + LIEU_TYPES[l.type] + '</div>', iconSize: [19, 19], iconAnchor: [10, 10] });
+    lieuxMarkers.push(L.marker([l.lat, l.lon], { icon }).addTo(map)
+      .bindPopup('<b>' + LIEU_TYPES[l.type] + ' ' + escHtml(l.nom) + '</b>' + (l.text ? '<br>' + escHtml(l.text) : '')));
+  });
+}
+
 // Survol d'un tracé : copie mise en évidence sur un calque supérieur (hoverPane).
 // Elle est retirée quand la souris quitte la copie ; un clic dessus ouvre la fiche du parcours.
 let homeHoverClone = null;
@@ -3557,6 +3612,8 @@ function startNav() {
   const coords = trace.coords;
   nav = { trace, coords, cum: navBuildCum(coords), eco: navEcoLoad(), lastProc: 0, idx: null, follow: true, first: true, offRoute: false, arrived: false, lastPos: null, rot: null, wake: null };
   nav.total = nav.cum[nav.cum.length - 1];
+  nav.lieux = lieuxForTrace(trace); nav.lieuIn = new Set(); nav.lieuSeen = new Set();
+  loadLieux().then(() => { if (nav && nav.trace === trace) nav.lieux = lieuxForTrace(trace); });
   navEcoLabel();
   navWrap.classList.add('nav-active');
   document.body.style.overflow = 'hidden';
@@ -3720,6 +3777,19 @@ function navOnPos(pos) {
       } else navSetTurn('⬆️', 'Continuez tout droit', 'Encore ' + navFmtKm(remaining) + ' jusqu\'à l\'arrivée');
     }
   }
+  // Lieux favoris : annoncés à moins de LIEU_ALERT_M, une seule fois par passage
+  if (nav.lieux && nav.lieux.length) {
+    let best = null;
+    nav.lieux.forEach(l => {
+      const d = haversineMeters(lat, lon, l.lat, l.lon);
+      if (d <= LIEU_ALERT_M) { if (!nav.lieuSeen.has(l) && (!best || d < best.d)) best = { l, d }; }
+      else if (nav.lieuIn.has(l)) { nav.lieuIn.delete(l); nav.lieuSeen.add(l); } // dépassé : plus d'annonce
+    });
+    if (best && !nav.offRoute && !nav.arrived) {
+      if (!nav.lieuIn.has(best.l)) { nav.lieuIn.add(best.l); if (navigator.vibrate) navigator.vibrate([120, 80, 120]); }
+      navSetTurn(LIEU_TYPES[best.l.type], best.l.nom + (best.d < 25 ? ' : ici' : ' dans ' + navFmtKm(Math.round(best.d / 10) * 10)), best.l.text, '');
+    }
+  }
   if (acc > 60) navEl('nav-turn-sub').textContent += ' · GPS imprécis (±' + Math.round(acc) + ' m)';
   // Suivi de la carte
   if (nav.follow && !navPointers.size) { // pas de recentrage pendant qu'un doigt touche la carte
@@ -3845,6 +3915,8 @@ function initOrUpdateMap(trace) {
       );
     }
   });
+
+  renderLieux(trace);
 
   map.fitBounds(track.getBounds(), { padding: [20, 20] });
 }
