@@ -291,7 +291,7 @@
   #map-wrap.nav-active .leaflet-control-container { display: none; }
   #map-wrap.nav-active #map { touch-action: none; cursor: grab; -webkit-user-select: none; user-select: none; }
   #map-wrap.nav-active #map.nav-dragging { cursor: grabbing; transition: none; }
-  #nav-recenter { display: none; position: absolute; right: 10px; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 62px); z-index: 1200; width: auto; padding: 12px 18px; border-radius: 999px; background: #2F8CFF; color: #fff; box-shadow: 0 6px 18px rgba(0,0,0,0.45); }
+  #nav-recenter { display: none; position: absolute; right: 10px; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 160px); z-index: 1200; width: auto; padding: 12px 18px; border-radius: 999px; background: #2F8CFF; color: #fff; box-shadow: 0 6px 18px rgba(0,0,0,0.45); }
   #map-wrap.nav-active.nav-free #nav-recenter { display: block; }
   #nav-hud, #nav-controls { display: none; position: absolute; left: 0; right: 0; z-index: 1200; pointer-events: none; padding: 0 10px; box-sizing: border-box; }
   #nav-hud { top: 0; padding-top: max(10px, env(safe-area-inset-top)); }
@@ -310,6 +310,15 @@
   .nav-stats span { font-size: 10.5px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.4px; }
   #nav-controls button { pointer-events: auto; flex: 1; width: auto; padding: 14px 6px; font-size: 14px; box-shadow: 0 6px 18px rgba(0,0,0,0.45); }
   /* Verrouillage de l'écran : un calque bloque tous les appuis, déverrouillage par appui long */
+  /* Signalements en navigation : ❤️ à gauche, ⚠️ à droite */
+  #nav-signal { display: none; position: absolute; left: 0; right: 0; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 72px); z-index: 1200; padding: 0 14px; box-sizing: border-box; justify-content: space-between; align-items: flex-end; pointer-events: none; }
+  #map-wrap.nav-active #nav-signal { display: flex; }
+  #map-wrap.nav-locked #nav-signal { visibility: hidden; }
+  #nav-signal button { pointer-events: auto; width: 74px; height: 74px; padding: 0; border-radius: 50%; border: 3px solid rgba(255,255,255,0.9); font-size: 34px; line-height: 1; cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 18px rgba(0,0,0,0.5); -webkit-tap-highlight-color: transparent; }
+  #nav-signal button:active { transform: scale(0.92); }
+  #nav-sig-heart { background: #fff; }
+  #nav-sig-danger { background: #FFB020; }
+  #nav-toast { display: none; position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 92px); z-index: 1250; max-width: 160px; text-align: center; padding: 9px 14px; border-radius: 14px; background: rgba(16,17,20,0.92); color: var(--text); font-size: 13.5px; font-weight: 600; pointer-events: none; }
   #nav-lock { display: none; position: absolute; inset: 0; z-index: 1300; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; padding: 0 10px max(14px, env(safe-area-inset-bottom)); box-sizing: border-box; align-items: flex-end; }
   #map-wrap.nav-locked #nav-lock { display: flex; }
   #map-wrap.nav-locked #nav-controls { visibility: hidden; }
@@ -819,6 +828,8 @@
         <button class="btn btn-grey" id="nav-lockbtn" type="button">🔒 Verrouiller</button>
         <button class="btn btn-primary" id="nav-stop" type="button">⏹ Arrêter</button>
       </div>
+      <div id="nav-signal"><button id="nav-sig-heart" type="button" aria-label="Signaler un coup de cœur">❤️</button><button id="nav-sig-danger" type="button" aria-label="Signaler un danger">⚠️</button></div>
+      <div id="nav-toast"></div>
       <div id="nav-lock"><button id="nav-unlock" type="button"><div class="fill"></div><span>🔒 Écran verrouillé · maintenez pour déverrouiller</span></button></div>
     </div>
 
@@ -2476,6 +2487,89 @@ function renderLieux(trace) {
   });
 }
 
+/* ---------- SIGNALEMENTS DES PARTICIPANTS (❤️ coup de cœur / ⚠️ danger) ----------
+   Collection Firestore « signalements » : { traceId, type: 'coeur'|'danger', lat, lon, uid, nom, date }.
+   Les dangers ne sont plus affichés au bout de SIG_DANGER_DAYS jours (les coups de cœur restent). */
+const SIG_DANGER_DAYS = 30;
+const SIG_DUP_M = 25; // même type déjà signalé à moins de 25 m : pas de doublon
+let unsubSignalements = null;
+let sigDocs = {};      // id -> objet (conservé d'une mise à jour à l'autre, pour ne pas ré-annoncer)
+let sigMarkers = [];
+function sigActive() {
+  const now = Date.now();
+  return Object.values(sigDocs).filter(x => x.type !== 'danger' || !x.ms || now - x.ms < SIG_DANGER_DAYS * 86400000);
+}
+function watchSignalements(traceId) {
+  if (unsubSignalements) { unsubSignalements(); unsubSignalements = null; }
+  sigDocs = {};
+  renderSignalements();
+  if (!currentUser) return;
+  unsubSignalements = onSnapshot(query(collection(db, 'signalements'), where('traceId', '==', traceId)), (snap) => {
+    const ids = new Set();
+    snap.forEach(d => {
+      const v = d.data();
+      if (typeof v.lat !== 'number' || typeof v.lon !== 'number') return;
+      ids.add(d.id);
+      const o = sigDocs[d.id] || (sigDocs[d.id] = { id: d.id });
+      Object.assign(o, { type: v.type === 'danger' ? 'danger' : 'coeur', lat: v.lat, lon: v.lon, uid: v.uid || '', ms: v.date && v.date.seconds ? v.date.seconds * 1000 : 0 });
+      o.nom = o.type === 'danger' ? 'Danger signalé' : 'Coup de cœur';
+      o.text = o.type === 'danger' ? 'Soyez prudent' : 'Un participant a aimé cet endroit';
+    });
+    Object.keys(sigDocs).forEach(id => { if (!ids.has(id)) delete sigDocs[id]; });
+    renderSignalements();
+  }, () => { /* lecture impossible (règles Firestore) : on n'affiche rien */ });
+}
+function renderSignalements() {
+  sigMarkers.forEach(m => { if (map) map.removeLayer(m); });
+  sigMarkers = [];
+  if (!map) return;
+  sigActive().forEach(x => {
+    const ico = x.type === 'danger' ? '⚠️' : '❤️';
+    const icon = L.divIcon({ className: '', html: '<div class="start-marker-inner" style="font-size:13px; width:21px; height:21px;">' + ico + '</div>', iconSize: [21, 21], iconAnchor: [11, 11] });
+    const dateStr = x.ms ? new Date(x.ms).toLocaleDateString('fr-FR') : '';
+    const canDel = currentUser && (isAdmin() || x.uid === currentUser.uid);
+    sigMarkers.push(L.marker([x.lat, x.lon], { icon }).addTo(map).bindPopup(
+      '<b>' + ico + ' ' + x.nom + '</b>' + (dateStr ? '<br>Signalé le ' + dateStr : '') +
+      (canDel ? '<br><button type="button" data-sig-del="' + escHtml(x.id) + '" style="margin-top:6px; padding:5px 10px; border-radius:8px; border:1px solid #ccc; background:#fff; cursor:pointer;">🗑 Supprimer</button>' : '')));
+  });
+}
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest && e.target.closest('[data-sig-del]');
+  if (!b) return;
+  if (!confirm('Supprimer ce signalement ?')) return;
+  try { await deleteDoc(doc(db, 'signalements', b.dataset.sigDel)); if (map) map.closePopup(); }
+  catch (err) { alert('Suppression impossible (' + (err.code || err.message) + ').'); }
+});
+let navToastTimer = null;
+function navToast(msg) {
+  const el = document.getElementById('nav-toast');
+  el.textContent = msg; el.style.display = 'block';
+  clearTimeout(navToastTimer);
+  navToastTimer = setTimeout(() => { el.style.display = 'none'; }, 2200);
+}
+async function navSignal(type) {
+  if (!nav || !currentTraceId) return;
+  if (!currentUser) { navToast('Connectez-vous pour signaler'); return; }
+  if (!nav.marker) { navToast('📡 GPS en attente…'); return; }
+  const { lat, lng } = nav.marker.getLatLng();
+  if (sigActive().some(x => x.type === type && haversineMeters(lat, lng, x.lat, x.lon) <= SIG_DUP_M)) { navToast('Déjà signalé ici'); return; }
+  const ref = doc(collection(db, 'signalements'));
+  // L'auteur n'est pas alerté de son propre signalement
+  const o = sigDocs[ref.id] = { id: ref.id, type, lat, lon: lng, uid: currentUser.uid, ms: Date.now(), nom: type === 'danger' ? 'Danger signalé' : 'Coup de cœur', text: '' };
+  nav.lieuSeen.add(o);
+  if (navigator.vibrate) navigator.vibrate(60);
+  navToast(type === 'danger' ? '⚠️ Danger signalé' : '❤️ Enregistré');
+  renderSignalements();
+  try {
+    await setDoc(ref, { traceId: currentTraceId, type, lat, lon: lng, uid: currentUser.uid, nom: currentUser.displayName || currentUser.email || 'Anonyme', date: serverTimestamp() });
+  } catch (err) {
+    delete sigDocs[ref.id]; renderSignalements();
+    navToast('Échec de l\'envoi');
+  }
+}
+document.getElementById('nav-sig-heart').addEventListener('click', () => navSignal('coeur'));
+document.getElementById('nav-sig-danger').addEventListener('click', () => navSignal('danger'));
+
 // Survol d'un tracé : copie mise en évidence sur un calque supérieur (hoverPane).
 // Elle est retirée quand la souris quitte la copie ; un clic dessus ouvre la fiche du parcours.
 let homeHoverClone = null;
@@ -3779,9 +3873,9 @@ function navOnPos(pos) {
     }
   }
   // Lieux favoris : annoncés à moins de LIEU_ALERT_M, une seule fois par passage
-  if (nav.lieux && nav.lieux.length) {
+  if ((nav.lieux && nav.lieux.length) || sigActive().length) {
     let best = null;
-    nav.lieux.forEach(l => {
+    nav.lieux.concat(sigActive()).forEach(l => {
       const d = haversineMeters(lat, lon, l.lat, l.lon);
       if (d <= LIEU_ALERT_M) { if (!nav.lieuSeen.has(l) && (!best || d < best.d)) best = { l, d }; }
       else if (nav.lieuIn.has(l)) { nav.lieuIn.delete(l); nav.lieuSeen.add(l); } // dépassé : plus d'annonce
@@ -4720,6 +4814,7 @@ const tbody = document.getElementById('participants-body');
 let unsubValidations = null, unsubVotes = null;
 
 function watchTraceData(traceId) {
+  watchSignalements(traceId);
   if (unsubValidations) unsubValidations();
   if (unsubVotes) unsubVotes();
 
