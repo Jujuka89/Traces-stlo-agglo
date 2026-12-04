@@ -32,6 +32,7 @@
 
 #Mesnil Raoult
 * | danger | Descente dangereuse | 49.030640139731034, -1.0566217466957044 | 
+* | coeur | Pont du Moulin de la Roque | 49.0264903334552, -1.0584176974648385 | 
 
 
 
