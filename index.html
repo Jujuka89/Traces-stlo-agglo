@@ -4199,6 +4199,7 @@ function buildRoadbookTurns(coords, cum) {
 function sheetKm(m) { return (m / 1000).toFixed(1).replace('.', ',') + ' km'; }
 // Code exécuté dans la fenêtre d'impression (carte, repères, QR code, impression automatique)
 function printSheetMain(D) {
+  if (document.readyState !== 'complete') { window.addEventListener('load', () => printSheetMain(D)); return; } // attend la feuille de style de la carte
   const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 17, attribution: '&copy; OpenStreetMap contributors' });
   const map = L.map('pmap', { zoomControl: false, zoomSnap: 0.25 });
   osm.addTo(map);
@@ -4209,10 +4210,13 @@ function printSheetMain(D) {
   D.pois.forEach(p => L.marker([p.lat, p.lon], { icon: icon('<div class="poi">' + p.ico + '</div>', 20), interactive: false }).addTo(map));
   D.turns.forEach(t => L.marker([t.lat, t.lon], { icon: icon('<div class="tn">' + t.n + '</div>', 24), interactive: false, zIndexOffset: 500 }).addTo(map));
   L.marker(D.coords[0], { icon: icon('<div class="start">🚩</div>', 28), interactive: false, zIndexOffset: 900 }).addTo(map);
-  map.fitBounds(line.getBounds(), { padding: [18, 18] });
+  const refit = () => { map.invalidateSize(false); map.fitBounds(line.getBounds(), { padding: [18, 18], animate: false }); };
+  refit();
+  window.addEventListener('beforeprint', refit);
+  window.addEventListener('resize', refit);
   try { if (window.QRCode) new QRCode(document.getElementById('qr'), { text: D.qr, width: 84, height: 84, correctLevel: QRCode.CorrectLevel.M }); } catch (e) {}
   let done = false;
-  const go = () => { if (done) return; done = true; setTimeout(() => window.print(), 700); };
+  const go = () => { if (done) return; done = true; refit(); setTimeout(() => { refit(); window.print(); }, 900); };
   osm.on('load', go);
   setTimeout(go, 7000);
 }
@@ -4261,11 +4265,11 @@ async function openPrintSheet() {
   let elev = document.getElementById('elev-chart').outerHTML.replace(/fill="#9A9CA5"/g, 'fill="#222"').replace(/stroke="#3A3C44"/g, 'stroke="#888"').replace(/<svg /, '<svg class="elev" ');
   const today = new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
   const data = { coords, turns: turns.map(t => ({ n: t.n, lat: t.lat, lon: t.lon })), kmMarks, pois: pois.map(p => ({ lat: p.lat, lon: p.lon, ico: p.ico })), qr: 'https://ride-to-saint-lo.fr/' };
-  const css = '@page{size:A4;margin:10mm}*{box-sizing:border-box}body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#111;font-size:11pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+  const css = '@page{size:A4;margin:10mm}*{box-sizing:border-box}body{width:190mm;margin:0 auto;font-family:Arial,Helvetica,sans-serif;color:#111;font-size:11pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
     '.head{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:3px solid #E0480F;padding-bottom:6px;margin-bottom:8px}' +
     'h1{margin:0;font-size:22pt;line-height:1.1}.sub{color:#555;font-size:10pt;margin-top:2px}.stats{display:flex;gap:18px;margin-top:6px;font-weight:700;font-size:12pt}.stats span{color:#E0480F}' +
     '#qr{width:84px;height:84px;flex:none}.qrcap{font-size:7pt;text-align:center;color:#555;margin-top:2px}' +
-    '#pmap{width:100%;height:112mm;border:1px solid #444}.legend{font-size:8.5pt;color:#444;margin:3px 0 8px}' +
+    '#pmap{width:190mm;height:112mm;border:1px solid #444;background:#e8e8e8}.legend{font-size:8.5pt;color:#444;margin:3px 0 8px}' +
     'h2{font-size:12pt;margin:8px 0 4px;border-bottom:1px solid #bbb}.elev{width:100%;height:auto;max-height:42mm}' +
     '.rbs{columns:2;column-gap:8mm;font-size:9.5pt}.rb{break-inside:avoid;display:flex;gap:6px;align-items:baseline;padding:2.5px 0;border-bottom:1px dotted #bbb}' +
     '.rb .km{width:17mm;font-weight:700;flex:none}.rb .gap{width:15mm;color:#666;font-size:8.5pt;flex:none}.rb .what{flex:1}.note{color:#555;font-size:8.5pt}' +
