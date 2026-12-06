@@ -812,6 +812,9 @@
 
     <div class="section-title" style="margin-top:32px;">Remarques reçues <span id="admin-remarks-count"></span></div>
     <div id="admin-remarks"></div>
+    <div class="section-title" style="margin-top:32px;">🗂 Tous les parcours <span id="admin-traces-count"></span></div>
+    <div class="page-sub" style="margin-bottom:12px;">Liste complète des parcours. « Mettre en pause » garde le parcours visible mais désactive la navigation et la validation, et le retire des parcours conseillés et des parcours de départ proposés. Le nombre de ⚠️ et 🟤 signalés vous aide à repérer un souci.</div>
+    <div id="admin-traces"></div>
     <div class="section-title" style="margin-top:32px;">❤️ ⚠️ Signalements des participants <span id="admin-sigs-count"></span></div>
     <div class="page-sub" style="margin-bottom:12px;">Coups de cœur, dangers et passages gras signalés pendant la navigation (les plus récents d'abord). Les dangers disparaissent de la carte après 30 jours et les passages gras après 14 jours, ils restent listés ici jusqu'à suppression.</div>
     <div id="admin-sigs"></div>
@@ -858,6 +861,7 @@
       <div id="elev-legend" style="display:flex; flex-wrap:wrap; gap:10px; margin-top:10px; font-size:11px; color:var(--text-dim);"></div>
     </div>
 
+    <div id="trace-pause-banner" style="display:none; margin-top:12px; padding:12px 14px; border-radius:12px; border:1px solid var(--accent); background:var(--accent-soft); font-size:13.5px; line-height:1.5; color:var(--text);"></div>
     <button class="btn btn-primary" id="nav-start-btn" type="button" style="width:100%; margin-top:12px; padding:13px; font-size:15px;">🧭 Naviguer sur le tracé</button>
     <div style="font-size:11.5px; color:var(--text-dim); margin:6px 0 2px; text-align:center;">🔋 La navigation garde l'écran allumé : pensez à bien charger votre téléphone.</div>
     <div class="gpx-actions-row">
@@ -1100,6 +1104,7 @@ let TRACES = {};        // id -> objet complet (coords, eles, gpxBase64, stats..
 function formatNote(n) {
   return String(Math.round(n));
 }
+let PAUSES = {};        // parcours mis en pause par l'admin : id -> { motif, ms }
 let TRACE_LIST = [];    // [{id, name, subtitle, distance_km, participants}]
 let tracesLoaded = false;
 
@@ -1745,6 +1750,58 @@ function renderAdminRemarks() {
   }).join('') : '<div class="events-empty">Aucune remarque pour le moment.</div>';
 }
 
+/* ---------- PARCOURS EN PAUSE ----------
+   Document Firestore config/pauses : { items: [{ id, motif, ms }] }. Lecture publique, écriture réservée à l'admin. */
+function isPaused(id) { return !!PAUSES[id]; }
+function updatePauseUI() {
+  const banner = document.getElementById('trace-pause-banner');
+  const btn = document.getElementById('nav-start-btn');
+  if (!banner || !btn) return;
+  const pz = currentTraceId ? PAUSES[currentTraceId] : null;
+  banner.style.display = pz ? 'block' : 'none';
+  if (pz) banner.innerHTML = '⏸ <strong>Parcours temporairement en pause.</strong> La navigation et la validation sont désactivées' + (pz.motif ? ' : ' + escHtml(pz.motif) : '.');
+  btn.disabled = !!pz;
+  btn.style.opacity = pz ? '0.45' : '';
+}
+async function savePauses() {
+  await setDoc(doc(db, 'config', 'pauses'), { items: Object.entries(PAUSES).map(([id, v]) => ({ id, motif: v.motif || '', ms: v.ms || 0 })) });
+}
+onSnapshot(doc(db, 'config', 'pauses'), (snap) => {
+  PAUSES = {};
+  ((snap.exists() && snap.data().items) || []).forEach(x => { if (x && x.id) PAUSES[x.id] = { motif: x.motif || '', ms: x.ms || 0 }; });
+  try { renderTraceList(); } catch (e) {}
+  try { updatePauseUI(); } catch (e) {}
+  try { renderAdminTraces(); } catch (e) {}
+}, () => { /* lecture impossible (règles Firestore) : aucun parcours en pause */ });
+
+function renderAdminTraces() {
+  const box = document.getElementById('admin-traces');
+  if (!box) return;
+  const list = [...TRACE_LIST].sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+  const nbPaused = list.filter(t => isPaused(t.id)).length;
+  document.getElementById('admin-traces-count').textContent = list.length ? '(' + list.length + (nbPaused ? ' · ⏸ ' + nbPaused + ' en pause' : '') + ')' : '';
+  const now = Date.now();
+  const nbSig = (id, type) => Object.values(adminSigs).filter(x => x.traceId === id && x.type === type
+    && (!SIG_INFO[type].days || !x.date?.seconds || now - x.date.seconds * 1000 < SIG_INFO[type].days * 86400000)).length;
+  box.innerHTML = list.length ? list.map(t => {
+    const pz = PAUSES[t.id];
+    const meta = [t.distance_km + ' km', '👥 ' + t.participants,
+      '⭐ ' + (t.avgAppreciation != null ? formatNote(t.avgAppreciation) : '--'),
+      '💪 ' + (t.avgDifficulte != null ? formatNote(t.avgDifficulte) : '--'),
+      '⚠️ ' + nbSig(t.id, 'danger'), '🟤 ' + nbSig(t.id, 'gras')].join(' · ');
+    const since = pz && pz.ms ? ' depuis le ' + new Date(pz.ms).toLocaleDateString('fr-FR') : '';
+    return '<div class="admin-card' + (pz ? ' is-pending' : '') + '">' +
+      '<div style="font-weight:700; color:var(--text);">' + escHtml(t.name) + (pz ? ' <span style="color:var(--accent); font-size:12px;">⏸ En pause' + since + '</span>' : '') + '</div>' +
+      '<div class="event-meta" style="margin:4px 0 ' + (pz && pz.motif ? '4' : '8') + 'px;">' + meta + '</div>' +
+      (pz && pz.motif ? '<div class="event-meta" style="margin:0 0 8px;">Motif : ' + escHtml(pz.motif) + '</div>' : '') +
+      '<div class="admin-actions">' + (pz
+        ? '<button class="btn btn-green" data-admin="resumetrace" data-id="' + escHtml(t.id) + '">▶ Réactiver</button>'
+        : '<button class="btn btn-grey" data-admin="pausetrace" data-id="' + escHtml(t.id) + '">⏸ Mettre en pause</button>') +
+      '<button class="btn btn-grey" data-admin="viewtrace" data-id="' + escHtml(t.id) + '">👁 Voir</button></div>' +
+    '</div>';
+  }).join('') : '<div class="events-empty">Aucun parcours chargé.</div>';
+}
+
 /* ---------- SIGNALEMENTS (admin) : liste de tous les ❤️ / ⚠️ de tous les parcours ---------- */
 let adminSigs = {};
 let unsubAdminSigs = null;
@@ -1763,6 +1820,7 @@ function renderAdminSigs() {
   if (!box) return;
   const list = Object.values(adminSigs).sort((a, b) => (b.date?.seconds || 0) - (a.date?.seconds || 0));
   const nb = t => list.filter(x => (SIG_INFO[x.type] ? x.type : 'coeur') === t).length;
+  try { renderAdminTraces(); } catch (e) {}
   document.getElementById('admin-sigs-count').textContent = list.length ? '(❤️ ' + nb('coeur') + ' · ⚠️ ' + nb('danger') + ' · 🟤 ' + nb('gras') + ')' : '';
   box.innerHTML = list.length ? list.map(x => {
     const info = SIG_INFO[x.type] || SIG_INFO.coeur;
@@ -1802,6 +1860,13 @@ document.getElementById('admin-view').addEventListener('click', async (ev) => {
       if (confirm('Refuser et supprimer cette proposition ?')) await deleteDoc(doc(db, 'evenements_proposes', id));
     } else if (action === 'unpublish') {
       if (confirm('Retirer cet événement du site ?')) await deleteDoc(doc(db, 'evenements', id));
+    } else if (action === 'pausetrace') {
+      const motif = prompt('Motif affiché aux participants (facultatif, ex. « arbre tombé au km 5 ») :', '');
+      if (motif !== null) { PAUSES[id] = { motif: motif.trim(), ms: Date.now() }; await savePauses(); }
+    } else if (action === 'resumetrace') {
+      if (confirm('Réactiver ce parcours ?')) { delete PAUSES[id]; await savePauses(); }
+    } else if (action === 'viewtrace') {
+      openTrace(id);
     } else if (action === 'delsig') {
       if (confirm('Supprimer ce signalement ?')) await deleteDoc(doc(db, 'signalements', id));
     } else if (action === 'delremark') {
@@ -2906,7 +2971,7 @@ function traceCardBody(t) {
   metaParts.push(diffLabel);
   metaParts.push('👥 ' + t.participants);
   return '<div class="trace-card-info">' +
-      '<span class="trace-card-name">' + t.name + '</span>' +
+      '<span class="trace-card-name">' + t.name + (isPaused(t.id) ? ' <span style="font-size:11px; font-weight:600; color:var(--accent);">⏸ En pause</span>' : '') + '</span>' +
       '<span class="trace-card-meta">' + metaParts.join(' · ') + '</span>' +
     '</div>' +
     '<div class="trace-card-dist">' + t.distance_km + ' km</div>';
@@ -2927,7 +2992,7 @@ function renderTraceList() {
     return;
   }
   const todo = TRACE_LIST
-    .filter(t => !t.validated && isTraceUnlocked(t.id))
+    .filter(t => !t.validated && isTraceUnlocked(t.id) && !isPaused(t.id))
     .sort((a, b) => {
       const av = (a.avgAppreciation != null) ? a.avgAppreciation : -1;
       const bv = (b.avgAppreciation != null) ? b.avgAppreciation : -1;
@@ -3016,6 +3081,7 @@ function watchAllParticipantCounts() {
       t.validated = currentUser ? snap.docs.some(d => d.id === currentUser.uid) : false;
       renderEvents(); renderTraceDeparts();
       updateTraceLabel(t); // ✓ devant le nom si validé
+      try { renderAdminTraces(); } catch (e) {}
       if (t._polygon) {
         t._polygon.setStyle(t.validated
           ? { color: '#3DDC84', fillColor: '#3DDC84', fillOpacity: 0.4 }
@@ -3648,7 +3714,7 @@ function openStartTraceModal() {
     seasonNote.textContent = '⏳ ' + seasonWaitText() + ' ! Le tracé de votre parcours sera visible à l\'ouverture de la saison.';
   }
 
-  TRACE_LIST.forEach(t => {
+  TRACE_LIST.filter(t => !isPaused(t.id)).forEach(t => {
     const card = document.createElement('div');
     card.className = 'trace-card is-pending';
     card.style.marginBottom = '8px';
@@ -3767,6 +3833,7 @@ document.addEventListener('visibilitychange', () => { if (nav && document.visibi
 function startNav() {
   const trace = TRACES[currentTraceId];
   if (!trace || nav) return;
+  if (isPaused(currentTraceId)) { alert('⏸ Ce parcours est temporairement en pause.' + (PAUSES[currentTraceId].motif ? '\n\n' + PAUSES[currentTraceId].motif : '')); return; }
   if (!('geolocation' in navigator)) { alert('La géolocalisation n\'est pas disponible sur cet appareil.'); return; }
   if (!window.isSecureContext) { alert('La navigation GPS nécessite une connexion sécurisée (https).'); return; }
   const coords = trace.coords;
@@ -4033,6 +4100,7 @@ function openTrace(id) {
   drawChart(trace);
   watchTraceData(id);
   Promise.all([loadMyValidation(id), loadMyVote(id)]).then(() => maybeShowVoteModal());
+  updatePauseUI();
   showApp();
 }
 
@@ -4804,7 +4872,10 @@ async function performValidation(source, durationSeconds) {
   }
 }
 
-validateBtn.addEventListener('click', () => performValidation(gpxVerified ? 'gpx' : 'manual', lastGpxDurationSeconds));
+validateBtn.addEventListener('click', () => {
+  if (isPaused(currentTraceId)) { alert('⏸ Ce parcours est temporairement en pause : la validation est désactivée.'); return; }
+  performValidation(gpxVerified ? 'gpx' : 'manual', lastGpxDurationSeconds);
+});
 
 /* ---------- VÉRIFICATION AUTOMATIQUE PAR TRACE GPX ---------- */
 const GPX_MATCH_TOLERANCE_M = 75;   // distance max pour considérer un point "retrouvé"
