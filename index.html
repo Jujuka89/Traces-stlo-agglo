@@ -1759,9 +1759,28 @@ function updatePauseUI() {
   if (!banner || !btn) return;
   const pz = currentTraceId ? PAUSES[currentTraceId] : null;
   banner.style.display = pz ? 'block' : 'none';
-  if (pz) banner.innerHTML = '⏸ <strong>Parcours temporairement en pause.</strong> La navigation et la validation sont désactivées' + (pz.motif ? ' : ' + escHtml(pz.motif) : '.');
+  if (pz) banner.innerHTML = '⏸ <strong>Parcours temporairement en pause.</strong> Le téléchargement du GPX, la navigation, la validation et la proposition de départ sont désactivés' + (pz.motif ? ' : ' + escHtml(pz.motif) : '.');
   btn.disabled = !!pz;
   btn.style.opacity = pz ? '0.45' : '';
+  const gpx = document.getElementById('gpx-download');
+  if (gpx) { gpx.style.opacity = pz ? '0.45' : ''; gpx.style.pointerEvents = pz ? 'none' : ''; gpx.setAttribute('aria-disabled', pz ? 'true' : 'false'); }
+  const dep = document.getElementById('propose-depart-btn');
+  if (dep) { dep.disabled = !!pz; dep.style.opacity = pz ? '0.45' : ''; dep.style.cursor = pz ? 'not-allowed' : ''; }
+}
+// Recrée sur la carte d'accueil les tracés dont l'état « en pause » a changé (gris pointillé ↔ orange/vert)
+function refreshPausedHomeTraces() {
+  if (!homeMap) return;
+  clearHomeHover();
+  let changed = false;
+  TRACE_LIST.forEach(t => {
+    if (t._polygon && !!t._preview !== (isPaused(t.id) || (seasonLocked() && t.id === startTraceId()))) {
+      homeMap.removeLayer(t._polygon);
+      if (t._label) homeMap.removeLayer(t._label);
+      t._polygon = null; t._label = null; t._preview = false; t._done = false;
+      changed = true;
+    }
+  });
+  if (changed) { renderHomeTraces(); refreshHomeColors(); }
 }
 async function savePauses() {
   await setDoc(doc(db, 'config', 'pauses'), { items: Object.entries(PAUSES).map(([id, v]) => ({ id, motif: v.motif || '', ms: v.ms || 0 })) });
@@ -1771,6 +1790,7 @@ onSnapshot(doc(db, 'config', 'pauses'), (snap) => {
   ((snap.exists() && snap.data().items) || []).forEach(x => { if (x && x.id) PAUSES[x.id] = { motif: x.motif || '', ms: x.ms || 0 }; });
   try { renderTraceList(); } catch (e) {}
   try { updatePauseUI(); } catch (e) {}
+  try { refreshPausedHomeTraces(); } catch (e) {}
   try { renderAdminTraces(); } catch (e) {}
 }, () => { /* lecture impossible (règles Firestore) : aucun parcours en pause */ });
 
@@ -2791,7 +2811,7 @@ function renderHomeTraces() {
   const allBounds = [];
   TRACE_LIST.forEach(t => {
     // Saison pas commencée : seul le parcours de départ est affiché, en grisé et non cliquable
-    const preview = seasonLocked() && t.id === startTraceId();
+    const preview = (seasonLocked() && t.id === startTraceId()) || isPaused(t.id);
     if (!isTraceUnlocked(t.id) && !preview) return; // masqué tant que non débloqué
     if (t._polygon) { allBounds.push(t._polygon.getBounds()); return; } // déjà affiché
     const fullTrace = TRACES[t.id];
@@ -3082,7 +3102,7 @@ function watchAllParticipantCounts() {
       renderEvents(); renderTraceDeparts();
       updateTraceLabel(t); // ✓ devant le nom si validé
       try { renderAdminTraces(); } catch (e) {}
-      if (t._polygon) {
+      if (t._polygon && !t._preview) {
         t._polygon.setStyle(t.validated
           ? { color: '#3DDC84', fillColor: '#3DDC84', fillOpacity: 0.4 }
           : { color: '#FF5A1F', fillColor: '#FF5A1F', fillOpacity: 0.22 });
@@ -4168,8 +4188,12 @@ departLevelSel.addEventListener('change', () => {
   const l = DEPART_LEVELS.find(x => x.n === Number(departLevelSel.value));
   document.getElementById('depart-level-detail').textContent = l ? l.detail : '';
 });
+document.getElementById('gpx-download').addEventListener('click', (e) => {
+  if (isPaused(currentTraceId)) { e.preventDefault(); alert('⏸ Ce parcours est temporairement en pause : le téléchargement du GPX est désactivé.'); }
+});
 document.getElementById('propose-depart-btn').addEventListener('click', () => {
   if (!currentUser) { showGate(); return; }
+  if (isPaused(currentTraceId)) { alert('⏸ Ce parcours est temporairement en pause : on ne peut pas proposer de départ.'); return; }
   const trace = TRACES[currentTraceId];
   if (!trace) return;
   document.getElementById('depart-trace').textContent = trace.name + ' · ' + trace.stats.distance_km + ' km';
