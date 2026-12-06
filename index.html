@@ -100,6 +100,9 @@
   .social-btn.google { background: #fff; color: #1f1f1f; border-color: #dadce0; }
   .social-btn.facebook { background: #1877F2; color: #fff; }
   .social-btn:disabled { opacity: 0.6; cursor: default; }
+  #gate-verify { display: none; margin-top: 14px; }
+  #gate-view.verify-mode #gate-verify { display: block; }
+  #gate-view.verify-mode .gate-hide { display: none !important; }
   .gate-or { display: flex; align-items: center; gap: 10px; margin: 14px 0 16px; font-size: 12px; color: var(--text-dim); }
   .gate-or::before, .gate-or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
   #gate-back { display: inline-block; margin-top: 16px; font-size: 13px; color: var(--text-dim); cursor: pointer; text-decoration: none; }
@@ -550,19 +553,25 @@
     <div style="font-family:'Space Grotesk',sans-serif; font-size:21px; font-weight:700; color:var(--text); margin-bottom:6px;">Challenge VTT "Ride-to-Saint-Lô"</div>
     <div style="font-size:13px; color:var(--text-dim); margin-bottom:22px;">Connectez-vous pour retrouver vos parcours</div>
     <!-- Connexion Google activée. Facebook reste masqué : retirer style="display:none" sur gate-facebook pour le réactiver -->
-    <button class="social-btn google" id="gate-google" type="button"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.9-6.1C.9 16.5 0 20.1 0 24s.9 7.5 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.9 2.3-8.4 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>Continuer avec Google</button>
-    <button class="social-btn facebook" id="gate-facebook" type="button" style="display:none"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M24 12.07C24 5.4 18.63 0 12 0S0 5.4 0 12.07C0 18.1 4.39 23.1 10.13 24v-8.44H7.08v-3.49h3.05V9.41c0-3.02 1.79-4.69 4.53-4.69 1.31 0 2.68.24 2.68.24v2.97h-1.51c-1.49 0-1.96.93-1.96 1.89v2.25h3.33l-.53 3.49h-2.8V24C19.61 23.1 24 18.1 24 12.07z"/></svg>Continuer avec Facebook</button>
-    <div class="gate-or">ou avec une adresse e-mail</div>
-    <input type="text" id="gate-firstname" placeholder="Prénom (à l'inscription)" autocomplete="given-name">
-    <input type="text" id="gate-lastname" placeholder="Nom (à l'inscription)" autocomplete="family-name">
-    <input type="email" id="gate-email" placeholder="Adresse email">
-    <input type="password" id="gate-password" placeholder="Mot de passe (6 caractères min.)">
-    <div style="display:flex; gap:8px;">
+    <button class="social-btn google gate-hide" id="gate-google" type="button"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.9-6.1C.9 16.5 0 20.1 0 24s.9 7.5 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.9 2.3-8.4 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>Continuer avec Google</button>
+    <button class="social-btn facebook gate-hide" id="gate-facebook" type="button" style="display:none"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M24 12.07C24 5.4 18.63 0 12 0S0 5.4 0 12.07C0 18.1 4.39 23.1 10.13 24v-8.44H7.08v-3.49h3.05V9.41c0-3.02 1.79-4.69 4.53-4.69 1.31 0 2.68.24 2.68.24v2.97h-1.51c-1.49 0-1.96.93-1.96 1.89v2.25h3.33l-.53 3.49h-2.8V24C19.61 23.1 24 18.1 24 12.07z"/></svg>Continuer avec Facebook</button>
+    <div class="gate-or gate-hide">ou avec une adresse e-mail</div>
+    <input class="gate-hide" type="text" id="gate-firstname" placeholder="Prénom (à l'inscription)" autocomplete="given-name">
+    <input class="gate-hide" type="text" id="gate-lastname" placeholder="Nom (à l'inscription)" autocomplete="family-name">
+    <input class="gate-hide" type="email" id="gate-email" placeholder="Adresse email">
+    <input class="gate-hide" type="password" id="gate-password" placeholder="Mot de passe (6 caractères min.)">
+    <div class="gate-hide" style="display:flex; gap:8px;">
       <button class="btn btn-primary" id="gate-signup" style="flex:1;">Créer un compte</button>
       <button class="btn btn-grey" id="gate-login" style="flex:1;">Se connecter</button>
     </div>
     <div class="msg" id="gate-msg"></div>
-    <a href="#" id="gate-back">← Retour au site</a>
+    <div id="gate-verify">
+      <button class="btn btn-primary" id="gate-verify-check" type="button" style="width:100%;">J'ai confirmé mon adresse</button>
+      <button class="btn btn-grey" id="gate-verify-resend" type="button" style="width:100%; margin-top:8px;">Renvoyer l'e-mail de confirmation</button>
+      <button class="btn btn-grey" id="gate-verify-out" type="button" style="width:100%; margin-top:8px;">Se déconnecter / changer d'adresse</button>
+      <div style="font-size:12px; color:var(--text-dim); margin-top:10px;">Pensez à regarder dans vos courriers indésirables (spam).</div>
+    </div>
+    <a href="#" id="gate-back" class="gate-hide">← Retour au site</a>
     <div style="margin-top:14px; font-size:12px; text-align:center;"><a href="confidentialite.html" target="_blank" rel="noopener" style="color:var(--text-dim);">Politique de confidentialité</a></div>
   </div>
 </div>
@@ -1065,7 +1074,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
   getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword,
-  signOut, onAuthStateChanged, updateProfile,
+  signOut, onAuthStateChanged, updateProfile, sendEmailVerification,
   GoogleAuthProvider, FacebookAuthProvider, signInWithPopup
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
@@ -1082,6 +1091,7 @@ const firebaseConfig = {
 };
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
+auth.languageCode = 'fr'; // e-mails Firebase (confirmation, etc.) en français
 const db = getFirestore(app);
 
 /* ---------- CHARGEMENT DES PARCOURS DEPUIS /traces/ ---------- */
@@ -4254,6 +4264,29 @@ function capitalizeName(s) {
   document.getElementById(id).addEventListener('blur', (e) => { e.target.value = capitalizeName(e.target.value); });
 });
 
+// Confirmation de l'adresse e-mail : exigée pour les comptes e-mail / mot de passe créés à partir de VERIF_FROM
+// (les comptes plus anciens ne sont pas bloqués ; les comptes Google sont déjà vérifiés par Google).
+const VERIF_FROM = Date.parse('2026-12-06T00:00:00Z');
+function isNewEmailAccount(u) {
+  return !!(u && u.providerData.some(p => p.providerId === 'password') && u.metadata && Date.parse(u.metadata.creationTime) >= VERIF_FROM);
+}
+function needsEmailVerification(u) { return isNewEmailAccount(u) && !u.emailVerified; }
+document.getElementById('gate-verify-check').addEventListener('click', async () => {
+  gateMsg.className = 'msg'; gateMsg.textContent = 'Vérification…';
+  try {
+    await auth.currentUser.reload();
+    if (auth.currentUser.emailVerified) { location.reload(); return; }
+    gateMsg.className = 'msg err'; gateMsg.textContent = "Adresse pas encore confirmée : cliquez sur le lien reçu par e-mail, puis réessayez.";
+  } catch (e) { gateMsg.className = 'msg err'; gateMsg.textContent = errFr(e.code); }
+});
+document.getElementById('gate-verify-resend').addEventListener('click', async () => {
+  try {
+    await sendEmailVerification(auth.currentUser);
+    gateMsg.className = 'msg'; gateMsg.textContent = '✉️ E-mail de confirmation renvoyé à ' + auth.currentUser.email + '.';
+  } catch (e) { gateMsg.className = 'msg err'; gateMsg.textContent = errFr(e.code); }
+});
+document.getElementById('gate-verify-out').addEventListener('click', () => { signOut(auth); });
+
 document.getElementById('gate-signup').addEventListener('click', async () => {
   const firstName = capitalizeName(document.getElementById('gate-firstname').value);
   const lastName = capitalizeName(document.getElementById('gate-lastname').value);
@@ -4269,6 +4302,12 @@ document.getElementById('gate-signup').addEventListener('click', async () => {
     await updateProfile(cred.user, { displayName: name });
     setDoc(doc(db, 'users', cred.user.uid), { nom: name, email: cred.user.email, dateInscription: serverTimestamp() }, { merge: true }).catch(() => {});
     setDoc(doc(db, 'stats', 'site'), { inscrits: increment(1) }, { merge: true }).catch(() => {});
+    try {
+      await sendEmailVerification(cred.user);
+      gateMsg.className = 'msg'; gateMsg.textContent = '✉️ E-mail de confirmation envoyé à ' + cred.user.email + '. Cliquez sur le lien reçu, puis appuyez sur « J\'ai confirmé mon adresse ».';
+    } catch (e2) {
+      gateMsg.className = 'msg err'; gateMsg.textContent = "Compte créé, mais l'e-mail n'a pas pu être envoyé (" + errFr(e2.code) + ") Utilisez « Renvoyer l'e-mail ».";
+    }
   } catch (e) {
     justSignedUp = false; // échec de l'inscription : on annule le marqueur
     gateMsg.className = 'msg err'; gateMsg.textContent = errFr(e.code);
@@ -4494,6 +4533,16 @@ async function enterVisitorMode() {
 
 onAuthStateChanged(auth, async (user) => {
   currentUser = user;
+  if (user && needsEmailVerification(user)) {
+    // Adresse e-mail pas encore confirmée : on n'ouvre pas le site, on affiche l'écran de confirmation
+    justSignedUp = false;
+    loadingScreen.style.display = 'none';
+    gateView.classList.add('verify-mode');
+    if (!gateMsg.textContent) { gateMsg.className = 'msg'; gateMsg.textContent = 'Confirmez votre adresse e-mail (' + user.email + ') en cliquant sur le lien reçu, puis appuyez sur « J\'ai confirmé mon adresse ».'; }
+    showGate();
+    return;
+  }
+  gateView.classList.remove('verify-mode');
   // Premier accès via Google / Facebook : compte tout juste créé (date de création = date de connexion)
   const socialNew = !!(user && socialPending && !justSignedUp && user.metadata && user.metadata.creationTime === user.metadata.lastSignInTime);
   if (socialNew) justSignedUp = true;
@@ -4516,7 +4565,7 @@ onAuthStateChanged(auth, async (user) => {
       await loadUnlockedTraces();
       await loadSeason();
       if (!unlockedTraces) {
-        if (!justSignedUp) {
+        if (!justSignedUp && !isNewEmailAccount(user)) {
           // Compte déjà existant sans document de déblocage : on lui laisse l'accès
           // à tout (rétroactivité), pour ne pas bloquer les participants déjà actifs.
           unlockedTraces = TRACE_LIST.map(t => t.id);
@@ -4533,7 +4582,7 @@ onAuthStateChanged(auth, async (user) => {
       loadWeather();
       showHome();
       watchSeason();
-      if (justSignedUp && !unlockedTraces) {
+      if ((justSignedUp || isNewEmailAccount(user)) && !unlockedTraces) {
         openStartTraceModal();
       }
       justSignedUp = false;
