@@ -868,6 +868,8 @@
       <a class="btn-outline" id="gpx-download" download>⬇ Télécharger le GPX</a>
       <button class="btn btn-outline" id="propose-depart-btn" type="button">📅 Proposer un départ</button>
     </div>
+    <button class="btn btn-outline" id="print-sheet-btn" type="button" style="margin-top:8px; font-family:'Inter',sans-serif; font-size:14px; cursor:pointer;">🖨️ Imprimer la fiche de navigation (A4)</button>
+    <div style="font-size:11.5px; color:var(--text-dim); margin:6px 0 2px; text-align:center;">Pas de GPS ? Une fiche papier avec carte, profil et road-book.</div>
 
     <div class="section-title" id="trace-departs-title">🚴 Départs proposés</div>
     <div id="trace-departs"></div>
@@ -1759,11 +1761,13 @@ function updatePauseUI() {
   if (!banner || !btn) return;
   const pz = currentTraceId ? PAUSES[currentTraceId] : null;
   banner.style.display = pz ? 'block' : 'none';
-  if (pz) banner.innerHTML = '⏸ <strong>Parcours temporairement en pause.</strong> Le téléchargement du GPX, la navigation, la validation et la proposition de départ sont désactivés' + (pz.motif ? ' : ' + escHtml(pz.motif) : '.');
+  if (pz) banner.innerHTML = '⏸ <strong>Parcours temporairement en pause.</strong> Le téléchargement du GPX, l\'impression de la fiche, la navigation, la validation et la proposition de départ sont désactivés' + (pz.motif ? ' : ' + escHtml(pz.motif) : '.');
   btn.disabled = !!pz;
   btn.style.opacity = pz ? '0.45' : '';
   const gpx = document.getElementById('gpx-download');
   if (gpx) { gpx.style.opacity = pz ? '0.45' : ''; gpx.style.pointerEvents = pz ? 'none' : ''; gpx.setAttribute('aria-disabled', pz ? 'true' : 'false'); }
+  const prt = document.getElementById('print-sheet-btn');
+  if (prt) { prt.disabled = !!pz; prt.style.opacity = pz ? '0.45' : ''; prt.style.cursor = pz ? 'not-allowed' : ''; }
   const dep = document.getElementById('propose-depart-btn');
   if (dep) { dep.disabled = !!pz; dep.style.opacity = pz ? '0.45' : ''; dep.style.cursor = pz ? 'not-allowed' : ''; }
 }
@@ -4171,6 +4175,121 @@ function initOrUpdateMap(trace) {
 
   map.fitBounds(track.getBounds(), { padding: [20, 20] });
 }
+
+/* ---------- FICHE DE NAVIGATION À IMPRIMER (A4) ----------
+   Pour les participants sans GPS : carte, profil d'altitude, road-book (virages calculés sur le tracé), lieux et signalements. */
+function buildRoadbookTurns(coords, cum) {
+  const total = cum[cum.length - 1];
+  const head = (a) => navBearing(navPointAt(coords, cum, Math.max(0, a - 20)), navPointAt(coords, cum, Math.min(total, a + 20)));
+  const delta = (a) => ((head(a + 30) - head(a - 30) + 540) % 360) - 180;
+  const turns = [];
+  let a = 40;
+  while (a < total - 40) {
+    if (Math.abs(delta(a)) >= 50) {
+      let best = a, bd = Math.abs(delta(a));
+      for (let b = a; b <= a + 60 && b < total - 30; b += 5) { const dd = Math.abs(delta(b)); if (dd > bd) { bd = dd; best = b; } }
+      const d = delta(best);
+      const pt = navPointAt(coords, cum, best);
+      turns.push({ km: best, dir: d > 0 ? 'right' : 'left', sharp: Math.abs(d) > 110, lat: pt[0], lon: pt[1] });
+      a = best + 80;
+    } else a += 10;
+  }
+  return turns;
+}
+function sheetKm(m) { return (m / 1000).toFixed(1).replace('.', ',') + ' km'; }
+// Code exécuté dans la fenêtre d'impression (carte, repères, QR code, impression automatique)
+function printSheetMain(D) {
+  const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 17, attribution: '&copy; OpenStreetMap contributors' });
+  const map = L.map('pmap', { zoomControl: false, zoomSnap: 0.25 });
+  osm.addTo(map);
+  const icon = (html, w) => L.divIcon({ className: '', html, iconSize: [w, w], iconAnchor: [w / 2, w / 2] });
+  const line = L.polyline(D.coords, { color: '#fff', weight: 8, opacity: 0.9 }).addTo(map);
+  L.polyline(D.coords, { color: '#E0480F', weight: 4 }).addTo(map);
+  D.kmMarks.forEach(k => L.marker([k.lat, k.lon], { icon: icon('<div class="km">' + k.km + '</div>', 22), interactive: false }).addTo(map));
+  D.pois.forEach(p => L.marker([p.lat, p.lon], { icon: icon('<div class="poi">' + p.ico + '</div>', 20), interactive: false }).addTo(map));
+  D.turns.forEach(t => L.marker([t.lat, t.lon], { icon: icon('<div class="tn">' + t.n + '</div>', 24), interactive: false, zIndexOffset: 500 }).addTo(map));
+  L.marker(D.coords[0], { icon: icon('<div class="start">🚩</div>', 28), interactive: false, zIndexOffset: 900 }).addTo(map);
+  map.fitBounds(line.getBounds(), { padding: [18, 18] });
+  try { if (window.QRCode) new QRCode(document.getElementById('qr'), { text: D.qr, width: 84, height: 84, correctLevel: QRCode.CorrectLevel.M }); } catch (e) {}
+  let done = false;
+  const go = () => { if (done) return; done = true; setTimeout(() => window.print(), 700); };
+  osm.on('load', go);
+  setTimeout(go, 7000);
+}
+
+async function openPrintSheet() {
+  const trace = TRACES[currentTraceId];
+  if (!trace || !currentUser) return;
+  if (isPaused(currentTraceId)) { alert('⏸ Ce parcours est temporairement en pause : l\'impression de la fiche est désactivée.'); return; }
+  const w = window.open('', '_blank');
+  if (!w) { alert('La fenêtre d\'impression a été bloquée : autorisez les pop-ups pour ce site, puis réessayez.'); return; }
+  w.document.write('<!DOCTYPE html><title>Fiche…</title><body style="font-family:sans-serif;padding:30px;">Préparation de la fiche…</body>');
+  await loadLieux();
+  const coords = trace.coords, cum = navBuildCum(coords), total = cum[cum.length - 1];
+  const turns = buildRoadbookTurns(coords, cum).map((t, i) => Object.assign(t, { n: i + 1 }));
+  // Lieux favoris et signalements actifs (danger, gras) proches du tracé
+  const pois = [];
+  lieuxForTrace(trace).forEach(l => pois.push({ lat: l.lat, lon: l.lon, ico: LIEU_TYPES[l.type], nom: l.nom, text: l.text }));
+  sigActive().filter(x => x.type === 'danger' || x.type === 'gras').forEach(x => pois.push({ lat: x.lat, lon: x.lon, ico: SIG_INFO[x.type].ico, nom: x.nom, text: x.text }));
+  const rows = [{ km: 0, type: 'start' }];
+  turns.forEach(t => rows.push({ km: t.km, type: 'turn', t }));
+  pois.forEach(p => {
+    const loc = navLocate(coords, cum, p.lat, p.lon, 0, coords.length - 2);
+    if (loc.d <= 150) { p.km = loc.along; rows.push({ km: loc.along, type: 'poi', p }); }
+  });
+  PARKING_POINTS.forEach(pk => {
+    const loc = navLocate(coords, cum, pk.lat, pk.lon, 0, coords.length - 2);
+    if (loc.d <= PARKING_MAX_DISTANCE_M) pois.push({ lat: pk.lat, lon: pk.lon, ico: '🅿️', nom: pk.name, text: '', km: loc.along });
+  });
+  rows.push({ km: total, type: 'end' });
+  rows.sort((a, b) => a.km - b.km);
+  let prev = 0;
+  const rowsHtml = rows.map(r => {
+    const gap = r.km - prev; prev = r.km;
+    const dist = '<span class="km">' + sheetKm(r.km) + '</span><span class="gap">' + (r.type === 'start' ? '' : '+' + (gap >= 1000 ? sheetKm(gap) : Math.round(gap / 10) * 10 + ' m')) + '</span>';
+    let what;
+    if (r.type === 'start') what = '🚩 <b>Départ</b>';
+    else if (r.type === 'end') what = '🏁 <b>Arrivée</b> (retour au point de départ)';
+    else if (r.type === 'turn') {
+      const t = r.t;
+      what = '<span class="n">' + t.n + '</span> ' + (t.dir === 'right' ? (t.sharp ? '↪️ Virage serré à droite' : '➡️ À droite') : (t.sharp ? '↩️ Virage serré à gauche' : '⬅️ À gauche'));
+    } else what = r.p.ico + ' <b>' + escHtml(r.p.nom) + '</b>' + (r.p.text ? ' <span class="note">' + escHtml(r.p.text) + '</span>' : '');
+    return '<div class="rb">' + dist + '<span class="what">' + what + '</span></div>';
+  }).join('');
+  const kmMarks = [];
+  for (let k = 5; k * 1000 < total - 800; k += 5) { const pt = navPointAt(coords, cum, k * 1000); kmMarks.push({ km: k, lat: pt[0], lon: pt[1] }); }
+  let elev = document.getElementById('elev-chart').outerHTML.replace(/fill="#9A9CA5"/g, 'fill="#222"').replace(/stroke="#3A3C44"/g, 'stroke="#888"').replace(/<svg /, '<svg class="elev" ');
+  const today = new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+  const data = { coords, turns: turns.map(t => ({ n: t.n, lat: t.lat, lon: t.lon })), kmMarks, pois: pois.map(p => ({ lat: p.lat, lon: p.lon, ico: p.ico })), qr: 'https://ride-to-saint-lo.fr/' };
+  const css = '@page{size:A4;margin:10mm}*{box-sizing:border-box}body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#111;font-size:11pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+    '.head{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:3px solid #E0480F;padding-bottom:6px;margin-bottom:8px}' +
+    'h1{margin:0;font-size:22pt;line-height:1.1}.sub{color:#555;font-size:10pt;margin-top:2px}.stats{display:flex;gap:18px;margin-top:6px;font-weight:700;font-size:12pt}.stats span{color:#E0480F}' +
+    '#qr{width:84px;height:84px;flex:none}.qrcap{font-size:7pt;text-align:center;color:#555;margin-top:2px}' +
+    '#pmap{width:100%;height:112mm;border:1px solid #444}.legend{font-size:8.5pt;color:#444;margin:3px 0 8px}' +
+    'h2{font-size:12pt;margin:8px 0 4px;border-bottom:1px solid #bbb}.elev{width:100%;height:auto;max-height:42mm}' +
+    '.rbs{columns:2;column-gap:8mm;font-size:9.5pt}.rb{break-inside:avoid;display:flex;gap:6px;align-items:baseline;padding:2.5px 0;border-bottom:1px dotted #bbb}' +
+    '.rb .km{width:17mm;font-weight:700;flex:none}.rb .gap{width:15mm;color:#666;font-size:8.5pt;flex:none}.rb .what{flex:1}.note{color:#555;font-size:8.5pt}' +
+    '.n{display:inline-block;min-width:16px;height:16px;border-radius:8px;background:#E0480F;color:#fff;text-align:center;font-weight:700;font-size:9pt;line-height:16px}' +
+    '.tn{width:24px;height:24px;border-radius:12px;background:#E0480F;color:#fff;border:2px solid #fff;text-align:center;font-weight:700;font-size:11px;line-height:20px}' +
+    '.km{}.leaflet-container .km{width:22px;height:22px;background:#111;color:#fff;border-radius:3px;text-align:center;font-size:10px;font-weight:700;line-height:22px;border:1px solid #fff}' +
+    '.poi{font-size:15px;line-height:20px;text-align:center;text-shadow:0 0 3px #fff,0 0 3px #fff}.start{font-size:22px;line-height:28px}' +
+    '.foot{margin-top:8px;font-size:8.5pt;color:#444;border-top:1px solid #bbb;padding-top:4px}.bar{background:#fff3ec;border:1px solid #E0480F;padding:6px 10px;margin-bottom:8px;font-size:10pt}' +
+    '@media print{.bar{display:none}}';
+  const html = '<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><title>Fiche – ' + escHtml(trace.name) + '</title>' +
+    '<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><style>' + css + '</style></head><body>' +
+    '<div class="bar">La fenêtre d\'impression s\'ouvre dès que la carte est chargée. <button onclick="window.print()">🖨️ Imprimer</button></div>' +
+    '<div class="head"><div><h1>🚵 ' + escHtml(trace.name) + '</h1><div class="sub">' + escHtml(trace.subtitle || '') + ' · Challenge Ride to Saint-Lô</div>' +
+    '<div class="stats"><div><span>' + trace.stats.distance_km + ' km</span></div><div>D+ <span>' + trace.stats.gain_m + ' m</span></div><div>' + turns.length + ' virages</div></div></div>' +
+    '<div><div id="qr"></div><div class="qrcap">ride-to-saint-lo.fr</div></div></div>' +
+    '<div id="pmap"></div><div class="legend">🚩 Départ · ① Virages du road-book · ■ Repère tous les 5 km · Fond de carte © OpenStreetMap</div>' +
+    '<h2>Profil d\'altitude</h2>' + elev +
+    '<h2>Road-book</h2><div class="rbs">' + rowsHtml + '</div>' +
+    '<div class="foot">⚠️ Fiche indicative : respectez le code de la route et les propriétés privées, adaptez votre allure, prévenez un proche de votre itinéraire. Urgences : 112. Fiche éditée le ' + today + '.</div>' +
+    '<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"><\/script><script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"><\/script>' +
+    '<script>(' + printSheetMain.toString() + ')(' + JSON.stringify(data).replace(/</g, '\\u003c') + ');<\/script></body></html>';
+  w.document.open(); w.document.write(html); w.document.close();
+}
+document.getElementById('print-sheet-btn').addEventListener('click', openPrintSheet);
 
 /* ---------- PROPOSER UN DÉPART (depuis la fiche d'un parcours) ----------
    Le départ est publié directement dans la collection « evenements » (pas de validation) ; l'admin peut le retirer. */
