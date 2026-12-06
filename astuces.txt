@@ -1,6 +1,6 @@
-# 🚴 Départs collectifs
+# 🚴 Pas de GPS ?
 
-* <strong style="color:var(--text);">Pas de téléphone ou de GPS ?</strong> Inscrivez-vous dans les départs collectifs pour rouler en groupe.
+* <strong style="color:var(--text);">Pas de GPS ?</strong> Inscrivez-vous dans les départs collectifs pour rouler en groupe.
 * Vous pouvez aussi imprimer la fiche de navigation (carte, profil d'altitude et road-book) depuis la fiche d'un parcours, et rouler sans téléphone.
 * Vous pouvez aussi proposer votre propre départ depuis la fiche d'un parcours, en indiquant la date, l'heure, votre niveau et le lieu de rendez-vous.
 
