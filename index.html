@@ -2657,7 +2657,7 @@ function renderLieux(trace) {
    Collection Firestore « signalements » : { traceId, type: 'coeur'|'danger'|'gras', lat, lon, uid, nom, date }.
    Les dangers ne sont plus affichés au bout de SIG_DANGER_DAYS jours (les coups de cœur restent). */
 const SIG_DANGER_DAYS = 30;
-const SIG_MAX_TRACE_M = 1500; // ESSAI : à moins de 500 m du tracé pour signaler (remettre 50 ensuite) ; le repère est placé SUR la trace
+const SIG_MAX_TRACE_M = 1500; // ESSAI : à moins de 1500 m du tracé pour signaler (remettre 50 ensuite) ; le repère est placé SUR la trace
 const SIG_DUP_M = 25; // même type déjà signalé à moins de 25 m : pas de doublon
 // Types de signalement : icône, texte affiché, durée d'affichage en jours (0 = permanent), message de confirmation
 const SIG_INFO = {
@@ -2850,10 +2850,17 @@ async function navSignal(type, motif, fixed) {
   try {
     const data = { traceId: currentTraceId, type, lat, lon: lng, uid: currentUser.uid, nom: currentUser.displayName || currentUser.email || 'Anonyme', date: serverTimestamp() };
     if (m) data.motif = m;
-    await setDoc(ref, data);
+    try { await setDoc(ref, data); }
+    catch (e1) {
+      // Règles Firestore qui refusent le champ « motif » : on enregistre quand même le danger, sans motif
+      if (m && e1 && e1.code === 'permission-denied') {
+        delete data.motif; await setDoc(ref, data);
+        navToast('⚠️ Danger enregistré, mais le motif est refusé par les règles Firestore');
+      } else throw e1;
+    }
   } catch (err) {
     delete sigDocs[ref.id]; renderSignalements();
-    navToast('Échec de l\'envoi');
+    navToast('Échec de l\'envoi' + (err && err.code ? ' (' + err.code + ')' : ''));
   }
 }
 // Choix du type de danger (fenêtre affichée après l'appui sur ⚠️)
