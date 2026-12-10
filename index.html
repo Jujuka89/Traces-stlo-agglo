@@ -328,6 +328,13 @@
   #nav-sig-heart { background: #fff; }
   #nav-sig-gras { background: #C9A27A; }
   #nav-sig-danger { background: #FFB020; }
+  #nav-danger-pick { display: none; position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 72px); z-index: 1280; width: min(92%, 340px); box-sizing: border-box; padding: 12px; border-radius: 16px; background: rgba(16,17,20,0.96); border: 1px solid var(--line); box-shadow: 0 8px 24px rgba(0,0,0,0.55); }
+  #map-wrap.nav-active #nav-danger-pick.open { display: block; }
+  #map-wrap.nav-locked #nav-danger-pick { display: none !important; }
+  #nav-danger-pick .ttl { text-align: center; font-weight: 700; font-size: 15px; margin-bottom: 8px; color: var(--text); }
+  #nav-danger-pick button { display: block; width: 100%; margin-top: 6px; padding: 12px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font-family: inherit; font-size: 15px; font-weight: 600; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  #nav-danger-pick button:active { background: var(--accent-soft); }
+  #nav-danger-pick button.cancel { text-align: center; font-weight: 500; color: var(--text-dim); }
   #nav-toast { display: none; position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 160px); z-index: 1250; max-width: 200px; text-align: center; padding: 9px 14px; border-radius: 14px; background: rgba(16,17,20,0.92); color: var(--text); font-size: 13.5px; font-weight: 600; pointer-events: none; }
   #nav-lock { display: none; position: absolute; inset: 0; z-index: 1300; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; padding: 0 10px max(14px, env(safe-area-inset-bottom)); box-sizing: border-box; align-items: flex-end; }
   #map-wrap.nav-locked #nav-lock { display: flex; }
@@ -856,6 +863,7 @@
       </div>
       <div id="nav-signal"><button id="nav-sig-heart" type="button" aria-label="Signaler un coup de cœur">❤️</button><button id="nav-sig-gras" type="button" aria-label="Signaler un passage très gras">🟤</button><button id="nav-sig-danger" type="button" aria-label="Signaler un danger">⚠️</button></div>
       <div id="nav-toast"></div>
+      <div id="nav-danger-pick"><div class="ttl">⚠️ Quel danger ?</div><button type="button" data-motif="descente">🚵 Descente dangereuse</button><button type="button" data-motif="arbre">🌳 Arbre / souche</button><button type="button" data-motif="route">🚗 Route dangereuse</button><button type="button" data-motif="ferme">❌ Chemin fermé</button><button type="button" data-motif="autre">⚠️ Autre</button><button type="button" data-motif="cancel" class="cancel">Annuler</button></div>
       <div id="nav-lock"><button id="nav-unlock" type="button"><div class="fill"></div><span>🔒 Écran verrouillé · maintenez pour déverrouiller</span></button></div>
     </div>
 
@@ -1810,6 +1818,8 @@ function renderAdminTraces() {
   const nbPaused = list.filter(t => isPaused(t.id)).length;
   document.getElementById('admin-traces-count').textContent = list.length ? '(' + list.length + (nbPaused ? ' · ⏸ ' + nbPaused + ' en pause' : '') + ')' : '';
   const now = Date.now();
+  const nbFerme = (id) => Object.values(adminSigs).filter(x => x.traceId === id && x.type === 'danger' && x.motif === 'ferme'
+    && (!x.date?.seconds || now - x.date.seconds * 1000 < SIG_INFO.danger.days * 86400000)).length;
   const nbSig = (id, type) => Object.values(adminSigs).filter(x => x.traceId === id && x.type === type
     && (!SIG_INFO[type].days || !x.date?.seconds || now - x.date.seconds * 1000 < SIG_INFO[type].days * 86400000)).length;
   box.innerHTML = list.length ? list.map(t => {
@@ -1817,7 +1827,7 @@ function renderAdminTraces() {
     const meta = [t.distance_km + ' km', '👥 ' + t.participants,
       '⭐ ' + (t.avgAppreciation != null ? formatNote(t.avgAppreciation) : '--'),
       '💪 ' + (t.avgDifficulte != null ? formatNote(t.avgDifficulte) : '--'),
-      '⚠️ ' + nbSig(t.id, 'danger'), '🟤 ' + nbSig(t.id, 'gras')].join(' · ');
+      '⚠️ ' + nbSig(t.id, 'danger'), '🟤 ' + nbSig(t.id, 'gras')].concat(nbFerme(t.id) ? ['❌ ' + nbFerme(t.id) + ' chemin fermé'] : []).join(' · ');
     const since = pz && pz.ms ? ' depuis le ' + new Date(pz.ms).toLocaleDateString('fr-FR') : '';
     return '<div class="admin-card' + (pz ? ' is-pending' : '') + '">' +
       '<div style="font-weight:700; color:var(--text);">' + escHtml(t.name) + (pz ? ' <span style="color:var(--accent); font-size:12px;">⏸ En pause' + since + '</span>' : '') + '</div>' +
@@ -1847,11 +1857,15 @@ function watchAdminSigs() {
 function renderAdminSigs() {
   const box = document.getElementById('admin-sigs');
   if (!box) return;
-  const list = Object.values(adminSigs).sort((a, b) => (b.date?.seconds || 0) - (a.date?.seconds || 0));
+  const isFerme = x => x.type === 'danger' && x.motif === 'ferme';
+  // Chemins fermés en premier, puis du plus récent au plus ancien
+  const list = Object.values(adminSigs).sort((a, b) => (isFerme(b) - isFerme(a)) || ((b.date?.seconds || 0) - (a.date?.seconds || 0)));
+  const nbF = list.filter(isFerme).length;
   const nb = t => list.filter(x => (SIG_INFO[x.type] ? x.type : 'coeur') === t).length;
   try { renderAdminTraces(); } catch (e) {}
-  document.getElementById('admin-sigs-count').textContent = list.length ? '(❤️ ' + nb('coeur') + ' · ⚠️ ' + nb('danger') + ' · 🟤 ' + nb('gras') + ')' : '';
-  box.innerHTML = list.length ? list.map(x => {
+  document.getElementById('admin-sigs-count').textContent = list.length ? '(❤️ ' + nb('coeur') + ' · ⚠️ ' + nb('danger') + ' · 🟤 ' + nb('gras') + (nbF ? ' · ❌ ' + nbF + ' chemin' + (nbF > 1 ? 's' : '') + ' fermé' + (nbF > 1 ? 's' : '') : '') + ')' : '';
+  const alertFerme = nbF ? '<div class="admin-card" style="border:2px solid #FF3B30; background:rgba(255,59,48,0.12); font-weight:700; color:var(--text);">❌ ' + nbF + ' chemin' + (nbF > 1 ? 's' : '') + ' fermé' + (nbF > 1 ? 's' : '') + ' signalé' + (nbF > 1 ? 's' : '') + ' : à vérifier (pensez à mettre le parcours en pause si besoin).</div>' : '';
+  box.innerHTML = list.length ? alertFerme + list.map(x => {
     const info = SIG_INFO[x.type] || SIG_INFO.coeur;
     const t = TRACES[x.traceId];
     const dateStr = x.date?.seconds ? new Date(x.date.seconds * 1000).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
@@ -1859,8 +1873,10 @@ function renderAdminSigs() {
     const lat = Number(x.lat), lon = Number(x.lon);
     const link = isFinite(lat) && isFinite(lon)
       ? ' <a href="https://www.openstreetmap.org/?mlat=' + lat + '&mlon=' + lon + '#map=17/' + lat + '/' + lon + '" target="_blank" rel="noopener" style="color:var(--accent);">📍 Voir sur la carte</a>' : '';
-    return '<div class="admin-card">' +
-      '<div style="font-weight:700; color:var(--text);">' + (info.ico + ' ' + (x.type === 'danger' ? 'Danger' : info.nom)) + '</div>' +
+    const motifNom = x.type === 'danger' && SIG_MOTIFS[x.motif] ? SIG_MOTIFS[x.motif].nom : '';
+    const titre = isFerme(x) ? '❌ CHEMIN FERMÉ' : (x.type === 'danger' ? info.ico + ' Danger' + (motifNom ? ' : ' + motifNom : '') : info.ico + ' ' + info.nom);
+    return '<div class="admin-card"' + (isFerme(x) ? ' style="border-left:5px solid #FF3B30; background:rgba(255,59,48,0.08);"' : '') + '>' +
+      '<div style="font-weight:700; color:' + (isFerme(x) ? '#FF6B6B' : 'var(--text)') + ';">' + escHtml(titre) + '</div>' +
       '<div class="event-meta" style="margin:4px 0 8px;">' + escHtml(meta) + link + '</div>' +
       '<div class="admin-actions"><button class="btn btn-danger" data-admin="delsig" data-id="' + escHtml(x._id) + '">🗑 Supprimer</button></div>' +
     '</div>';
@@ -2649,6 +2665,23 @@ const SIG_INFO = {
   danger: { ico: '⚠️', nom: 'Danger signalé',     text: 'Soyez prudent',                     days: SIG_DANGER_DAYS, toast: '⚠️ Danger signalé' },
   gras:   { ico: '🟤', nom: 'Passage très gras',  text: 'Ça glisse : prudence',              days: 14, toast: '🟤 Gras signalé' }
 };
+// Motifs proposés après un ⚠️ (stockés dans le champ « motif » du signalement de type danger)
+const SIG_MOTIFS = {
+  descente: { ico: '🚵', nom: 'Descente dangereuse', text: 'Descente technique : soyez prudent' },
+  arbre:    { ico: '🌳', nom: 'Arbre / souche',      text: 'Obstacle sur le chemin' },
+  route:    { ico: '🚗', nom: 'Route dangereuse',    text: 'Route ou traversée : soyez prudent' },
+  ferme:    { ico: '❌', nom: 'Chemin fermé',        text: 'Passage impossible : prévoyez un détour' },
+  autre:    { ico: '⚠️', nom: 'Danger signalé',      text: 'Soyez prudent' }
+};
+// « Chemin fermé » = un danger à part (croix rouge, signalé à l'admin, jamais regroupé avec les autres dangers)
+function sigKind(x) { return x.type === 'danger' && x.motif === 'ferme' ? 'ferme' : x.type; }
+function sigKindInfo(kind) { return kind === 'ferme' ? { ico: '❌', nom: 'Chemin fermé' } : (SIG_INFO[kind] || SIG_INFO.coeur); }
+// Icône, nom et texte d'un signalement (selon son type et, pour un danger, son motif)
+function sigLabel(type, motif) {
+  const base = SIG_INFO[type] || SIG_INFO.coeur;
+  if (type === 'danger' && SIG_MOTIFS[motif]) return { ico: SIG_MOTIFS[motif].ico === '⚠️' ? base.ico : SIG_MOTIFS[motif].ico, nom: SIG_MOTIFS[motif].nom, text: SIG_MOTIFS[motif].text };
+  return { ico: base.ico, nom: base.nom, text: base.text };
+}
 let unsubSignalements = null;
 let sigDocs = {};      // id -> objet (conservé d'une mise à jour à l'autre, pour ne pas ré-annoncer)
 let sigMarkers = [];
@@ -2657,6 +2690,7 @@ const SIG_STRETCH_GAP_M = 250; // deux signalements du même type à moins de 25
 const SIG_STRETCH_STYLE = {
   coeur:  { color: '#ff2d78', halo: '#ff8fb8' },   // rose : « ce passage est top »
   danger: { color: '#e5251d', halo: '#ff8a80' },   // rouge : dangereux
+  ferme:  { color: '#b00000', halo: '#ff5c5c' },   // rouge foncé : chemin fermé
   gras:   { color: '#7b4a1e', halo: '#c9a27a' }    // brun : boue
 };
 let sigCumCache = { id: null, cum: null };
@@ -2678,7 +2712,7 @@ function sigGroups() {
   const clusters = [], singles = [];
   Object.keys(SIG_STRETCH_STYLE).forEach(type => {
     const items = [];
-    act.filter(x => x.type === type).forEach(x => {
+    act.filter(x => sigKind(x) === type).forEach(x => {
       const l = navLocate(coords, cum, x.lat, x.lon, 0, coords.length - 2);
       if (l.d <= SIG_MAX_TRACE_M * 2) items.push({ x, along: l.along }); else singles.push(x);
     });
@@ -2726,8 +2760,9 @@ function watchSignalements(traceId) {
       ids.add(d.id);
       const o = sigDocs[d.id] || (sigDocs[d.id] = { id: d.id });
       Object.assign(o, { type: SIG_INFO[v.type] ? v.type : 'coeur', lat: v.lat, lon: v.lon, uid: v.uid || '', ms: v.date && v.date.seconds ? v.date.seconds * 1000 : 0 });
-      o.nom = SIG_INFO[o.type].nom;
-      o.text = SIG_INFO[o.type].text;
+      o.motif = (o.type === 'danger' && SIG_MOTIFS[v.motif]) ? v.motif : '';
+      const lab = sigLabel(o.type, o.motif);
+      o.ico = lab.ico; o.nom = lab.nom; o.text = lab.text;
     });
     Object.keys(sigDocs).forEach(id => { if (!ids.has(id)) delete sigDocs[id]; });
     renderSignalements();
@@ -2742,7 +2777,7 @@ function renderSignalements() {
   const delBtn = (id, label) => '<br><button type="button" data-sig-del="' + escHtml(id) + '" style="margin-top:6px; padding:5px 10px; border-radius:8px; border:1px solid #ccc; background:#fff; cursor:pointer;">' + label + '</button>';
   // Signalements isolés : un picto chacun
   g.singles.forEach(x => {
-    const ico = (SIG_INFO[x.type] || SIG_INFO.coeur).ico;
+    const ico = x.ico || (SIG_INFO[x.type] || SIG_INFO.coeur).ico;
     const icon = L.divIcon({ className: '', html: '<div class="start-marker-inner poi-icon" style="font-size:13px; width:21px; height:21px;">' + ico + '</div>', iconSize: [21, 21], iconAnchor: [11, 11] });
     const dateStr = x.ms ? new Date(x.ms).toLocaleDateString('fr-FR') : '';
     const canDel = currentUser && (isAdmin() || x.uid === currentUser.uid);
@@ -2752,7 +2787,7 @@ function renderSignalements() {
   });
   // Tronçons : un seul picto au milieu du tronçon, posé sur la trace, avec le nombre de signalements
   g.clusters.forEach(c => {
-    const info = SIG_INFO[c.type] || SIG_INFO.coeur;
+    const info = sigKindInfo(c.type);
     const st = SIG_STRETCH_STYLE[c.type];
     const n = c.items.length;
     const [lat, lon] = navPointAt(g.coords, g.cum, (c.start + c.end) / 2);
@@ -2786,30 +2821,61 @@ function navToast(msg) {
   clearTimeout(navToastTimer);
   navToastTimer = setTimeout(() => { el.style.display = 'none'; }, 2200);
 }
-async function navSignal(type) {
+async function navSignal(type, motif, fixed) {
   if (!nav || !currentTraceId) return;
   if (!currentUser) { navToast('Connectez-vous pour signaler'); return; }
-  if (!nav.marker) { navToast('📡 GPS en attente…'); return; }
-  const pos = nav.marker.getLatLng();
-  const loc = navLocate(nav.coords, nav.cum, pos.lat, pos.lng, 0, nav.coords.length - 2);
-  if (loc.d > SIG_MAX_TRACE_M) { navToast('Trop loin du parcours (plus de 50 m)'); return; }
-  // Le repère est posé SUR la trace (projection de la position GPS sur le tracé)
-  const [lat, lng] = navPointAt(nav.coords, nav.cum, loc.along);
-  if (sigActive().some(x => x.type === type && haversineMeters(lat, lng, x.lat, x.lon) <= SIG_DUP_M)) { navToast('Déjà signalé ici'); return; }
+  let lat, lng;
+  if (fixed) { lat = fixed.lat; lng = fixed.lng; }
+  else {
+    if (!nav.marker) { navToast('📡 GPS en attente…'); return; }
+    const pos = nav.marker.getLatLng();
+    const loc = navLocate(nav.coords, nav.cum, pos.lat, pos.lng, 0, nav.coords.length - 2);
+    if (loc.d > SIG_MAX_TRACE_M) { navToast('Trop loin du parcours (plus de 50 m)'); return; }
+    // Le repère est posé SUR la trace (projection de la position GPS sur le tracé)
+    [lat, lng] = navPointAt(nav.coords, nav.cum, loc.along);
+  }
+  // ⚠️ : on demande d'abord de quel danger il s'agit (la position est figée au moment de l'appui)
+  if (type === 'danger' && !motif) { navDangerOpen({ lat, lng }); return; }
+  const m = type === 'danger' ? motif : '';
+  const kind = sigKind({ type, motif: m });
+  if (sigActive().some(x => sigKind(x) === kind && haversineMeters(lat, lng, x.lat, x.lon) <= SIG_DUP_M)) { navToast('Déjà signalé ici'); return; }
   const ref = doc(collection(db, 'signalements'));
+  const lab = sigLabel(type, m);
   // L'auteur n'est pas alerté de son propre signalement
-  const o = sigDocs[ref.id] = { id: ref.id, type, lat, lon: lng, uid: currentUser.uid, ms: Date.now(), nom: SIG_INFO[type].nom, text: '' };
+  const o = sigDocs[ref.id] = { id: ref.id, type, motif: m, lat, lon: lng, uid: currentUser.uid, ms: Date.now(), ico: lab.ico, nom: lab.nom, text: '' };
   nav.lieuSeen.add(o);
   if (navigator.vibrate) navigator.vibrate(60);
-  navToast(SIG_INFO[type].toast);
+  navToast(type === 'danger' ? lab.ico + ' ' + lab.nom + ' signalé' : SIG_INFO[type].toast);
   renderSignalements();
   try {
-    await setDoc(ref, { traceId: currentTraceId, type, lat, lon: lng, uid: currentUser.uid, nom: currentUser.displayName || currentUser.email || 'Anonyme', date: serverTimestamp() });
+    const data = { traceId: currentTraceId, type, lat, lon: lng, uid: currentUser.uid, nom: currentUser.displayName || currentUser.email || 'Anonyme', date: serverTimestamp() };
+    if (m) data.motif = m;
+    await setDoc(ref, data);
   } catch (err) {
     delete sigDocs[ref.id]; renderSignalements();
     navToast('Échec de l\'envoi');
   }
 }
+// Choix du type de danger (fenêtre affichée après l'appui sur ⚠️)
+let navDangerPending = null, navDangerTimer = null;
+function navDangerOpen(pos) {
+  navDangerPending = pos;
+  document.getElementById('nav-danger-pick').classList.add('open');
+  clearTimeout(navDangerTimer);
+  navDangerTimer = setTimeout(navDangerClose, 15000); // sans choix, rien n'est envoyé
+}
+function navDangerClose() {
+  navDangerPending = null;
+  clearTimeout(navDangerTimer);
+  document.getElementById('nav-danger-pick').classList.remove('open');
+}
+document.getElementById('nav-danger-pick').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-motif]');
+  if (!b) return;
+  const pos = navDangerPending;
+  navDangerClose();
+  if (b.dataset.motif !== 'cancel' && pos) navSignal('danger', b.dataset.motif, pos);
+});
 document.getElementById('nav-sig-heart').addEventListener('click', () => navSignal('coeur'));
 document.getElementById('nav-sig-gras').addEventListener('click', () => navSignal('gras'));
 document.getElementById('nav-sig-danger').addEventListener('click', () => navSignal('danger'));
@@ -4166,7 +4232,7 @@ function navOnPos(pos) {
     });
     if (best && !nav.offRoute && !nav.arrived) {
       if (!nav.lieuIn.has(best.l)) { nav.lieuIn.add(best.l); if (navigator.vibrate) navigator.vibrate([120, 80, 120]); }
-      navSetTurn(LIEU_TYPES[best.l.type], best.l.nom + (best.d < 25 ? ' : ici' : ' dans ' + navFmtKm(Math.round(best.d / 10) * 10)), best.l.text, '');
+      navSetTurn(best.l.ico || LIEU_TYPES[best.l.type], best.l.nom + (best.d < 25 ? ' : ici' : ' dans ' + navFmtKm(Math.round(best.d / 10) * 10)), best.l.text, '');
     }
   }
   if (acc > 60) navEl('nav-turn-sub').textContent += ' · GPS imprécis (±' + Math.round(acc) + ' m)';
@@ -4360,7 +4426,7 @@ async function openPrintSheet() {
   // Lieux favoris et signalements actifs (danger, gras) proches du tracé
   const pois = [];
   lieuxForTrace(trace).forEach(l => pois.push({ lat: l.lat, lon: l.lon, ico: LIEU_TYPES[l.type], nom: l.nom, text: l.text }));
-  sigActive().filter(x => x.type === 'danger' || x.type === 'gras').forEach(x => pois.push({ lat: x.lat, lon: x.lon, ico: SIG_INFO[x.type].ico, nom: x.nom, text: x.text }));
+  sigActive().filter(x => x.type === 'danger' || x.type === 'gras').forEach(x => pois.push({ lat: x.lat, lon: x.lon, ico: x.ico || SIG_INFO[x.type].ico, nom: x.nom, text: x.text }));
   const rows = [{ km: 0, type: 'start' }];
   turns.forEach(t => rows.push({ km: t.km, type: 'turn', t }));
   pois.forEach(p => {
