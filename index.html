@@ -670,6 +670,8 @@
       <option value="rating">🏆 Meilleures notes</option>
       <option value="easy">😌 Plus facile</option>
       <option value="hard">🥵 Plus difficile</option>
+      <option value="coeur">❤️ Le plus de coups de cœur</option>
+      <option value="gras">🟤 Le plus gras</option>
     </select>
     <div id="parcours-list"></div>
   </div>
@@ -3156,6 +3158,14 @@ function renderParcoursRanking() {
       const bv = (b.avgDifficulte != null) ? b.avgDifficulte : -1;
       return bv - av; // le plus difficile d'abord
     }
+    if (parcoursSortMode === 'coeur' || parcoursSortMode === 'gras') {
+      const k = parcoursSortMode === 'coeur' ? 'nbCoeur' : 'nbGras';
+      const d = (b[k] || 0) - (a[k] || 0); // le plus de signalements d'abord
+      if (d) return d;
+      const ar = (a.avgAppreciation != null) ? a.avgAppreciation : -1; // à égalité : meilleure note
+      const br = (b.avgAppreciation != null) ? b.avgAppreciation : -1;
+      return br - ar;
+    }
     // 'rating' par défaut : meilleure note d'abord
     const av = (a.avgAppreciation != null) ? a.avgAppreciation : -1;
     const bv = (b.avgAppreciation != null) ? b.avgAppreciation : -1;
@@ -3168,6 +3178,10 @@ function renderParcoursRanking() {
     const locked = !isTraceUnlocked(t.id);
     card.className = 'trace-card ' + (locked ? 'is-locked' : (t.validated ? 'is-validated' : 'is-pending'));
     card.innerHTML = '<div class="leaderboard-rank">' + (i + 1) + '</div>' + traceCardBody(t);
+    if (parcoursSortMode === 'coeur' || parcoursSortMode === 'gras') {
+      const meta = card.querySelector('.trace-card-meta');
+      if (meta) meta.textContent += ' · ' + (parcoursSortMode === 'coeur' ? '❤️ ' + (t.nbCoeur || 0) : '🟤 ' + (t.nbGras || 0));
+    }
     card.addEventListener('click', () => openTrace(t.id));
     list.appendChild(card);
   });
@@ -3184,6 +3198,30 @@ document.getElementById('leaderboard-sort').addEventListener('change', (e) => {
 });
 
 let unsubHomeCounts = [];
+let unsubSigCounts = [];
+// Nombre de ❤️ et de 🟤 (actifs) par parcours, pour le tri de la page Parcours
+function watchAllSignalCounts() {
+  unsubSigCounts.forEach(u => u());
+  unsubSigCounts = [];
+  if (!currentUser) return;
+  unsubSigCounts = TRACE_LIST.map(t =>
+    onSnapshot(query(collection(db, 'signalements'), where('traceId', '==', t.id)), (snap) => {
+      const now = Date.now();
+      let c = 0, g = 0;
+      snap.forEach(d => {
+        const v = d.data();
+        if (typeof v.lat !== 'number' || typeof v.lon !== 'number') return;
+        const type = SIG_INFO[v.type] ? v.type : 'coeur';
+        const days = SIG_INFO[type].days;
+        const ms = v.date && v.date.seconds ? v.date.seconds * 1000 : 0;
+        if (days && ms && now - ms >= days * 86400000) return;
+        if (type === 'coeur') c++; else if (type === 'gras') g++;
+      });
+      t.nbCoeur = c; t.nbGras = g;
+      if (parcoursSortMode === 'coeur' || parcoursSortMode === 'gras') renderParcoursRanking();
+    }, () => { /* lecture impossible (règles Firestore) : compteurs à zéro */ })
+  );
+}
 
 function watchAllParticipantCounts() {
   unsubHomeCounts.forEach(u => u());
@@ -4820,6 +4858,7 @@ async function enterVisitorMode() {
     loadingScreen.style.display = 'none';
     renderHome();
     watchAllParticipantCounts();
+    watchAllSignalCounts();
     watchAllRatings();
     watchLeaderboard();
     watchGallery();
@@ -4878,6 +4917,7 @@ onAuthStateChanged(auth, async (user) => {
       loadingScreen.style.display = 'none';
       renderHome();
       watchAllParticipantCounts();
+      watchAllSignalCounts();
       watchAllRatings();
       watchLeaderboard();
       watchGallery();
@@ -4912,6 +4952,8 @@ onAuthStateChanged(auth, async (user) => {
     if (unsubSeason) { unsubSeason(); unsubSeason = null; }
     unsubHomeCounts.forEach(u => u());
     unsubHomeCounts = [];
+    unsubSigCounts.forEach(u => u());
+    unsubSigCounts = [];
     enterVisitorMode();
   }
 });
