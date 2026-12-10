@@ -2636,7 +2636,7 @@ function renderLieux(trace) {
    Collection Firestore « signalements » : { traceId, type: 'coeur'|'danger'|'gras', lat, lon, uid, nom, date }.
    Les dangers ne sont plus affichés au bout de SIG_DANGER_DAYS jours (les coups de cœur restent). */
 const SIG_DANGER_DAYS = 30;
-const SIG_MAX_TRACE_M = 100; // il faut être à moins de 100 m du tracé pour signaler
+const SIG_MAX_TRACE_M = 50; // il faut être à moins de 50 m du tracé pour signaler (le repère est ensuite placé SUR la trace)
 const SIG_DUP_M = 25; // même type déjà signalé à moins de 25 m : pas de doublon
 // Types de signalement : icône, texte affiché, durée d'affichage en jours (0 = permanent), message de confirmation
 const SIG_INFO = {
@@ -2703,8 +2703,11 @@ async function navSignal(type) {
   if (!nav || !currentTraceId) return;
   if (!currentUser) { navToast('Connectez-vous pour signaler'); return; }
   if (!nav.marker) { navToast('📡 GPS en attente…'); return; }
-  const { lat, lng } = nav.marker.getLatLng();
-  if (navLocate(nav.coords, nav.cum, lat, lng, 0, nav.coords.length - 2).d > SIG_MAX_TRACE_M) { navToast('Trop loin du parcours (plus de 100 m)'); return; }
+  const pos = nav.marker.getLatLng();
+  const loc = navLocate(nav.coords, nav.cum, pos.lat, pos.lng, 0, nav.coords.length - 2);
+  if (loc.d > SIG_MAX_TRACE_M) { navToast('Trop loin du parcours (plus de 50 m)'); return; }
+  // Le repère est posé SUR la trace (projection de la position GPS sur le tracé)
+  const [lat, lng] = navPointAt(nav.coords, nav.cum, loc.along);
   if (sigActive().some(x => x.type === type && haversineMeters(lat, lng, x.lat, x.lon) <= SIG_DUP_M)) { navToast('Déjà signalé ici'); return; }
   const ref = doc(collection(db, 'signalements'));
   // L'auteur n'est pas alerté de son propre signalement
