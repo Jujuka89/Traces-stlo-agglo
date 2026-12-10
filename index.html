@@ -607,6 +607,10 @@
           <div class="visitor-only">
           <h1 class="hero-stat"> En manque d'idées pour vos sorties VTT : Participez au challenge "Ride to Saint-Lô" </h1>
           <p>Objectif : Découvrir les différents villages de l'agglo de Saint-Lô et leurs paysages en VTT, pour tous niveaux.</p>
+          <div class="news-ticker" id="visitor-ticker" style="display:none;" title="Prochaine saison">
+            <span class="news-ticker-label">📣</span>
+            <div class="news-ticker-view"><div class="news-ticker-track" id="visitor-ticker-track"></div></div>
+          </div>
           </div>    
         </div>
         <div class="visitor-map-actions">
@@ -3761,6 +3765,27 @@ async function loadSeason() {
   catch (e) { seasonState = { started: false, startDate: SEASON_START_DEFAULT, testers: [], error: e.code || e.message }; }
 }
 
+// Visiteur (non connecté) : même bandeau défilant, avec seulement la date de début de la nouvelle saison
+async function renderVisitorTicker() {
+  const box = document.getElementById('visitor-ticker');
+  const track = document.getElementById('visitor-ticker-track');
+  if (!box || !track) return;
+  let st;
+  try { st = seasonFromSnap(await getDoc(doc(db, 'config', 'season'))); }
+  catch (e) { st = { started: false, startDate: SEASON_START_DEFAULT }; } // lecture refusée aux visiteurs : date par défaut
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(st.startDate || '');
+  const d = m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  if (st.started || !d || d < today) { box.style.display = 'none'; track.innerHTML = ''; return; } // saison déjà lancée : rien à annoncer
+  const one = '<b>Nouvelle saison</b> début le ' + escHtml(d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }));
+  track.innerHTML = '<span>' + one + '</span><span>' + one + '</span>';
+  box.style.display = 'flex';
+  requestAnimationFrame(() => { // vitesse ~45 px/s d'après la largeur réelle d'une copie
+    const copy = track.scrollWidth / 2;
+    track.style.animationDuration = Math.max(10, Math.round((copy > 0 ? copy : 300) / 45)) + 's';
+  });
+}
+
 // Réaffiche l'accueil selon l'état de la saison (tracés masqués ou affichés)
 function applySeasonView() {
   if (!currentUser || !tracesLoaded) return;
@@ -4938,6 +4963,7 @@ async function enterVisitorMode() {
     watchSiteStats();
     loadWeather();
     renderTraceList();
+    renderVisitorTicker();
     showHome();
   } catch (e) {
     loadingScreen.style.display = 'flex';
