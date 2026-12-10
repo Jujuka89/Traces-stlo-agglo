@@ -316,6 +316,9 @@
   /* Repères (lieux favoris et signalements) : agrandis et gardés droits pendant la navigation, même quand la carte tourne */
   .poi-icon { transition: transform 0.6s linear; }
   #map-wrap.nav-active .poi-icon { transform: rotate(var(--nav-rot, 0deg)) scale(1.6); }
+  /* Fenêtres d'info des repères : texte gardé droit (pivot sur la pointe de la bulle) pendant la navigation */
+  #map-wrap.nav-active .leaflet-popup-content-wrapper { transform: rotate(var(--nav-rot, 0deg)); transform-origin: 50% calc(100% + 20px); }
+  #map-wrap.nav-active .leaflet-popup-close-button { display: none; }
   /* Signalements en navigation : ❤️ à gauche, ⚠️ à droite */
   #nav-signal { display: none; position: absolute; left: 0; right: 0; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 72px); z-index: 1200; padding: 0 14px; box-sizing: border-box; justify-content: space-between; align-items: flex-end; pointer-events: none; }
   #map-wrap.nav-active #nav-signal { display: flex; }
@@ -2752,9 +2755,8 @@ function renderSignalements() {
     const n = c.items.length;
     const [lat, lon] = navPointAt(g.coords, g.cum, (c.start + c.end) / 2);
     const icon = L.divIcon({ className: '', html:
-      '<div style="position:relative; width:26px; height:26px;">' +
-        '<div class="start-marker-inner poi-icon" style="font-size:15px; width:26px; height:26px;">' + info.ico + '</div>' +
-        '<div style="position:absolute; top:-7px; right:-9px; min-width:17px; height:17px; padding:0 4px; box-sizing:border-box; border-radius:9px; background:' + st.color + '; color:#fff; font:700 11px/17px system-ui,sans-serif; text-align:center; border:1.5px solid #fff; box-shadow:0 1px 3px rgba(0,0,0,.4);">' + n + '</div>' +
+      '<div class="start-marker-inner poi-icon" style="position:relative; font-size:15px; width:26px; height:26px;">' + info.ico +
+        '<span style="position:absolute; top:-7px; right:-9px; min-width:17px; height:17px; padding:0 4px; box-sizing:border-box; border-radius:9px; background:' + st.color + '; color:#fff; font:700 11px/14px system-ui,sans-serif; text-align:center; border:1.5px solid #fff; box-shadow:0 1px 3px rgba(0,0,0,.4);">' + n + '</span>' +
       '</div>', iconSize: [26, 26], iconAnchor: [13, 13] });
     const dist = Math.round(c.end - c.start);
     let html = '<b>' + info.ico + ' ' + info.nom + ' ×' + n + '</b><br>' + n + ' participants l\'ont signalé sur ce passage (' + dist + ' m)';
