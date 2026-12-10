@@ -2657,7 +2657,7 @@ function renderLieux(trace) {
    Collection Firestore « signalements » : { traceId, type: 'coeur'|'danger'|'gras', lat, lon, uid, nom, date }.
    Les dangers ne sont plus affichés au bout de SIG_DANGER_DAYS jours (les coups de cœur restent). */
 const SIG_DANGER_DAYS = 30;
-const SIG_MAX_TRACE_M = 50; // il faut être à moins de 50 m du tracé pour signaler (le repère est ensuite placé SUR la trace)
+const SIG_MAX_TRACE_M = 500; // ESSAI : à moins de 500 m du tracé pour signaler (remettre 50 ensuite) ; le repère est placé SUR la trace
 const SIG_DUP_M = 25; // même type déjà signalé à moins de 25 m : pas de doublon
 // Types de signalement : icône, texte affiché, durée d'affichage en jours (0 = permanent), message de confirmation
 const SIG_INFO = {
@@ -2714,7 +2714,7 @@ function sigGroups() {
     const items = [];
     act.filter(x => sigKind(x) === type).forEach(x => {
       const l = navLocate(coords, cum, x.lat, x.lon, 0, coords.length - 2);
-      if (l.d <= SIG_MAX_TRACE_M * 2) items.push({ x, along: l.along }); else singles.push(x);
+      if (l.d <= 100) items.push({ x, along: l.along }); else singles.push(x);
     });
     items.sort((u, v) => u.along - v.along);
     let cur = null;
@@ -2830,7 +2830,7 @@ async function navSignal(type, motif, fixed) {
     if (!nav.marker) { navToast('📡 GPS en attente…'); return; }
     const pos = nav.marker.getLatLng();
     const loc = navLocate(nav.coords, nav.cum, pos.lat, pos.lng, 0, nav.coords.length - 2);
-    if (loc.d > SIG_MAX_TRACE_M) { navToast('Trop loin du parcours (plus de 50 m)'); return; }
+    if (loc.d > SIG_MAX_TRACE_M) { navToast('Trop loin du parcours (plus de ' + SIG_MAX_TRACE_M + ' m)'); return; }
     // Le repère est posé SUR la trace (projection de la position GPS sur le tracé)
     [lat, lng] = navPointAt(nav.coords, nav.cum, loc.along);
   }
