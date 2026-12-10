@@ -2657,7 +2657,7 @@ function renderLieux(trace) {
    Collection Firestore « signalements » : { traceId, type: 'coeur'|'danger'|'gras', lat, lon, uid, nom, date }.
    Les dangers ne sont plus affichés au bout de SIG_DANGER_DAYS jours (les coups de cœur restent). */
 const SIG_DANGER_DAYS = 30;
-const SIG_MAX_TRACE_M = 500; // ESSAI : à moins de 500 m du tracé pour signaler (remettre 50 ensuite) ; le repère est placé SUR la trace
+const SIG_MAX_TRACE_M = 1500; // ESSAI : à moins de 500 m du tracé pour signaler (remettre 50 ensuite) ; le repère est placé SUR la trace
 const SIG_DUP_M = 25; // même type déjà signalé à moins de 25 m : pas de doublon
 // Types de signalement : icône, texte affiché, durée d'affichage en jours (0 = permanent), message de confirmation
 const SIG_INFO = {
