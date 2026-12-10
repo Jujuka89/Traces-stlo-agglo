@@ -2662,36 +2662,46 @@ function sigSubPath(coords, cum, a0, a1) {
   pts.push(navPointAt(coords, cum, a1));
   return pts;
 }
-function renderSigStretches() {
-  sigLines.forEach(l => { if (map) map.removeLayer(l); });
-  sigLines = [];
+// Regroupe les signalements actifs : tronçons (>= 2 du même type proches le long de la trace) et signalements isolés
+function sigGroups() {
+  const act = sigActive();
   const trace = currentTraceId && TRACES[currentTraceId];
-  if (!map || !trace || !trace.coords || trace.coords.length < 2) return;
+  if (!trace || !trace.coords || trace.coords.length < 2) return { clusters: [], singles: act, coords: null, cum: null };
   const coords = trace.coords;
   if (sigCumCache.id !== currentTraceId) sigCumCache = { id: currentTraceId, cum: navBuildCum(coords) };
   const cum = sigCumCache.cum;
-  const act = sigActive();
+  const clusters = [], singles = [];
   Object.keys(SIG_STRETCH_STYLE).forEach(type => {
-    const alongs = act.filter(x => x.type === type)
-      .map(x => navLocate(coords, cum, x.lat, x.lon, 0, coords.length - 2))
-      .filter(l => l.d <= SIG_MAX_TRACE_M * 2)
-      .map(l => l.along).sort((u, v) => u - v);
-    if (alongs.length < 2) return;
-    const st = SIG_STRETCH_STYLE[type];
-    let start = alongs[0], prev = alongs[0], count = 1;
-    const flush = () => {
-      if (count >= 2 && prev - start > 1) {
-        const pts = sigSubPath(coords, cum, start, prev);
-        // contour large et clair + trait central plus épais que la trace
-        sigLines.push(L.polyline(pts, { color: st.halo, weight: 16, opacity: 0.45, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(map));
-        sigLines.push(L.polyline(pts, { color: st.color, weight: 7, opacity: 0.9, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(map));
-      }
+    const items = [];
+    act.filter(x => x.type === type).forEach(x => {
+      const l = navLocate(coords, cum, x.lat, x.lon, 0, coords.length - 2);
+      if (l.d <= SIG_MAX_TRACE_M * 2) items.push({ x, along: l.along }); else singles.push(x);
+    });
+    items.sort((u, v) => u.along - v.along);
+    let cur = null;
+    const close = () => {
+      if (!cur) return;
+      if (cur.items.length >= 2 && cur.end - cur.start > 1) clusters.push(cur);
+      else cur.items.forEach(it => singles.push(it.x));
     };
-    for (let i = 1; i < alongs.length; i++) {
-      if (alongs[i] - prev <= SIG_STRETCH_GAP_M) { prev = alongs[i]; count++; }
-      else { flush(); start = prev = alongs[i]; count = 1; }
-    }
-    flush();
+    items.forEach(it => {
+      if (cur && it.along - cur.end <= SIG_STRETCH_GAP_M) { cur.items.push(it); cur.end = it.along; }
+      else { close(); cur = { type, items: [it], start: it.along, end: it.along }; }
+    });
+    close();
+  });
+  return { clusters, singles, coords, cum };
+}
+function renderSigStretches(g) {
+  sigLines.forEach(l => { if (map) map.removeLayer(l); });
+  sigLines = [];
+  if (!map || !g.coords) return;
+  g.clusters.forEach(c => {
+    const st = SIG_STRETCH_STYLE[c.type];
+    const pts = sigSubPath(g.coords, g.cum, c.start, c.end);
+    // contour large et clair + trait central plus épais que la trace
+    sigLines.push(L.polyline(pts, { color: st.halo, weight: 16, opacity: 0.45, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(map));
+    sigLines.push(L.polyline(pts, { color: st.color, weight: 7, opacity: 0.9, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(map));
   });
 }
 function sigActive() {
@@ -2722,15 +2732,40 @@ function renderSignalements() {
   sigMarkers.forEach(m => { if (map) map.removeLayer(m); });
   sigMarkers = [];
   if (!map) return;
-  renderSigStretches();
-  sigActive().forEach(x => {
+  const g = sigGroups();
+  renderSigStretches(g);
+  const delBtn = (id, label) => '<br><button type="button" data-sig-del="' + escHtml(id) + '" style="margin-top:6px; padding:5px 10px; border-radius:8px; border:1px solid #ccc; background:#fff; cursor:pointer;">' + label + '</button>';
+  // Signalements isolés : un picto chacun
+  g.singles.forEach(x => {
     const ico = (SIG_INFO[x.type] || SIG_INFO.coeur).ico;
     const icon = L.divIcon({ className: '', html: '<div class="start-marker-inner poi-icon" style="font-size:13px; width:21px; height:21px;">' + ico + '</div>', iconSize: [21, 21], iconAnchor: [11, 11] });
     const dateStr = x.ms ? new Date(x.ms).toLocaleDateString('fr-FR') : '';
     const canDel = currentUser && (isAdmin() || x.uid === currentUser.uid);
     sigMarkers.push(L.marker([x.lat, x.lon], { icon, zIndexOffset: 500 }).addTo(map).bindPopup(
       '<b>' + ico + ' ' + x.nom + '</b>' + (dateStr ? '<br>Signalé le ' + dateStr : '') +
-      (canDel ? '<br><button type="button" data-sig-del="' + escHtml(x.id) + '" style="margin-top:6px; padding:5px 10px; border-radius:8px; border:1px solid #ccc; background:#fff; cursor:pointer;">🗑 Supprimer</button>' : '')));
+      (canDel ? delBtn(x.id, '🗑 Supprimer') : '')));
+  });
+  // Tronçons : un seul picto au milieu du tronçon, posé sur la trace, avec le nombre de signalements
+  g.clusters.forEach(c => {
+    const info = SIG_INFO[c.type] || SIG_INFO.coeur;
+    const st = SIG_STRETCH_STYLE[c.type];
+    const n = c.items.length;
+    const [lat, lon] = navPointAt(g.coords, g.cum, (c.start + c.end) / 2);
+    const icon = L.divIcon({ className: '', html:
+      '<div style="position:relative; width:26px; height:26px;">' +
+        '<div class="start-marker-inner poi-icon" style="font-size:15px; width:26px; height:26px;">' + info.ico + '</div>' +
+        '<div style="position:absolute; top:-7px; right:-9px; min-width:17px; height:17px; padding:0 4px; box-sizing:border-box; border-radius:9px; background:' + st.color + '; color:#fff; font:700 11px/17px system-ui,sans-serif; text-align:center; border:1.5px solid #fff; box-shadow:0 1px 3px rgba(0,0,0,.4);">' + n + '</div>' +
+      '</div>', iconSize: [26, 26], iconAnchor: [13, 13] });
+    const dist = Math.round(c.end - c.start);
+    let html = '<b>' + info.ico + ' ' + info.nom + ' ×' + n + '</b><br>' + n + ' participants l\'ont signalé sur ce passage (' + dist + ' m)';
+    c.items.forEach(it => {
+      const x = it.x;
+      if (currentUser && (isAdmin() || x.uid === currentUser.uid)) {
+        const d = x.ms ? new Date(x.ms).toLocaleDateString('fr-FR') : '';
+        html += delBtn(x.id, '🗑 Supprimer' + (x.uid === currentUser.uid ? ' le mien' : '') + (d ? ' (' + d + ')' : ''));
+      }
+    });
+    sigMarkers.push(L.marker([lat, lon], { icon, zIndexOffset: 600 }).addTo(map).bindPopup(html));
   });
 }
 document.addEventListener('click', async (e) => {
