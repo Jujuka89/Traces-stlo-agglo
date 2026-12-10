@@ -2647,6 +2647,53 @@ const SIG_INFO = {
 let unsubSignalements = null;
 let sigDocs = {};      // id -> objet (conservé d'une mise à jour à l'autre, pour ne pas ré-annoncer)
 let sigMarkers = [];
+let sigLines = [];   // tronçons de trace colorés (plusieurs signalements du même type proches les uns des autres)
+const SIG_STRETCH_GAP_M = 250; // deux signalements du même type à moins de 250 m le long de la trace forment un même tronçon
+const SIG_STRETCH_STYLE = {
+  coeur:  { color: '#ff2d78', halo: '#ff8fb8' },   // rose : « ce passage est top »
+  danger: { color: '#e5251d', halo: '#ff8a80' },   // rouge : dangereux
+  gras:   { color: '#7b4a1e', halo: '#c9a27a' }    // brun : boue
+};
+let sigCumCache = { id: null, cum: null };
+// Tronçon de la trace entre deux abscisses curvilignes (m)
+function sigSubPath(coords, cum, a0, a1) {
+  const pts = [navPointAt(coords, cum, a0)];
+  for (let i = 0; i < coords.length; i++) if (cum[i] > a0 && cum[i] < a1) pts.push(coords[i]);
+  pts.push(navPointAt(coords, cum, a1));
+  return pts;
+}
+function renderSigStretches() {
+  sigLines.forEach(l => { if (map) map.removeLayer(l); });
+  sigLines = [];
+  const trace = currentTraceId && TRACES[currentTraceId];
+  if (!map || !trace || !trace.coords || trace.coords.length < 2) return;
+  const coords = trace.coords;
+  if (sigCumCache.id !== currentTraceId) sigCumCache = { id: currentTraceId, cum: navBuildCum(coords) };
+  const cum = sigCumCache.cum;
+  const act = sigActive();
+  Object.keys(SIG_STRETCH_STYLE).forEach(type => {
+    const alongs = act.filter(x => x.type === type)
+      .map(x => navLocate(coords, cum, x.lat, x.lon, 0, coords.length - 2))
+      .filter(l => l.d <= SIG_MAX_TRACE_M * 2)
+      .map(l => l.along).sort((u, v) => u - v);
+    if (alongs.length < 2) return;
+    const st = SIG_STRETCH_STYLE[type];
+    let start = alongs[0], prev = alongs[0], count = 1;
+    const flush = () => {
+      if (count >= 2 && prev - start > 1) {
+        const pts = sigSubPath(coords, cum, start, prev);
+        // contour large et clair + trait central plus épais que la trace
+        sigLines.push(L.polyline(pts, { color: st.halo, weight: 16, opacity: 0.45, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(map));
+        sigLines.push(L.polyline(pts, { color: st.color, weight: 7, opacity: 0.9, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(map));
+      }
+    };
+    for (let i = 1; i < alongs.length; i++) {
+      if (alongs[i] - prev <= SIG_STRETCH_GAP_M) { prev = alongs[i]; count++; }
+      else { flush(); start = prev = alongs[i]; count = 1; }
+    }
+    flush();
+  });
+}
 function sigActive() {
   const now = Date.now();
   return Object.values(sigDocs).filter(x => { const d = (SIG_INFO[x.type] || SIG_INFO.coeur).days; return !d || !x.ms || now - x.ms < d * 86400000; });
@@ -2675,6 +2722,7 @@ function renderSignalements() {
   sigMarkers.forEach(m => { if (map) map.removeLayer(m); });
   sigMarkers = [];
   if (!map) return;
+  renderSigStretches();
   sigActive().forEach(x => {
     const ico = (SIG_INFO[x.type] || SIG_INFO.coeur).ico;
     const icon = L.divIcon({ className: '', html: '<div class="start-marker-inner poi-icon" style="font-size:13px; width:21px; height:21px;">' + ico + '</div>', iconSize: [21, 21], iconAnchor: [11, 11] });
