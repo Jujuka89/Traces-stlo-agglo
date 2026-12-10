@@ -594,7 +594,7 @@
           <div class="member-only">
             <div class="hero-season">Saison 1 - 2027</div>
             <div class="hero-stats">
-              <div class="hero-stat-box"><div class="hv"><span id="hero-count">0</span> / <span id="hero-total">--</span></div><div class="hl">Parcours effectués</div></div>
+              <div class="hero-stat-box"><div class="hv"><span id="hero-count">0</span></div><div class="hl">Parcours effectués</div></div>
               <div class="hero-stat-box"><div class="hv" id="hero-points">0</div><div class="hl">Points</div></div>
               <div class="hero-stat-box"><div class="hv" id="hero-rank">--</div><div class="hl" id="hero-rank-label">Classement</div></div>
               <a href="#" class="hero-stat-box hero-profile" id="hero-profile-link"><div class="hv">👤</div><div class="hl">Mon profil →</div></a>
@@ -3208,7 +3208,6 @@ function renderTopParticipant() {
   const me = idx === -1 ? null : sorted[idx];
 
   elCount.textContent = me ? me.count : 0;
-  document.getElementById('hero-total').textContent = TRACE_LIST.length;
   document.getElementById('hero-points').textContent = (me ? me.points : 0) + ' pts';
   document.getElementById('hero-rank').textContent = me ? (idx + 1) + (idx === 0 ? 'er' : 'e') : '--';
   document.getElementById('hero-rank-label').textContent = me ? 'Classement · sur ' + sorted.length : 'Pas encore classé(e)';
