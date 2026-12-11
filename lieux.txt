@@ -6,7 +6,7 @@
 # - parcours : identifiant du parcours (nom du fichier dans traces/, sans .json). Mettre * pour l'afficher sur
 #   tous les parcours qui passent à moins de 200 m du lieu.
 # - type (facultatif, la ligne peut aussi avoir 4 champs sans le type) : coeur, eau, danger, ravito, photo, parking ou autre
-#   (coeur (❤️ Coup de cœur), eau = 💧, danger = ⚠️, ravito = 🥐, photo = 📸, parking = 🅿️, autre = 📍)
+#   (coeur (💙 Nos Coup de cœur), eau = 💧, danger = ⚠️, ravito = 🥐, photo = 📸, parking = 🅿️, autre = 📍)
 # - coordonnées : appui long sur le lieu dans Google Maps ou Apple Plans, puis copier les coordonnées (avec des points, pas de virgules décimales)
 # - indication : le texte affiché dans la bulle et pendant la navigation
 # Les lignes qui commencent par # sont ignorées.
