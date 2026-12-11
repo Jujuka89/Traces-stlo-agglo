@@ -840,11 +840,10 @@
     <div class="page-sub" style="margin-bottom:12px;">Liste complète des parcours. « Mettre en pause » garde le parcours visible mais désactive la navigation et la validation, et le retire des parcours conseillés et des parcours de départ proposés. Le nombre de ⚠️ et 🟤 signalés vous aide à repérer un souci.</div>
     <div id="admin-traces"></div>
     <div class="section-title" style="margin-top:32px;">💛 Lieux favoris et 🅿️ parkings <span id="admin-lieux-count"></span></div>
-    <div class="page-sub" style="margin-bottom:12px;">Choisissez le type, le parcours, le nom et l'indication, puis touchez la carte pour placer le lieu (vous pouvez ensuite le faire glisser). « Tous les parcours proches » l'affiche sur chaque parcours passant à moins de 100 m. Un parking (🅿️) n'apparaît que sur les parcours dont la trace passe à moins de 100 m.</div>
+    <div class="page-sub" style="margin-bottom:12px;">Choisissez le type, le nom et l'indication, puis touchez la carte pour placer le lieu (vous pouvez ensuite le faire glisser). Un lieu ou un parking apparaît automatiquement sur les parcours dont la trace passe à moins de 50 m.</div>
     <div class="admin-card" id="admin-lieux-wrap" style="padding:10px;">
       <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
         <select id="admin-lieu-type" style="padding:9px 10px; border-radius:10px; border:1px solid var(--line); background:var(--surface-2); color:var(--text); font-size:14px; flex:1 1 150px; min-width:0;"></select>
-        <select id="admin-lieu-parcours" style="padding:9px 10px; border-radius:10px; border:1px solid var(--line); background:var(--surface-2); color:var(--text); font-size:14px; flex:1 1 150px; min-width:0;"></select>
         <input type="text" id="admin-lieu-nom" maxlength="60" placeholder="Nom du lieu" autocomplete="off" style="padding:9px 10px; border-radius:10px; border:1px solid var(--line); background:var(--surface-2); color:var(--text); font-size:14px; flex:1 1 150px; min-width:0;">
         <input type="text" id="admin-lieu-text" maxlength="200" placeholder="Indication affichée (facultatif)" autocomplete="off" style="padding:9px 10px; border-radius:10px; border:1px solid var(--line); background:var(--surface-2); color:var(--text); font-size:14px; flex:1 1 150px; min-width:0;">
       </div>
@@ -2611,7 +2610,7 @@ function watchSiteStats() {
 let homeMap = null;
 
 const PARKING_POINTS = []; // les parkings sont ajoutés depuis la page admin (config/parkings)
-const PARKING_MAX_DISTANCE_M = 100; // un parking n'apparaît sur une fiche que s'il est à moins de 100 m de la trace
+const PARKING_MAX_DISTANCE_M = 50; // un parking n'apparaît sur une fiche que s'il est à moins de 50 m de la trace
 let parkingMarkers = [];
 const parkingIcon = L.divIcon({
   className: '',
@@ -2663,7 +2662,7 @@ function parkingNearTraces(p) {
 const LIEU_TYPES = { coeur: '💛', vue: '🌄', eau: '💧', danger: '⚠️', gras: '🟤', ravito: '🥐', photo: '📸', parking: '🅿️', autre: '📍' };
 const LIEU_LABELS = { coeur: 'Coup de cœur', vue: 'Point de vue', eau: 'Point d\'eau', danger: 'Danger', gras: 'Passage gras', ravito: 'Ravitaillement', photo: 'Spot photo', parking: 'Parking', autre: '' };
 const LIEU_ALERT_M = 200;     // distance à partir de laquelle le lieu est annoncé en navigation
-const LIEU_NEAR_TRACE_M = 100; // pour « * » : le lieu n'apparaît que s'il est à moins de 100 m de la trace
+const LIEU_NEAR_TRACE_M = 50; // un lieu n'apparaît que sur les parcours dont la trace passe à moins de 50 m
 let LIEUX = [];
 let lieuxLoaded = false, lieuxLoading = null;
 let lieuxMarkers = [];
@@ -2724,19 +2723,18 @@ function lieuParcoursLabel(id) {
   if (!id || id === '*') return 'tous les parcours proches';
   const t = TRACES[id]; return t ? (t.name || id) : id;
 }
+function nearLabel(l) {
+  const near = Object.values(TRACES).filter(t => t.coords && t.coords.some(c => haversineMeters(l.lat, l.lon, c[0], c[1]) <= LIEU_NEAR_TRACE_M)).map(t => t.name || t.id);
+  const st = near.length ? '<span style="color:#3DDC84;">✅ visible sur : ' + escHtml(near.join(', ')) + '</span>' : '<span style="color:#FFB020;">⚠️ à plus de ' + LIEU_NEAR_TRACE_M + ' m de tout parcours : invisible</span>';
+  return st + (l.text ? '<br>' + escHtml(l.text) : '');
+}
 function renderAdminLieux() {
   const el = document.getElementById('admin-lieux-map');
   if (!el) return;
-  const selType = document.getElementById('admin-lieu-type'), selPar = document.getElementById('admin-lieu-parcours');
+  const selType = document.getElementById('admin-lieu-type');
   if (!selType.options.length) {
     selType.innerHTML = Object.keys(LIEU_TYPES).map(k => '<option value="' + k + '">' + LIEU_TYPES[k] + ' ' + (LIEU_LABELS[k] || 'Autre') + '</option>').join('');
-    selType.addEventListener('change', () => { selPar.disabled = selType.value === 'parking'; });
   }
-  const prevPar = selPar.value || '*';
-  selPar.innerHTML = '<option value="*">🌍 Tous les parcours proches</option>' + [...TRACE_LIST].sort((a, b) => a.name.localeCompare(b.name, 'fr')).map(t => '<option value="' + escHtml(t.id) + '">' + escHtml(t.name) + '</option>').join('');
-  selPar.value = prevPar;
-  selPar.disabled = selType.value === 'parking';
-
   if (!adminLieuxMap) {
     adminLieuxMap = L.map(el, { zoomSnap: 0.5 }).setView([49.1155, -1.0905], 11);
     const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' });
@@ -2756,7 +2754,7 @@ function renderAdminLieux() {
         parkingsCfg.push({ id: 'p' + Date.now().toString(36), lat, lon, name: nom.slice(0, 60) });
         saveParkings();
       } else {
-        LIEUX.push({ id: 'l' + Date.now().toString(36), parcours: selPar.value || '*', type, nom: nom.slice(0, 60), lat, lon, text: texte });
+        LIEUX.push({ id: 'l' + Date.now().toString(36), parcours: '*', type, nom: nom.slice(0, 60), lat, lon, text: texte });
         saveLieux();
       }
     });
@@ -2798,7 +2796,7 @@ function renderAdminLieux() {
   const mkIcon = (ico) => L.divIcon({ className: '', html: '<div class="start-marker-inner" style="font-size:15px; width:24px; height:24px;">' + ico + '</div>', iconSize: [24, 24], iconAnchor: [12, 12] });
   LIEUX.forEach(l => {
     const m = L.marker([l.lat, l.lon], { icon: mkIcon(LIEU_TYPES[l.type]), draggable: true, zIndexOffset: 500 }).addTo(adminLieuxLayer);
-    m.bindPopup('<b>' + escHtml(l.nom) + '</b><div style="font-size:12px; margin-top:3px;">' + escHtml(lieuParcoursLabel(l.parcours)) + (l.text ? '<br>' + escHtml(l.text) : '') + '</div>' +
+    m.bindPopup('<b>' + escHtml(l.nom) + '</b>' + (l.text ? '<div style="font-size:12px; margin-top:3px;">' + escHtml(l.text) + '</div>' : '') +
       '<div style="margin-top:8px; display:flex; gap:6px;"><button type="button" data-lieu-act="edit" data-lieu-id="' + escHtml(l.id) + '">✏️ Modifier</button><button type="button" data-lieu-act="del" data-lieu-id="' + escHtml(l.id) + '">🗑 Supprimer</button></div>');
     m.on('dragend', () => { const ll = m.getLatLng(); l.lat = +ll.lat.toFixed(6); l.lon = +ll.lng.toFixed(6); saveLieux(); });
   });
@@ -2816,7 +2814,7 @@ function renderAdminLieux() {
       '<button type="button" class="btn btn-outline" style="width:auto; padding:6px 10px;" data-lieu-go="' + go + '">📍</button>' +
       '<button type="button" class="btn btn-danger" style="width:auto; padding:6px 10px;" ' + delAttr + '>🗑</button>' +
     '</div>';
-  const rows = LIEUX.map(l => row(LIEU_TYPES[l.type], l.nom, escHtml(lieuParcoursLabel(l.parcours)) + (l.text ? ' · ' + escHtml(l.text) : ''), l.lat + ',' + l.lon, 'data-lieu-del="' + escHtml(l.id) + '"'))
+  const rows = LIEUX.map(l => row(LIEU_TYPES[l.type], l.nom, nearLabel(l), l.lat + ',' + l.lon, 'data-lieu-del="' + escHtml(l.id) + '"'))
     .concat(parkingsCfg.map(pk => {
       const near = parkingNearTraces(pk);
       const state = near.length ? '<span style="color:#3DDC84;">✅ visible sur : ' + escHtml(near.join(', ')) + '</span>' : '<span style="color:#FFB020;">⚠️ à plus de ' + PARKING_MAX_DISTANCE_M + ' m de tout parcours : invisible</span>';
@@ -2833,9 +2831,7 @@ document.getElementById('admin-lieux-list').addEventListener('click', (ev) => {
 
 function lieuxForTrace(trace) {
   if (!trace) return [];
-  return LIEUX.filter(l => l.parcours === '*'
-    ? trace.coords.some(c => haversineMeters(l.lat, l.lon, c[0], c[1]) <= LIEU_NEAR_TRACE_M)
-    : l.parcours === trace.id);
+  return LIEUX.filter(l => trace.coords.some(c => haversineMeters(l.lat, l.lon, c[0], c[1]) <= LIEU_NEAR_TRACE_M));
 }
 function renderLieux(trace) {
   lieuxMarkers.forEach(m => map.removeLayer(m));
