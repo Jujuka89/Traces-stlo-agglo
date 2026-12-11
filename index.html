@@ -2626,11 +2626,16 @@ function applyParkingsCfg() {
   PARKING_BASE.forEach(p => PARKING_POINTS.push(p));
   parkingsCfg.forEach(p => PARKING_POINTS.push({ lat: p.lat, lon: p.lon, name: p.name || 'Parking', id: p.id }));
 }
-onSnapshot(doc(db, 'config', 'parkings'), (snap) => {
-  parkingsCfg = ((snap.exists() && snap.data().items) || []).filter(x => x && isFinite(x.lat) && isFinite(x.lon)).map(x => ({ id: String(x.id), lat: Number(x.lat), lon: Number(x.lon), name: x.name || 'Parking' }));
-  applyParkingsCfg();
-  try { if (isAdmin() && adminView.style.display === 'block') renderAdminParkings(); } catch (e) {}
-}, () => {});
+let unsubParkings = null;
+function watchParkings() {
+  if (unsubParkings) { try { unsubParkings(); } catch (e) {} unsubParkings = null; }
+  unsubParkings = onSnapshot(doc(db, 'config', 'parkings'), (snap) => {
+    parkingsCfg = ((snap.exists() && snap.data().items) || []).filter(x => x && isFinite(x.lat) && isFinite(x.lon)).map(x => ({ id: String(x.id), lat: Number(x.lat), lon: Number(x.lon), name: x.name || 'Parking' }));
+    applyParkingsCfg();
+    try { if (isAdmin() && adminView.style.display === 'block') renderAdminParkings(); } catch (e) {}
+  }, () => {});
+}
+watchParkings();
 async function saveParkings() {
   const msg = document.getElementById('admin-parking-msg');
   try {
@@ -5092,6 +5097,7 @@ async function enterVisitorMode() {
 }
 
 onAuthStateChanged(auth, async (user) => {
+  if (user) { try { watchParkings(); } catch (e) {} } // relit les parkings une fois connecté (règle : lecture réservée aux connectés)
   currentUser = user;
   if (user && needsEmailVerification(user)) {
     // Adresse e-mail pas encore confirmée : on n'ouvre pas le site, on affiche l'écran de confirmation
