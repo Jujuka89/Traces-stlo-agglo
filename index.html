@@ -839,6 +839,20 @@
     <div class="section-title" style="margin-top:32px;">🗂 Tous les parcours <span id="admin-traces-count"></span></div>
     <div class="page-sub" style="margin-bottom:12px;">Liste complète des parcours. « Mettre en pause » garde le parcours visible mais désactive la navigation et la validation, et le retire des parcours conseillés et des parcours de départ proposés. Le nombre de ⚠️ et 🟤 signalés vous aide à repérer un souci.</div>
     <div id="admin-traces"></div>
+    <div class="section-title" style="margin-top:32px;">💛 Lieux favoris <span id="admin-lieux-count"></span></div>
+    <div class="page-sub" style="margin-bottom:12px;">Choisissez le type, le parcours, le nom et l'indication, puis touchez la carte pour placer le lieu (vous pouvez ensuite le faire glisser). « Tous les parcours proches » l'affiche sur chaque parcours passant à moins de 100 m.</div>
+    <div class="admin-card" id="admin-lieux-wrap" style="padding:10px;">
+      <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+        <select id="admin-lieu-type" style="padding:9px 10px; border-radius:10px; border:1px solid var(--line); background:var(--surface-2); color:var(--text); font-size:14px; flex:1 1 150px; min-width:0;"></select>
+        <select id="admin-lieu-parcours" style="padding:9px 10px; border-radius:10px; border:1px solid var(--line); background:var(--surface-2); color:var(--text); font-size:14px; flex:1 1 150px; min-width:0;"></select>
+        <input type="text" id="admin-lieu-nom" maxlength="60" placeholder="Nom du lieu" autocomplete="off" style="padding:9px 10px; border-radius:10px; border:1px solid var(--line); background:var(--surface-2); color:var(--text); font-size:14px; flex:1 1 150px; min-width:0;">
+        <input type="text" id="admin-lieu-text" maxlength="200" placeholder="Indication affichée (facultatif)" autocomplete="off" style="padding:9px 10px; border-radius:10px; border:1px solid var(--line); background:var(--surface-2); color:var(--text); font-size:14px; flex:1 1 150px; min-width:0;">
+      </div>
+      <div id="admin-lieux-map" style="width:100%; height:420px; border-radius:10px; overflow:hidden;"></div>
+      <div class="msg" id="admin-lieux-msg" style="margin-top:8px;"></div>
+      <div id="admin-lieux-list" style="margin-top:6px;"></div>
+      <button class="btn btn-outline" id="admin-lieux-import" type="button" style="width:auto; padding:8px 14px; margin-top:8px;">📥 Importer les lieux de lieux.txt</button>
+    </div>
     <div class="section-title" style="margin-top:32px;">🅿️ Parkings <span id="admin-parking-count"></span></div>
     <div class="page-sub" style="margin-bottom:12px;">Touchez la carte pour ajouter un parking (vous pouvez ensuite le déplacer en le faisant glisser). Les tracés sont dessinés en orange : un parking n'apparaît sur la fiche d'un parcours que s'il est à moins de 100 m de sa trace.</div>
     <div class="admin-card" id="admin-parking-wrap" style="padding:10px;">
@@ -2723,8 +2737,8 @@ document.getElementById('admin-parking-list').addEventListener('click', (ev) => 
 });
 
 /* ---------- LIEUX FAVORIS ----------
-   Lus dans lieux.txt (modifiable depuis GitHub) : repères sur la carte du parcours + alerte pendant la navigation GPS.
-   Format d'une ligne : parcours | type | nom | latitude, longitude | indication  (le type est facultatif ; # = commentaire). */
+   Ajoutés depuis la page admin (Firestore config/lieux) : repères sur la carte du parcours + alerte pendant la navigation GPS.
+   Un lieu : { id, parcours ('*' = tous les parcours à moins de 100 m, ou id d'un parcours), type, nom, lat, lon, text }. */
 const LIEU_TYPES = { coeur: '💛', vue: '🌄', eau: '💧', danger: '⚠️', gras: '🟤', ravito: '🥐', photo: '📸', parking: '🅿️', autre: '📍' };
 const LIEU_LABELS = { coeur: 'Coup de cœur', vue: 'Point de vue', eau: 'Point d\'eau', danger: 'Danger', gras: 'Passage gras', ravito: 'Ravitaillement', photo: 'Spot photo', parking: 'Parking', autre: '' };
 const LIEU_ALERT_M = 200;     // distance à partir de laquelle le lieu est annoncé en navigation
@@ -2751,16 +2765,136 @@ function parseLieux(text) {
   });
   return out;
 }
+let lieuxReadyResolve = null, unsubLieux = null;
 function loadLieux() {
   if (lieuxLoaded) return Promise.resolve();
-  if (lieuxLoading) return lieuxLoading;
-  lieuxLoading = fetch('lieux.txt', { cache: 'no-store' })
-    .then(res => { if (!res.ok) throw new Error('fichier introuvable'); return res.text(); })
-    .then(text => { LIEUX = parseLieux(text); })
-    .catch(() => { LIEUX = []; })
-    .then(() => { lieuxLoaded = true; lieuxLoading = null; });
+  if (!lieuxLoading) {
+    lieuxLoading = new Promise(r => { lieuxReadyResolve = r; });
+    setTimeout(() => { if (lieuxReadyResolve) { lieuxReadyResolve(); lieuxReadyResolve = null; } }, 6000);
+  }
   return lieuxLoading;
 }
+function watchLieux() {
+  if (unsubLieux) { try { unsubLieux(); } catch (e) {} unsubLieux = null; }
+  const done = () => { lieuxLoaded = true; lieuxLoading = null; if (lieuxReadyResolve) { lieuxReadyResolve(); lieuxReadyResolve = null; } };
+  unsubLieux = onSnapshot(doc(db, 'config', 'lieux'), (snap) => {
+    LIEUX = ((snap.exists() && snap.data().items) || []).filter(x => x && isFinite(x.lat) && isFinite(x.lon) && x.nom)
+      .map(x => ({ id: String(x.id || ''), parcours: x.parcours || '*', type: LIEU_TYPES[x.type] ? x.type : 'autre', nom: String(x.nom), lat: Number(x.lat), lon: Number(x.lon), text: x.text || '' }));
+    done();
+    try { if (map && currentTraceId && TRACES[currentTraceId]) renderLieux(TRACES[currentTraceId]); } catch (e) {}
+    try { if (nav && nav.trace) nav.lieux = lieuxForTrace(nav.trace); } catch (e) {}
+    try { if (isAdmin() && adminView.style.display === 'block') renderAdminLieux(); } catch (e) {}
+  }, () => done());
+}
+watchLieux();
+async function saveLieux() {
+  const msg = document.getElementById('admin-lieux-msg');
+  try {
+    await setDoc(doc(db, 'config', 'lieux'), { items: LIEUX.map(l => ({ id: l.id, parcours: l.parcours, type: l.type, nom: l.nom, lat: l.lat, lon: l.lon, text: l.text || '' })), updatedAt: serverTimestamp() });
+    if (msg) msg.textContent = '✅ Lieux enregistrés';
+  } catch (e) {
+    if (msg) msg.textContent = '⚠️ Enregistrement impossible (' + (e.code || e.message || 'erreur') + ').';
+  }
+  renderAdminLieux();
+}
+/* ---------- ADMIN : carte des lieux favoris ---------- */
+let adminLieuxMap = null, adminLieuxLayer = null, adminLieuxTraces = null;
+function lieuParcoursLabel(id) {
+  if (!id || id === '*') return 'tous les parcours proches';
+  const t = TRACES[id]; return t ? (t.name || id) : id;
+}
+function renderAdminLieux() {
+  const el = document.getElementById('admin-lieux-map');
+  if (!el) return;
+  const selType = document.getElementById('admin-lieu-type'), selPar = document.getElementById('admin-lieu-parcours');
+  if (!selType.options.length) {
+    selType.innerHTML = Object.keys(LIEU_TYPES).filter(k => k !== 'parking').map(k => '<option value="' + k + '">' + LIEU_TYPES[k] + ' ' + (LIEU_LABELS[k] || 'Autre') + '</option>').join('');
+  }
+  const prevPar = selPar.value || '*';
+  selPar.innerHTML = '<option value="*">🌍 Tous les parcours proches</option>' + [...TRACE_LIST].sort((a, b) => a.name.localeCompare(b.name, 'fr')).map(t => '<option value="' + escHtml(t.id) + '">' + escHtml(t.name) + '</option>').join('');
+  selPar.value = prevPar;
+
+  if (!adminLieuxMap) {
+    adminLieuxMap = L.map(el, { zoomSnap: 0.5 }).setView([49.1155, -1.0905], 11);
+    const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' });
+    const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Tiles &copy; Esri' });
+    osm.addTo(adminLieuxMap);
+    L.control.layers({ '🗺️ Plan': osm, '🛰️ Satellite': sat }, null, { position: 'topright' }).addTo(adminLieuxMap);
+    adminLieuxTraces = L.layerGroup().addTo(adminLieuxMap);
+    adminLieuxLayer = L.layerGroup().addTo(adminLieuxMap);
+    adminLieuxMap.on('click', (ev) => {
+      const type = selType.value || 'autre';
+      const nom = (document.getElementById('admin-lieu-nom').value || '').trim() || (LIEU_LABELS[type] || 'Lieu');
+      LIEUX.push({ id: 'l' + Date.now().toString(36), parcours: selPar.value || '*', type, nom: nom.slice(0, 60), lat: +ev.latlng.lat.toFixed(6), lon: +ev.latlng.lng.toFixed(6), text: (document.getElementById('admin-lieu-text').value || '').trim().slice(0, 200) });
+      document.getElementById('admin-lieu-nom').value = ''; document.getElementById('admin-lieu-text').value = '';
+      saveLieux();
+    });
+    adminLieuxMap.on('popupopen', (ev) => {
+      const root = ev.popup.getElement();
+      if (!root) return;
+      root.querySelectorAll('[data-lieu-act]').forEach(b => b.addEventListener('click', () => {
+        const l = LIEUX.find(x => x.id === b.dataset.lieuId);
+        if (!l) return;
+        if (b.dataset.lieuAct === 'del') { if (confirm('Supprimer ce lieu ?')) { LIEUX = LIEUX.filter(x => x.id !== l.id); adminLieuxMap.closePopup(); saveLieux(); } }
+        else {
+          const n = prompt('Nom du lieu :', l.nom); if (n === null) return;
+          const t = prompt('Indication affichée :', l.text || ''); if (t === null) return;
+          if (n.trim()) l.nom = n.trim().slice(0, 60); l.text = t.trim().slice(0, 200);
+          adminLieuxMap.closePopup(); saveLieux();
+        }
+      }));
+    });
+  }
+  setTimeout(() => adminLieuxMap.invalidateSize(), 80);
+
+  adminLieuxTraces.clearLayers();
+  const bounds = [];
+  Object.values(TRACES).forEach(t => {
+    if (t.coords && t.coords.length) {
+      L.polyline(t.coords, { color: '#ff5a1f', weight: 2.5, opacity: 0.7, interactive: false }).addTo(adminLieuxTraces);
+      bounds.push(t.coords[0], t.coords[Math.floor(t.coords.length / 2)], t.coords[t.coords.length - 1]);
+    }
+  });
+  if (bounds.length && !adminLieuxMap._fitDone) { adminLieuxMap.fitBounds(bounds, { padding: [20, 20] }); adminLieuxMap._fitDone = true; }
+
+  adminLieuxLayer.clearLayers();
+  LIEUX.forEach(l => {
+    const icon = L.divIcon({ className: '', html: '<div class="start-marker-inner" style="font-size:15px; width:24px; height:24px;">' + LIEU_TYPES[l.type] + '</div>', iconSize: [24, 24], iconAnchor: [12, 12] });
+    const m = L.marker([l.lat, l.lon], { icon, draggable: true, zIndexOffset: 500 }).addTo(adminLieuxLayer);
+    m.bindPopup('<b>' + escHtml(l.nom) + '</b><div style="font-size:12px; margin-top:3px;">' + escHtml(lieuParcoursLabel(l.parcours)) + (l.text ? '<br>' + escHtml(l.text) : '') + '</div>' +
+      '<div style="margin-top:8px; display:flex; gap:6px;"><button type="button" data-lieu-act="edit" data-lieu-id="' + escHtml(l.id) + '">✏️ Modifier</button><button type="button" data-lieu-act="del" data-lieu-id="' + escHtml(l.id) + '">🗑 Supprimer</button></div>');
+    m.on('dragend', () => { const ll = m.getLatLng(); l.lat = +ll.lat.toFixed(6); l.lon = +ll.lng.toFixed(6); saveLieux(); });
+  });
+
+  document.getElementById('admin-lieux-count').textContent = '(' + LIEUX.length + ')';
+  document.getElementById('admin-lieux-list').innerHTML = LIEUX.length ? LIEUX.map(l =>
+    '<div style="display:flex; align-items:center; gap:8px; padding:7px 0; border-top:1px solid var(--line); font-size:13px;">' +
+      '<div style="flex:1; min-width:0;"><b>' + LIEU_TYPES[l.type] + ' ' + escHtml(l.nom) + '</b><div class="event-meta" style="margin:2px 0 0;">' + escHtml(lieuParcoursLabel(l.parcours)) + (l.text ? ' · ' + escHtml(l.text) : '') + '</div></div>' +
+      '<button type="button" class="btn btn-outline" style="width:auto; padding:6px 10px;" data-lieu-go="' + l.lat + ',' + l.lon + '">📍</button>' +
+      '<button type="button" class="btn btn-danger" style="width:auto; padding:6px 10px;" data-lieu-del="' + escHtml(l.id) + '">🗑</button>' +
+    '</div>').join('') : '<div class="events-empty">Aucun lieu pour le moment.</div>';
+}
+document.getElementById('admin-lieux-list').addEventListener('click', (ev) => {
+  const go = ev.target.closest('[data-lieu-go]'), del = ev.target.closest('[data-lieu-del]');
+  if (go && adminLieuxMap) { const [la, lo] = go.dataset.lieuGo.split(',').map(Number); adminLieuxMap.setView([la, lo], 17); document.getElementById('admin-lieux-map').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+  if (del && confirm('Supprimer ce lieu ?')) { LIEUX = LIEUX.filter(l => l.id !== del.dataset.lieuDel); saveLieux(); }
+});
+document.getElementById('admin-lieux-import').addEventListener('click', async () => {
+  const msg = document.getElementById('admin-lieux-msg');
+  try {
+    const res = await fetch('lieux.txt', { cache: 'no-store' });
+    if (!res.ok) throw new Error('lieux.txt introuvable');
+    const found = parseLieux(await res.text());
+    let n = 0;
+    found.forEach(f => {
+      if (LIEUX.some(l => l.nom === f.nom && Math.abs(l.lat - f.lat) < 0.00005 && Math.abs(l.lon - f.lon) < 0.00005)) return;
+      LIEUX.push({ id: 'l' + Date.now().toString(36) + (n++), parcours: f.parcours, type: f.type, nom: f.nom, lat: f.lat, lon: f.lon, text: f.text || '' });
+    });
+    msg.textContent = n ? '📥 ' + n + ' lieu(x) importé(s)' : 'Rien de nouveau à importer';
+    if (n) await saveLieux();
+  } catch (e) { msg.textContent = '⚠️ Import impossible : ' + (e.message || e); }
+});
+
 function lieuxForTrace(trace) {
   if (!trace) return [];
   return LIEUX.filter(l => l.parcours === '*'
@@ -3540,7 +3674,7 @@ function showAdmin() {
   gateView.style.display = 'none'; siteHeader.style.display = 'flex'; siteFooter.style.display = 'flex';
   homeView.style.display = 'none'; appView.style.display = 'none'; leaderboardView.style.display = 'none'; parcoursView.style.display = 'none'; galleryView.style.display = 'none'; participantView.style.display = 'none'; eventsView.style.display = 'none';
   adminView.classList.add('has-header'); adminView.style.display = 'block';
-  watchAdminProposals(); watchPublicEvents(); renderAdminPublished(); watchAdminUsers(); watchActivityFeed(); renderAdminUsers(); renderAdminGallery(); watchAdminRemarks(); renderAdminRemarks(); watchAdminSigs(); renderAdminSigs(); renderAdminSeason(); try { renderAdminParkings(); } catch (e) { console.error(e); }
+  watchAdminProposals(); watchPublicEvents(); renderAdminPublished(); watchAdminUsers(); watchActivityFeed(); renderAdminUsers(); renderAdminGallery(); watchAdminRemarks(); renderAdminRemarks(); watchAdminSigs(); renderAdminSigs(); renderAdminSeason(); try { renderAdminParkings(); } catch (e) { console.error(e); } try { renderAdminLieux(); } catch (e) { console.error(e); }
   window.scrollTo(0, 0);
 }
 function showParticipant() { adminView.style.display = 'none'; eventsView.style.display = 'none';
@@ -5095,7 +5229,7 @@ async function enterVisitorMode() {
 }
 
 onAuthStateChanged(auth, async (user) => {
-  if (user) { try { watchParkings(); } catch (e) {} } // relit les parkings une fois connecté (règle : lecture réservée aux connectés)
+  if (user) { try { watchParkings(); watchLieux(); } catch (e) {} } // relit les parkings une fois connecté (règle : lecture réservée aux connectés)
   currentUser = user;
   if (user && needsEmailVerification(user)) {
     // Adresse e-mail pas encore confirmée : on n'ouvre pas le site, on affiche l'écran de confirmation
