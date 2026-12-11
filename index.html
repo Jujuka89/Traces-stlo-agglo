@@ -2604,9 +2604,7 @@ function watchSiteStats() {
 
 let homeMap = null;
 
-const PARKING_POINTS = [
-  { lat: 49.091577, lon: -1.118097, name: 'Parking' }
-];
+const PARKING_POINTS = []; // les parkings sont ajoutés depuis la page admin (config/parkings)
 const PARKING_MAX_DISTANCE_M = 100; // un parking n'apparaît sur une fiche que s'il est à moins de 100 m de la trace
 let parkingMarkers = [];
 const parkingIcon = L.divIcon({
@@ -2702,7 +2700,7 @@ function renderAdminParkings() {
     const m = L.marker([p.lat, p.lon], { icon, draggable: custom, zIndexOffset: 500 }).addTo(adminParkingLayer);
     m.bindPopup('<b>' + escHtml(p.name) + '</b>' + (custom
       ? '<div style="margin-top:8px; display:flex; gap:6px;"><button type="button" data-pk-act="ren" data-pk-id="' + escHtml(p.id) + '">✏️ Renommer</button><button type="button" data-pk-act="del" data-pk-id="' + escHtml(p.id) + '">🗑 Supprimer</button></div>'
-      : '<div style="margin-top:6px; font-size:12px;">Parking de base (dans le code)</div>'));
+      : '<div style="margin-top:6px; font-size:12px;">Parking de base</div>'));
     if (custom) m.on('dragend', () => { const ll = m.getLatLng(); const q = parkingsCfg.find(x => x.id === p.id); if (q) { q.lat = +ll.lat.toFixed(6); q.lon = +ll.lng.toFixed(6); saveParkings(); } });
   });
 
