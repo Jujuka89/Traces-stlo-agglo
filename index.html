@@ -956,6 +956,10 @@
     <label class="ev-label" for="depart-level">Votre niveau *</label>
     <select id="depart-level" style="width:100%; box-sizing:border-box; padding:12px 14px; border:1px solid var(--line); border-radius:8px; font-size:14px; margin-bottom:6px; font-family:'Inter',sans-serif; background:var(--surface-2); color:var(--text);"></select>
     <div id="depart-level-detail" style="font-size:12px; color:var(--text-dim); line-height:1.5; margin-bottom:12px; min-height:18px;"></div>
+    <div id="depart-parking-wrap" style="display:none;">
+      <label class="ev-label" for="depart-parking">🅿️ Parking de départ</label>
+      <select id="depart-parking" style="width:100%; box-sizing:border-box; padding:12px 14px; border:1px solid var(--line); border-radius:8px; font-size:14px; margin-bottom:12px; font-family:'Inter',sans-serif; background:var(--surface-2); color:var(--text);"></select>
+    </div>
     <label class="ev-label" for="depart-note">Lieu de rendez-vous, précisions (facultatif)</label>
     <input type="text" id="depart-note" maxlength="200" placeholder="Ex : parking de la mairie, niveau tranquille">
     <div style="display:flex; gap:8px; margin-top:6px;">
@@ -4726,6 +4730,19 @@ departLevelSel.addEventListener('change', () => {
 document.getElementById('gpx-download').addEventListener('click', (e) => {
   if (isPaused(currentTraceId)) { e.preventDefault(); alert('⏸ Ce parcours est temporairement en pause : le téléchargement du GPX est désactivé.'); }
 });
+// Parkings proches de la trace (à moins de PARKING_MAX_DISTANCE_M), le plus proche du départ en premier et présélectionné
+let departParkings = [];
+function fillDepartParkings(trace) {
+  const wrap = document.getElementById('depart-parking-wrap'), sel = document.getElementById('depart-parking');
+  const start = trace.coords && trace.coords[0];
+  departParkings = start ? PARKING_POINTS
+    .filter(pk => trace.coords.some(c => haversineMeters(pk.lat, pk.lon, c[0], c[1]) <= PARKING_MAX_DISTANCE_M))
+    .map(pk => ({ pk, d: haversineMeters(pk.lat, pk.lon, start[0], start[1]) }))
+    .sort((x, y) => x.d - y.d) : [];
+  wrap.style.display = departParkings.length ? 'block' : 'none';
+  sel.innerHTML = departParkings.map((x, i) => '<option value="' + i + '">' + escHtml(x.pk.name) + ' (' + (x.d < 1000 ? Math.round(x.d / 10) * 10 + ' m' : (x.d / 1000).toFixed(1) + ' km') + ' du départ)</option>').join('') + '<option value="-1">Pas de parking précis</option>';
+  sel.value = departParkings.length ? '0' : '-1';
+}
 document.getElementById('propose-depart-btn').addEventListener('click', () => {
   if (!currentUser) { showGate(); return; }
   if (isPaused(currentTraceId)) { alert('⏸ Ce parcours est temporairement en pause : on ne peut pas proposer de départ.'); return; }
@@ -4736,6 +4753,7 @@ document.getElementById('propose-depart-btn').addEventListener('click', () => {
   d.value = ''; d.min = new Date().toISOString().slice(0, 10);
   document.getElementById('depart-time').value = '';
   document.getElementById('depart-note').value = '';
+  fillDepartParkings(trace);
   fillDepartLevels();
   departStatus.textContent = '';
   document.getElementById('depart-send').disabled = false;
@@ -4751,6 +4769,8 @@ document.getElementById('depart-send').addEventListener('click', async () => {
   const heure = document.getElementById('depart-time').value;
   const note = document.getElementById('depart-note').value.trim();
   const niveau = parseInt(departLevelSel.value, 10);
+  const pkIdx = parseInt(document.getElementById('depart-parking').value, 10);
+  const parkingNom = (document.getElementById('depart-parking-wrap').style.display !== 'none' && pkIdx >= 0 && departParkings[pkIdx]) ? departParkings[pkIdx].pk.name : '';
   if (!date || !heure || !niveau) { departStatus.className = 'msg err'; departStatus.textContent = 'La date, l\'heure et votre niveau sont obligatoires.'; return; }
   departStatus.className = 'msg'; departStatus.textContent = 'Envoi…';
   btn.disabled = true;
@@ -4759,8 +4779,8 @@ document.getElementById('depart-send').addEventListener('click', async () => {
     await setDoc(departRef, {
       titre: ('Départ : ' + trace.name).slice(0, 100),
       date, heure,
-      lieu: note.slice(0, 120),
-      description: 'Sortie proposée sur le parcours « ' + trace.name + ' » (' + trace.stats.distance_km + ' km) par un vététiste de niveau ' + niveau + '/5 (' + DEPART_LEVELS[niveau - 1].name + ').' + (note ? '\n' + note : ''),
+      lieu: [parkingNom, note].filter(Boolean).join(' · ').slice(0, 120),
+      description: 'Sortie proposée sur le parcours « ' + trace.name + ' » (' + trace.stats.distance_km + ' km) par un vététiste de niveau ' + niveau + '/5 (' + DEPART_LEVELS[niveau - 1].name + ').' + (parkingNom ? '\nParking de départ : ' + parkingNom + '.' : '') + (note ? '\n' + note : ''),
       lien: '',
       niveau,
       proposePar: currentUser.displayName || currentUser.email,
