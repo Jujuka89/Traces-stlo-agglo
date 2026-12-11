@@ -54,6 +54,12 @@
     "distance_km": 29.21
   },
   {
+    "id": "fourneaux",
+    "name": "Fourneaux",
+    "subtitle": "",
+    "distance_km": 21.75
+  },
+  {
     "id": "gouvet",
     "name": "Gouvet",
     "subtitle": "",
