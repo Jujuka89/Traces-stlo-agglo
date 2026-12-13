@@ -1373,7 +1373,7 @@ function watchAdminUsers() {
     renderAdminUsers();
   }, (e) => {
     const pb = document.getElementById('admin-ptable-body');
-    if (pb) pb.innerHTML = '<tr><td colspan="13" style="color:#FF6B6B;">Lecture des inscrits impossible (' + escHtml(e.code || e.message) + '). Vérifiez vos règles Firestore.</td></tr>';
+    if (pb) pb.innerHTML = '<tr><td colspan="14" style="color:#FF6B6B;">Lecture des inscrits impossible (' + escHtml(e.code || e.message) + '). Vérifiez vos règles Firestore.</td></tr>';
   });
 }
 function renderAdminUsers() {
@@ -1614,16 +1614,16 @@ let adminOpenUid = null;
 const ADMIN_PCOLS = [
   { k: 'nom', l: 'Nom' }, { k: 'email', l: 'E-mail' }, { k: 'inscrit', l: 'Inscrit le' },
   { k: 'count', l: 'Parcours' }, { k: 'pts', l: 'Points' }, { k: 'dist', l: 'Km' }, { k: 'gain', l: 'D+ (m)' },
-  { k: 'dur', l: 'Temps' }, { k: 'photos', l: '📷' }, { k: 'gpx', l: '🛰️' }, { k: 'badges', l: '🏅' }, { k: 'last', l: 'Dernière activité' }, { k: 'tester', l: '🧪 Testeur' }
+  { k: 'dur', l: 'Temps' }, { k: 'photos', l: '📷' }, { k: 'gpx', l: '🛰️' }, { k: 'badges', l: '🏅' }, { k: 'last', l: 'Dernière activité' }, { k: 'unl', l: '🔓 Visibles' }, { k: 'tester', l: '🧪 Testeur' }
 ];
 
 function buildAdminPeople() {
   const people = {};
   Object.values(adminUsers || {}).forEach(u => {
-    people[u._id] = { uid: u._id, nom: u.nom || '', email: u.email || '', inscrit: (u.dateInscription && u.dateInscription.seconds) ? u.dateInscription.seconds : 0, entries: [] };
+    people[u._id] = { uid: u._id, nom: u.nom || '', email: u.email || '', inscrit: (u.dateInscription && u.dateInscription.seconds) ? u.dateInscription.seconds : 0, entries: [], unlocked: Array.isArray(u.unlockedTraces) ? u.unlockedTraces.filter(id => typeof id === 'string') : [] };
   });
   Object.keys(participantsIndex || {}).forEach(uid => {
-    if (!people[uid]) people[uid] = { uid, nom: '', email: '', inscrit: 0, entries: [] };
+    if (!people[uid]) people[uid] = { uid, nom: '', email: '', inscrit: 0, entries: [], unlocked: [] };
     if (!people[uid].nom) people[uid].nom = participantsIndex[uid].nom || '';
     people[uid].entries = participantsIndex[uid].entries;
   });
@@ -1642,6 +1642,7 @@ function buildAdminPeople() {
       count: p.entries.length, dist, gain, dur, photos, gpx, last,
       pts: p.entries.length * POINTS_PARCOURS + photos * POINTS_PHOTO + gpx * POINTS_GPX,
       badges: buildBadgeDefs().filter(d => st[d.metric] >= d.target).length,
+      unl: p.unlocked.length,
       tester: (seasonState.testers || []).includes(p.uid) ? 1 : 0
     });
   });
@@ -1684,6 +1685,7 @@ function renderAdminParticipants() {
       '<td>' + (p.dur ? formatDuration(p.dur) : '—') + '</td>' +
       '<td>' + p.photos + '</td><td>' + p.gpx + '</td><td>' + p.badges + '</td>' +
       '<td>' + fmtShortDate(p.last, true) + '</td>' +
+      '<td title="Traces que le participant voit (cliquez sur la ligne pour les gérer)">' + (p.unl ? (p.unl >= TRACE_LIST.length ? 'toutes' : p.unl) : '—') + '</td>' +
       '<td class="pt-tester" style="text-align:center;">' + (ADMIN_UIDS.includes(p.uid) ? '' : '<input type="checkbox" data-tester="' + escHtml(p.uid) + '" title="Testeur : accès au site avant le lancement de la saison"' + (p.tester ? ' checked' : '') + ' style="width:18px; height:18px; cursor:pointer;">') + '</td>' +
       '<td style="text-align:right;">' + (ADMIN_UIDS.includes(p.uid) ? '' : '<button class="btn btn-danger" type="button" title="Supprimer ce participant" data-admin="deluser" data-id="' + escHtml(p.uid) + '" data-name="' + escHtml(p.nom || p.email || p.uid) + '" style="width:auto; padding:5px 9px; font-size:13px;">🗑</button>') + '</td></tr>'
   ).join('') : '<tr><td colspan="' + (ADMIN_PCOLS.length + 1) + '" style="color:var(--text-dim);">' + (q ? 'Aucun résultat.' : 'Aucun participant pour le moment.') + '</td></tr>';
@@ -1717,7 +1719,29 @@ function renderAdminParticipantModal() {
         (ph ? '<img class="thumb" alt="" src="' + escHtml(ph) + '" data-full="' + escHtml(ph) + '">' : '<div class="thumb" style="background:var(--surface); display:flex; align-items:center; justify-content:center; color:var(--text-dim); cursor:default;">—</div>') +
         '<div class="apm-info"><div class="apm-name">' + escHtml(t ? t.name : e.traceId) + '</div><div class="apm-meta">' + escHtml(meta) + '</div></div>' +
         '<button class="btn btn-danger" type="button" data-apm-del="1" data-uid="' + escHtml(p.uid) + '" data-trace="' + escHtml(e.traceId) + '" data-name="' + escHtml(t ? t.name : e.traceId) + '">🗑 Supprimer</button></div>';
-    }).join('') : '<div class="events-empty">Aucun parcours effectué.</div>');
+    }).join('') : '<div class="events-empty">Aucun parcours effectué.</div>') +
+    renderAdminUnlockedSection(p);
+}
+
+// Traces que le participant voit (users/{uid}.unlockedTraces) : retrait d'une trace, ou remise à zéro de sa saison
+function renderAdminUnlockedSection(p) {
+  const doneIds = new Set(p.entries.map(e => e.traceId));
+  const ids = p.unlocked;
+  const rows = ids.map((id, i) => {
+    const t = TRACES[id];
+    return '<div class="apm-row" style="padding:6px 0;">' +
+      '<div class="apm-info"><div class="apm-name">' + escHtml(t ? t.name : id) + (i === 0 ? ' <span style="color:var(--accent); font-size:11px;">· 1re trace</span>' : '') + '</div>' +
+      '<div class="apm-meta">' + (doneIds.has(id) ? '✓ effectuée' : 'à faire') + '</div></div>' +
+      '<button class="btn btn-danger" type="button" data-apm-unlock="1" data-uid="' + escHtml(p.uid) + '" data-trace="' + escHtml(id) + '" data-name="' + escHtml(t ? t.name : id) + '">🗑 Retirer</button></div>';
+  }).join('');
+  const all = ids.length >= TRACE_LIST.length && TRACE_LIST.length > 0;
+  return '<div class="section-title" style="margin-top:18px;">Traces visibles (' + ids.length + ')</div>' +
+    (ids.length
+      ? (all ? '<div style="font-size:12.5px; color:var(--text-dim); margin-bottom:6px;">Toutes les traces sont visibles (compte antérieur au déblocage progressif).</div>' : '') +
+        '<details' + (ids.length <= 12 ? ' open' : '') + '><summary style="cursor:pointer; font-size:13px; color:var(--text-dim); margin-bottom:6px;">Afficher la liste</summary>' + rows + '</details>'
+      : '<div class="events-empty">Aucune trace visible : le participant choisira sa première trace à sa prochaine connexion (saison commencée).</div>') +
+    '<div style="margin-top:16px;"><button class="btn btn-danger" type="button" data-apm-reset="1" data-uid="' + escHtml(p.uid) + '" data-name="' + escHtml(p.nom || p.email || p.uid) + '" style="width:100%;">🔄 Réinitialiser sa saison (repartir de 0)</button>' +
+    '<div style="font-size:12px; color:var(--text-dim); margin-top:6px; line-height:1.5;">Efface toutes ses validations et notes, retire toutes ses traces visibles : il repasse par le choix de sa première trace et le règlement. Son compte reste.</div></div>';
 }
 
 document.getElementById('admin-ptable-search').addEventListener('input', renderAdminParticipants);
@@ -1752,6 +1776,39 @@ document.getElementById('admin-ptable-body').addEventListener('change', async (e
 document.getElementById('admin-participant-modal').addEventListener('click', async (e) => {
   const modal = document.getElementById('admin-participant-modal');
   if (e.target === modal || e.target.id === 'apm-close') { modal.style.display = 'none'; adminOpenUid = null; return; }
+  const unlockBtn = e.target.closest('[data-apm-unlock]');
+  const resetBtn = e.target.closest('[data-apm-reset]');
+  if (unlockBtn && isAdmin()) {
+    const uid = unlockBtn.dataset.uid, traceId = unlockBtn.dataset.trace;
+    if (!confirm('Retirer la trace « ' + unlockBtn.dataset.name + ' » des traces visibles de ce participant ?\n\nSes éventuelles validations de cette trace sont conservées. Il verra le changement à sa prochaine connexion ou au rechargement du site.')) return;
+    unlockBtn.disabled = true;
+    try {
+      const remaining = ((adminUsers[uid] && adminUsers[uid].unlockedTraces) || []).filter(id => id !== traceId);
+      const fields = { unlockedTraces: arrayRemove(traceId) };
+      if (!remaining.length) fields.firstTracePending = true; // plus aucune trace : il en rechoisira une
+      await updateDoc(doc(db, 'users', uid), fields);
+    } catch (err) {
+      alert('Erreur : ' + (err.code || err.message));
+      unlockBtn.disabled = false;
+    }
+    return;
+  }
+  if (resetBtn && isAdmin()) {
+    const uid = resetBtn.dataset.uid;
+    if (!confirm('Réinitialiser la saison de « ' + resetBtn.dataset.name + ' » ?\n\nToutes ses validations (photos, traces GPX, temps, points) et ses notes seront effacées, et ses traces visibles retirées. Il repartira de 0 (choix de la première trace + règlement). Cette action est définitive.')) return;
+    resetBtn.disabled = true; resetBtn.textContent = 'Réinitialisation…';
+    try {
+      await Promise.all(TRACE_LIST.flatMap(t => [
+        deleteDoc(doc(db, 'traces', t.id, 'validations', uid)),
+        deleteDoc(doc(db, 'traces', t.id, 'votes', uid))
+      ]));
+      await updateDoc(doc(db, 'users', uid), { unlockedTraces: deleteField(), firstTracePending: true });
+    } catch (err) {
+      alert('Erreur : ' + (err.code || err.message));
+      resetBtn.disabled = false; resetBtn.textContent = '🔄 Réinitialiser sa saison (repartir de 0)';
+    }
+    return;
+  }
   const btn = e.target.closest('[data-apm-del]');
   if (!btn || !isAdmin()) return;
   const uid = btn.dataset.uid, traceId = btn.dataset.trace;
