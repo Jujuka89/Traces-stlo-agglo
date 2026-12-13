@@ -717,6 +717,8 @@
       <option value="rating">🏆 Meilleures notes</option>
       <option value="easy">😌 Plus facile</option>
       <option value="hard">🥵 Plus difficile</option>
+      <option value="short">📏 Plus court</option>
+      <option value="long">📐 Plus long</option>
       <option value="coeur">❤️ Le plus de coups de cœur</option>
       <option value="gras">🟤 Le plus gras</option>
     </select>
@@ -3620,6 +3622,10 @@ function renderParcoursRanking() {
   if (!list) return;
 
   const ranked = [...TRACE_LIST].sort((a, b) => {
+    if (parcoursSortMode === 'short' || parcoursSortMode === 'long') {
+      const d = Number(a.distance_km) - Number(b.distance_km);
+      return parcoursSortMode === 'short' ? d : -d;
+    }
     if (parcoursSortMode === 'easy') {
       const av = (a.avgDifficulte != null) ? a.avgDifficulte : 21; // sans note, relégué en fin
       const bv = (b.avgDifficulte != null) ? b.avgDifficulte : 21;
