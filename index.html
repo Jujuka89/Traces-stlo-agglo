@@ -1104,13 +1104,30 @@
   </div>
 </div>
 
+<div id="season-start-modal" style="display:none; position:fixed; inset:0; background:rgba(8,9,11,0.92); z-index:3600; align-items:center; justify-content:center; padding:20px; box-sizing:border-box;">
+  <div style="background:var(--surface); border:1px solid var(--accent); border-radius:16px; padding:28px; max-width:380px; width:100%; text-align:center; box-shadow:0 20px 50px rgba(0,0,0,0.5);">
+    <div style="font-size:40px; margin-bottom:8px;" id="season-start-icon">🎉</div>
+    <div style="font-family:'Space Grotesk',sans-serif; font-size:21px; font-weight:700; margin-bottom:10px; color:var(--text);" id="season-start-title">La saison commence !</div>
+    <div style="font-size:14px; color:var(--text-dim); line-height:1.6; margin-bottom:20px;" id="season-start-text"></div>
+    <button class="btn btn-primary" id="season-start-ok" style="width:100%;">C'est parti !</button>
+  </div>
+</div>
+
 <div id="start-trace-modal" style="display:none; position:fixed; inset:0; background:rgba(8,9,11,0.92); z-index:3600; align-items:center; justify-content:center; padding:20px; box-sizing:border-box;">
   <div style="background:var(--surface); border:1px solid var(--accent); border-radius:16px; padding:26px; max-width:420px; width:100%; max-height:85vh; display:flex; flex-direction:column; box-shadow:0 20px 50px rgba(0,0,0,0.5);">
     <div style="font-family:'Space Grotesk',sans-serif; font-size:19px; font-weight:700; margin-bottom:6px; color:var(--text);">🚵 Choisissez votre parcours de départ</div>
     <div style="font-size:13px; color:var(--text-dim); margin-bottom:16px;">Une fois ce parcours terminé, les tracés situés autour se débloqueront automatiquement.</div>
-    <div id="start-trace-season-note" style="display:none; font-size:13px; color:var(--accent); font-weight:600; margin:-6px 0 14px;"></div>
     <div id="start-trace-list" style="overflow-y:auto; flex:1; margin-bottom:16px; padding-right:2px;"></div>
-    <button class="btn btn-primary" id="start-trace-confirm" style="width:100%;" disabled>Commencer l'aventure</button>
+    <button class="btn btn-primary" id="start-trace-confirm" style="width:100%;" disabled>Continuer</button>
+  </div>
+</div>
+
+<div id="onboard-rules-modal" style="display:none; position:fixed; inset:0; background:rgba(8,9,11,0.92); z-index:3700; align-items:center; justify-content:center; padding:20px; box-sizing:border-box;">
+  <div style="background:var(--surface); border:1px solid var(--accent); border-radius:16px; padding:26px; max-width:460px; width:100%; max-height:88vh; display:flex; flex-direction:column; box-shadow:0 20px 50px rgba(0,0,0,0.5);">
+    <div style="font-family:'Space Grotesk',sans-serif; font-size:21px; font-weight:700; margin-bottom:12px; color:var(--text);">📋 Règlement</div>
+    <div id="onboard-rules-content" style="font-size:14px; color:var(--text-dim); line-height:1.65; text-align:left; overflow-y:auto; flex:1; margin-bottom:16px;">Chargement…</div>
+    <button class="btn btn-primary" id="onboard-rules-ok" style="width:100%;">J'ai lu le règlement · Commencer l'aventure</button>
+    <button class="btn btn-grey" id="onboard-rules-back" type="button" style="width:100%; margin-top:8px;">← Changer de parcours</button>
   </div>
 </div>
 
@@ -1178,6 +1195,9 @@ let currentUser = null;
 let justSignedUp = false;
 let unlockedTraces = null; // null = pas encore chargé/choisi ; sinon liste d'ids accessibles
 let chosenStartTraceId = null;
+let firstTracePending = false; // lu dans users/{uid} : compte créé pendant l'attente de la saison, première trace pas encore choisie
+let needsFirstTrace = false;   // true tant que le nouveau participant n'a pas terminé les 3 popups (saison, première trace, règlement)
+let onboardingOpen = false;
 const UNLOCK_RADIUS_M = 50; // distance (m) entre deux tracés pour les considérer "collés"
 let currentTraceId = null;
 let map, track;
@@ -3367,7 +3387,7 @@ function renderTraceList() {
   list.innerHTML = '';
   if (seasonLocked()) {
     // Saison pas commencée : message d'attente + parcours de départ choisi, grisé et non cliquable
-    if (sub) sub.textContent = 'Votre parcours de départ vous attend.';
+    if (sub) sub.textContent = startTraceId() ? 'Votre parcours de départ vous attend.' : 'Vous choisirez votre premier parcours au lancement de la saison.';
     let html = '<div style="background:var(--accent-soft); border:1px solid var(--accent); border-radius:12px; padding:14px 16px; margin-bottom:10px; font-size:14px; line-height:1.5; color:var(--text);">⏳ <strong>' + escHtml(seasonWaitText().replace(' > Soyez prêt', '')) + '</strong> &gt; Soyez prêt !</div>';
     const t0 = TRACE_LIST.find(x => x.id === startTraceId());
     if (t0) html += '<div class="trace-card is-locked" style="cursor:default;">' + traceCardBody(t0) + '</div>';
@@ -4004,6 +4024,7 @@ function watchSeason() {
     const changed = next.started !== seasonState.started || next.startDate !== seasonState.startDate || !!seasonState.error || next.testers.slice().sort().join() !== (seasonState.testers || []).slice().sort().join();
     seasonState = next;
     if (changed) applySeasonView(); else renderAdminSeason();
+    if (changed) maybeStartOnboarding(); // la saison vient de démarrer : les nouveaux participants choisissent leur première trace
     if (isAdmin()) renderAdminParticipants();
   }, (e) => {
     seasonState = Object.assign({}, seasonState, { error: e.code || e.message });
@@ -4066,9 +4087,10 @@ function isTraceUnlocked(traceId) {
 }
 
 async function loadUnlockedTraces() {
-  if (!currentUser) { unlockedTraces = null; return; }
+  if (!currentUser) { unlockedTraces = null; firstTracePending = false; return; }
   try {
     const snap = await getDoc(doc(db, 'users', currentUser.uid));
+    firstTracePending = snap.exists() && snap.data().firstTracePending === true;
     if (snap.exists() && Array.isArray(snap.data().unlockedTraces) && snap.data().unlockedTraces.length) {
       unlockedTraces = snap.data().unlockedTraces;
     } else {
@@ -4148,11 +4170,7 @@ function openStartTraceModal() {
   list.innerHTML = '';
   chosenStartTraceId = null;
   document.getElementById('start-trace-confirm').disabled = true;
-  const seasonNote = document.getElementById('start-trace-season-note');
-  if (seasonNote) {
-    seasonNote.style.display = seasonLocked() ? 'block' : 'none';
-    seasonNote.textContent = '⏳ ' + seasonWaitText() + ' ! Le tracé de votre parcours sera visible à l\'ouverture de la saison.';
-  }
+  document.getElementById('start-trace-confirm').textContent = 'Continuer';
 
   TRACE_LIST.filter(t => !isPaused(t.id)).forEach(t => {
     const card = document.createElement('div');
@@ -4176,32 +4194,84 @@ function openStartTraceModal() {
   document.getElementById('start-trace-modal').style.display = 'flex';
 }
 
-const startTraceConfirmBtn = document.getElementById('start-trace-confirm');
-if (startTraceConfirmBtn) {
-  startTraceConfirmBtn.addEventListener('click', async () => {
-    if (!chosenStartTraceId || !currentUser) return;
-    const btn = startTraceConfirmBtn;
-    btn.disabled = true; btn.textContent = 'Enregistrement…';
-    try {
-      await setDoc(doc(db, 'users', currentUser.uid), { unlockedTraces: [chosenStartTraceId] }, { merge: true });
-      unlockedTraces = [chosenStartTraceId];
-      const modalEl = document.getElementById('start-trace-modal');
-      if (modalEl) modalEl.style.display = 'none';
-      renderTraceList();
-      renderEvents();
-      if (homeMap) {
-        renderHomeTraces();
-        if (TRACES[chosenStartTraceId] && TRACES[chosenStartTraceId].coords) {
-          homeMap.fitBounds(L.polygon(TRACES[chosenStartTraceId].coords).getBounds(), { padding: [40, 40] });
-        }
-      }
-      refreshHomeColors();
-    } catch (e) {
-      btn.disabled = false;
-    }
-    btn.textContent = "Commencer l'aventure";
-  });
+/* ---------- PREMIÈRE CONNEXION : 3 popups à la suite ----------
+   1) « La saison commence »  2) choix de la première trace  3) règlement.
+   Rien n'est enregistré avant la validation du dernier popup : si la personne quitte avant, tout recommence à la connexion suivante.
+   Tant que la saison n'a pas commencé (hors admin / testeurs), aucun popup : la première trace ne peut pas être choisie. */
+function maybeStartOnboarding() {
+  if (!currentUser || !needsFirstTrace || onboardingOpen) return;
+  if (unlockedTraces && unlockedTraces.length) return;
+  if (seasonLocked()) return; // saison pas commencée : pas de choix possible
+  onboardingOpen = true;
+  const early = !seasonState.started; // admin / testeur avec accès anticipé
+  document.getElementById('season-start-icon').textContent = early ? '🧪' : '🎉';
+  document.getElementById('season-start-title').textContent = early ? 'Accès anticipé' : 'La saison commence !';
+  document.getElementById('season-start-text').innerHTML = early
+    ? 'La ' + escHtml(SEASON_LABEL) + ' n\'a pas encore commencé, mais vous avez un accès en avance.<br>Choisissez votre premier parcours, puis prenez connaissance du règlement.'
+    : 'La <strong style="color:var(--text);">' + escHtml(SEASON_LABEL) + '</strong> du challenge Ride to Saint-Lô est ouverte !<br>Choisissez votre premier parcours, puis prenez connaissance du règlement.';
+  document.getElementById('season-start-modal').style.display = 'flex';
 }
+function closeOnboarding() {
+  ['season-start-modal', 'start-trace-modal', 'onboard-rules-modal'].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = 'none'; });
+  onboardingOpen = false;
+}
+
+// Popup 1 → popup 2
+document.getElementById('season-start-ok').addEventListener('click', () => {
+  document.getElementById('season-start-modal').style.display = 'none';
+  openStartTraceModal();
+});
+
+// Popup 2 → popup 3
+const startTraceConfirmBtn = document.getElementById('start-trace-confirm');
+startTraceConfirmBtn.addEventListener('click', async () => {
+  if (!chosenStartTraceId || !currentUser) return;
+  document.getElementById('start-trace-modal').style.display = 'none';
+  document.getElementById('onboard-rules-modal').style.display = 'flex';
+  const content = document.getElementById('onboard-rules-content');
+  content.scrollTop = 0;
+  try {
+    const res = await fetch('reglement.txt', { cache: 'no-store' });
+    if (!res.ok) throw new Error('fichier introuvable');
+    content.innerHTML = formatRulesText(await res.text());
+  } catch (e) {
+    content.innerHTML = '<p style="color:var(--brick);">Impossible de charger le règlement pour le moment. Vous pourrez le relire avec le bouton « Règlement » de l\'accueil.</p>';
+  }
+});
+
+// Popup 3 → retour au choix de la trace
+document.getElementById('onboard-rules-back').addEventListener('click', () => {
+  document.getElementById('onboard-rules-modal').style.display = 'none';
+  document.getElementById('start-trace-modal').style.display = 'flex';
+});
+
+// Popup 3 validé : enregistrement de la première trace, c'est terminé
+const onboardRulesOk = document.getElementById('onboard-rules-ok');
+onboardRulesOk.addEventListener('click', async () => {
+  if (!chosenStartTraceId || !currentUser) return;
+  const btn = onboardRulesOk;
+  const label = btn.textContent;
+  btn.disabled = true; btn.textContent = 'Enregistrement…';
+  try {
+    await setDoc(doc(db, 'users', currentUser.uid), { unlockedTraces: [chosenStartTraceId], firstTracePending: false, reglementAccepteLe: serverTimestamp() }, { merge: true });
+    unlockedTraces = [chosenStartTraceId];
+    firstTracePending = false;
+    needsFirstTrace = false;
+    closeOnboarding();
+    renderTraceList();
+    renderEvents();
+    if (homeMap) {
+      renderHomeTraces();
+      if (TRACES[chosenStartTraceId] && TRACES[chosenStartTraceId].coords) {
+        homeMap.fitBounds(L.polygon(TRACES[chosenStartTraceId].coords).getBounds(), { padding: [40, 40] });
+      }
+    }
+    refreshHomeColors();
+  } catch (e) {
+    alert('Impossible d\'enregistrer votre choix pour le moment. Vérifiez votre connexion et réessayez.');
+  }
+  btn.disabled = false; btn.textContent = label;
+});
 
 /* ---------- NAVIGATION GPS DANS LA PAGE ----------
    Suit la position de l'utilisateur (API de géolocalisation) sur la trace affichée : position en direct, distance restante,
@@ -5208,14 +5278,14 @@ onAuthStateChanged(auth, async (user) => {
     document.getElementById('nav-logout-link').textContent = 'Déconnexion';
     try {
       if (socialNew) {
-        try { await setDoc(doc(db, 'users', user.uid), { nom: user.displayName || '', email: user.email || '', dateInscription: serverTimestamp() }, { merge: true }); } catch (e) { /* ignoré */ }
+        try { await setDoc(doc(db, 'users', user.uid), { nom: user.displayName || '', email: user.email || '', dateInscription: serverTimestamp(), firstTracePending: true }, { merge: true }); } catch (e) { /* ignoré */ }
         setDoc(doc(db, 'stats', 'site'), { inscrits: increment(1) }, { merge: true }).catch(() => {});
       }
       if (!tracesLoaded) await loadTraces();
       await loadUnlockedTraces();
       await loadSeason();
       if (!unlockedTraces) {
-        if (!justSignedUp && !isNewEmailAccount(user)) {
+        if (!justSignedUp && !isNewEmailAccount(user) && !firstTracePending) {
           // Compte déjà existant sans document de déblocage : on lui laisse l'accès
           // à tout (rétroactivité), pour ne pas bloquer les participants déjà actifs.
           unlockedTraces = TRACE_LIST.map(t => t.id);
@@ -5233,9 +5303,8 @@ onAuthStateChanged(auth, async (user) => {
       loadWeather();
       showHome();
       watchSeason();
-      if ((justSignedUp || isNewEmailAccount(user)) && !unlockedTraces) {
-        openStartTraceModal();
-      }
+      needsFirstTrace = !unlockedTraces && (justSignedUp || isNewEmailAccount(user) || firstTracePending);
+      maybeStartOnboarding(); // sans effet tant que la saison n'a pas commencé (hors admin / testeurs)
       justSignedUp = false;
     } catch (e) {
       loadingScreen.textContent = 'Erreur de chargement des parcours : ' + e.message;
@@ -5258,6 +5327,7 @@ onAuthStateChanged(auth, async (user) => {
     if (unsubRatings) unsubRatings();
     if (unsubSiteStats) unsubSiteStats();
     if (unsubSeason) { unsubSeason(); unsubSeason = null; }
+    needsFirstTrace = false; firstTracePending = false; closeOnboarding();
     unsubHomeCounts.forEach(u => u());
     unsubHomeCounts = [];
     unsubSigCounts.forEach(u => u());
