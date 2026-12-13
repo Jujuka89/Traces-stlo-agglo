@@ -890,7 +890,7 @@
     <div id="admin-sigs"></div>
     <div class="admin-card" style="margin-top:32px;">
       <div class="section-title" style="margin-top:0;">📰 Fil d'activité <span id="admin-feed-count"></span></div>
-      <div class="page-sub" style="margin-bottom:12px;">Ce que font les participants : inscriptions, parcours validés, notes, remarques et propositions d'événements (les plus récents d'abord).</div>
+      <div class="page-sub" style="margin-bottom:12px;">Ce que font les participants : inscriptions, parcours validés, notes, remarques, propositions d'événements, départs proposés, inscriptions aux départs et signalements (les plus récents d'abord).</div>
       <div id="admin-feed" style="max-height:420px; overflow-y:auto; padding-right:2px;"></div>
     </div>
   </div>
@@ -1320,6 +1320,7 @@ function watchParticipations() {
     participations = [];
     snap.forEach(d => participations.push({ ...d.data(), _id: d.id }));
     renderTraceDeparts();
+    try { renderAdminFeed(); } catch (e) {}
     try { renderEvents(); } catch (e) {}
   }, () => { unsubParticipations = null; /* règles pas encore en place : pas de participations affichées */ });
 }
@@ -1360,7 +1361,7 @@ function watchPublicEvents() {
     snap.forEach(d => publicEvents.push({ ...d.data(), _id: d.id, _fromDb: true }));
     renderEvents();
     renderTraceDeparts();
-    if (isAdmin()) renderAdminPublished();
+    if (isAdmin()) { renderAdminPublished(); renderAdminFeed(); }
   }, () => { /* règles pas encore en place : on affiche seulement la liste du fichier */ });
 }
 
@@ -1571,9 +1572,9 @@ document.getElementById('admin-export-btn').addEventListener('click', async () =
 /* ---------- FIL D'ACTIVITÉ (admin) ----------
    Les événements (inscriptions, validations, notes, remarques, propositions) sont recalculés à partir des
    données en cours, puis enregistrés un par un dans la collection Firestore « activite » (id stable = pas de doublon).
-   Les 50 plus récents sont conservés : un événement reste dans le fil même si la personne est supprimée ensuite.
+   Les 200 plus récents sont conservés : un événement reste dans le fil même si la personne est supprimée ensuite.
    Règle Firestore à ajouter : match /activite/{id} { allow read, write: if <admin>; } (comme « news »). */
-const FEED_MAX = 50;
+const FEED_MAX = 200;
 let storedFeed = {};
 let storedFeedLoaded = false;
 let unsubFeed = null;
@@ -1595,6 +1596,12 @@ function watchActivityFeed() {
 }
 
 function feedKey(raw) { return String(raw).replace(/[^A-Za-z0-9_-]+/g, '_').slice(0, 150); }
+
+function departFeedLabel(e) {
+  const d = new Date(e.date + 'T00:00:00');
+  const quand = isNaN(d) ? '' : ' du ' + d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) + (e.heure ? ' à ' + String(e.heure).replace(':', 'h') : '');
+  return 'départ' + escHtml(quand) + ' sur <span style="color:var(--accent);">' + escHtml(String(e.titre || '').replace(/^Départ\s*:\s*/, '')) + '</span>';
+}
 
 function renderAdminFeed() {
   const box = document.getElementById('admin-feed');
@@ -1629,6 +1636,21 @@ function renderAdminFeed() {
   });
   Object.values(adminProposals || {}).forEach(e => {
     if (e.dateProposition && e.dateProposition.seconds) add('prop_' + e._id, e.dateProposition.seconds, '📅', '<b>' + escHtml(e.proposePar || 'Un participant') + '</b> a proposé l\'événement « ' + escHtml(e.titre || '') + ' »');
+  });
+  publicEvents.forEach(e => {
+    if (e.niveau && e.datePublication && e.datePublication.seconds) add('dep_' + e._id, e.datePublication.seconds, '🚵', '<b>' + escHtml(e.proposePar || 'Un participant') + '</b> a proposé un ' + departFeedLabel(e));
+  });
+  participations.forEach(p => {
+    const e = publicEvents.find(x => x._id === p.eventId);
+    // L'organisateur (inscrit d'office) n'est pas répété
+    if (!e || !p.date || !p.date.seconds || e.proposeParUid === p.uid) return;
+    add('part_' + p._id + '_' + p.date.seconds, p.date.seconds, '🙋', '<b>' + escHtml(p.nom || 'Anonyme') + '</b> s\'est inscrit(e) au ' + departFeedLabel(e));
+  });
+  Object.values(adminSigs || {}).forEach(x => {
+    if (!x.date || !x.date.seconds) return;
+    const t = TRACES[x.traceId];
+    const quoi = x.type === 'coeur' ? ['❤️', 'un coup de cœur'] : x.type === 'gras' ? ['🟤', 'un passage gras'] : x.motif === 'ferme' ? ['❌', 'un chemin fermé'] : ['⚠️', 'un danger'];
+    add('sig_' + x._id, x.date.seconds, quoi[0], '<b>' + escHtml(x.nom || 'Anonyme') + '</b> a signalé ' + quoi[1] + ' sur <span style="color:var(--accent);">' + escHtml(t ? t.name : x.traceId) + '</span>');
   });
   const items = Object.values(byKey).sort((a, b) => b.sec - a.sec);
   const shown = items.slice(0, FEED_MAX);
@@ -2003,6 +2025,7 @@ function watchAdminSigs() {
     adminSigs = {};
     snap.forEach(d => { adminSigs[d.id] = { ...d.data(), _id: d.id }; });
     renderAdminSigs();
+    renderAdminFeed();
   }, (e) => {
     document.getElementById('admin-sigs').innerHTML = '<div class="events-empty" style="color:#FF6B6B;">Lecture impossible (' + escHtml(e.code || e.message) + '). Vérifiez vos règles Firestore.</div>';
   });
