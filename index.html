@@ -870,7 +870,7 @@
     <div class="page-sub" style="margin-bottom:12px;">Liste complète des parcours. « Mettre en pause » garde le parcours visible mais désactive la navigation et la validation, et le retire des parcours conseillés et des parcours de départ proposés. Le nombre de ⚠️ et 🟤 signalés vous aide à repérer un souci.</div>
     <div id="admin-traces"></div>
     <div class="section-title" style="margin-top:32px;">💛 Lieux favoris et 🅿️ parkings <span id="admin-lieux-count"></span></div>
-    <div class="page-sub" style="margin-bottom:12px;">Choisissez le type, le nom et l'indication, puis touchez la carte pour placer le lieu (vous pouvez ensuite le faire glisser). Il apparaît automatiquement sur les parcours dont la trace passe à proximité : moins de 50 m pour un lieu, moins de 200 m pour un parking.</div>
+    <div class="page-sub" style="margin-bottom:12px;">Choisissez le type, le nom et l'indication, puis touchez la carte pour placer le lieu (vous pouvez ensuite le faire glisser). Il apparaît automatiquement sur les parcours dont la trace passe à proximité : à moins de 150 m, pour un lieu comme pour un parking.</div>
     <div class="admin-card" id="admin-lieux-wrap" style="padding:10px;">
       <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
         <select id="admin-lieu-type" style="padding:9px 10px; border-radius:10px; border:1px solid var(--line); background:var(--surface-2); color:var(--text); font-size:14px; flex:1 1 150px; min-width:0;"></select>
@@ -2721,7 +2721,7 @@ function watchSiteStats() {
 let homeMap = null;
 
 const PARKING_POINTS = []; // les parkings sont ajoutés depuis la page admin (config/parkings)
-const PARKING_MAX_DISTANCE_M = 200; // un parking n'apparaît sur une fiche que s'il est à moins de 200 m de la trace
+const PARKING_MAX_DISTANCE_M = 150; // un parking n'apparaît sur une fiche que s'il est à moins de 150 m de la trace
 let parkingMarkers = [];
 const parkingIcon = L.divIcon({
   className: '',
@@ -2790,7 +2790,7 @@ function parkingNearTraces(p) {
 const LIEU_TYPES = { coeur: '💛', vue: '🌄', eau: '💧', danger: '⚠️', gras: '🟤', ravito: '🥐', photo: '📸', parking: '🅿️', autre: '📍' };
 const LIEU_LABELS = { coeur: 'Coup de cœur', vue: 'Point de vue', eau: 'Point d\'eau', danger: 'Danger', gras: 'Passage gras', ravito: 'Ravitaillement', photo: 'Spot photo', parking: 'Parking', autre: '' };
 const LIEU_ALERT_M = 200;     // distance à partir de laquelle le lieu est annoncé en navigation
-const LIEU_NEAR_TRACE_M = 50; // un lieu n'apparaît que sur les parcours dont la trace passe à moins de 50 m
+const LIEU_NEAR_TRACE_M = 150; // un lieu n'apparaît que sur les parcours dont la trace passe à moins de 150 m
 let LIEUX = [];
 let lieuxLoaded = false, lieuxLoading = null;
 let lieuxMarkers = [];
