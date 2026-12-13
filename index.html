@@ -1118,6 +1118,14 @@
   </div>
 </div>
 
+<div id="join-modal" style="display:none; position:fixed; inset:0; background:rgba(8,9,11,0.9); z-index:3900; align-items:center; justify-content:center; padding:20px; box-sizing:border-box;">
+  <div style="background:var(--surface); border:1px solid var(--validated); border-radius:16px; padding:28px; max-width:420px; width:100%; max-height:85vh; overflow-y:auto; box-shadow:0 20px 50px rgba(0,0,0,0.5); text-align:center;">
+    <div style="font-family:'Space Grotesk',sans-serif; font-size:20px; font-weight:700; margin-bottom:12px; color:var(--text);">✅ Vous êtes inscrit !</div>
+    <div id="join-summary" style="font-size:16px; color:var(--text); line-height:1.7; white-space:pre-line;"></div>
+    <button class="btn btn-primary" id="join-ok" type="button" style="width:100%; margin-top:18px;">OK</button>
+  </div>
+</div>
+
 <div id="unlock-modal" style="display:none; position:fixed; inset:0; background:rgba(8,9,11,0.85); z-index:3700; align-items:center; justify-content:center; padding:20px; box-sizing:border-box;">
   <div style="background:var(--surface); border:1px solid var(--validated); border-radius:16px; padding:28px; max-width:380px; width:100%; text-align:center; box-shadow:0 20px 50px rgba(0,0,0,0.5);">
     <div style="font-size:38px; margin-bottom:8px;">🎉</div>
@@ -2198,6 +2206,19 @@ document.getElementById('annul-ok').addEventListener('click', async () => {
     try { if (a.eventId && currentUser) await deleteDoc(doc(db, 'participations', a.eventId + '_' + currentUser.uid)); } catch (e) {}
   }
 });
+// Résumé affiché après l'inscription à un départ
+function showJoinSummary(evt) {
+  const parcours = String(evt.titre || '').replace(/^Départ\s*:\s*/, '');
+  const d = new Date(evt.date + 'T00:00:00');
+  const jour = isNaN(d) ? '' : ' le ' + d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+  const lignes = ['Départ' + jour + (evt.heure ? ' à ' + String(evt.heure).replace(':', 'h') : '') + ', pour la trace « ' + parcours + ' ».'];
+  const pk = /Parking de départ : (.+)\.(?:\n|$)/.exec(evt.description || '');
+  if (pk) lignes.push('Rdv parking ' + pk[1]);
+  else if (evt.lieu) lignes.push('Rdv : ' + evt.lieu);
+  document.getElementById('join-summary').textContent = lignes.join('\n');
+  document.getElementById('join-modal').style.display = 'flex';
+}
+document.getElementById('join-ok').addEventListener('click', () => { document.getElementById('join-modal').style.display = 'none'; });
 document.getElementById('trace-departs').addEventListener('click', async (ev) => {
   const cancelBtn = ev.target.closest('[data-cancel]');
   if (cancelBtn) {
@@ -2238,7 +2259,11 @@ document.getElementById('trace-departs').addEventListener('click', async (ev) =>
   const ref = doc(db, 'participations', eventId + '_' + currentUser.uid);
   try {
     if (participations.some(x => x._id === eventId + '_' + currentUser.uid)) await deleteDoc(ref);
-    else await setDoc(ref, { eventId, uid: currentUser.uid, nom: currentUser.displayName || currentUser.email || 'Anonyme', date: serverTimestamp() });
+    else {
+      const evt = publicEvents.find(x => x._id === eventId);
+      await setDoc(ref, { eventId, uid: currentUser.uid, nom: currentUser.displayName || currentUser.email || 'Anonyme', date: serverTimestamp() });
+      if (evt) showJoinSummary(evt);
+    }
   } catch (e) {
     alert('Impossible d\'enregistrer votre participation pour le moment (' + (e.code || e.message) + ').');
   }
