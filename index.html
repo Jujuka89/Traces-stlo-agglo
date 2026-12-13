@@ -4853,6 +4853,7 @@ function openTrace(id) {
   Promise.all([loadMyValidation(id), loadMyVote(id)]).then(() => maybeShowVoteModal());
   updatePauseUI();
   showApp();
+  window.scrollTo(0, 0); // on arrive toujours en haut de la fiche
 }
 
 /* ---------- CARTE (détail) ---------- */
