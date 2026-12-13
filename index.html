@@ -4826,8 +4826,7 @@ function openTrace(id) {
   if (!isTraceUnlocked(id)) {
     if (!currentUser) {
       alert('🔒 Inscrivez-vous pour participer au challenge et accéder aux parcours.');
-      showGate();
-      return;
+      return; // le visiteur reste sur la page où il était
     }
     if (seasonLocked()) { alert('⏳ ' + seasonWaitText() + ' !'); return; }
     alert('🔒 Ce parcours n\'est pas encore débloqué.\n\nTerminez un parcours voisin pour y accéder !');
