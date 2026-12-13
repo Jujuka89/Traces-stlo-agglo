@@ -210,6 +210,13 @@
 
   #home-view { display: none; }
   #home-view.has-header .content { padding-top: calc(var(--header-h, 126px) + 10px); padding-bottom: 70px; }
+  #season-countdown .sc-card { background: rgba(14,12,10,0.84); border: 1px solid var(--accent); border-radius: 18px; padding: 16px 20px; text-align: center; box-shadow: 0 10px 36px rgba(0,0,0,0.55); backdrop-filter: blur(3px); max-width: 94%; }
+  #season-countdown .sc-title { font-family: "Space Grotesk", sans-serif; font-weight: 700; font-size: clamp(13px, 3.6vw, 16px); color: var(--accent); letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 10px; }
+  #season-countdown .sc-boxes { display: flex; gap: clamp(6px, 2vw, 12px); justify-content: center; }
+  #season-countdown .sc-box { min-width: clamp(50px, 15vw, 74px); background: rgba(255,255,255,0.06); border: 1px solid var(--line); border-radius: 12px; padding: 8px 4px 6px; }
+  #season-countdown .sc-box b { display: block; font-family: "Space Grotesk", sans-serif; font-size: clamp(24px, 7.5vw, 40px); line-height: 1.05; color: #FFFFFF; font-variant-numeric: tabular-nums; }
+  #season-countdown .sc-box span { display: block; font-size: clamp(10px, 2.6vw, 12px); color: var(--text-dim); margin-top: 2px; }
+  #season-countdown .sc-date { margin-top: 10px; font-size: clamp(11px, 3vw, 13px); color: var(--text-dim); }
   #home-map { width: 100%; height: 400px; display: block; filter: saturate(0.9) brightness(0.95); }
   #home-map-wrap, #map-wrap {
     border: 1px solid var(--line) !important;
@@ -625,7 +632,20 @@
           <button class="btn btn-outline" id="join-btn-top" type="button">Participer gratuitement</button>
           <button class="btn btn-outline" id="about-project-btn-top" type="button">🎯 Objectif</button>
         </div>
-        <div id="home-map-wrap" class="chart-card" style="padding:0; overflow:hidden;"><div id="home-map"></div></div>
+        <div id="home-map-wrap" class="chart-card" style="padding:0; overflow:hidden; position:relative;"><div id="home-map"></div>
+          <div id="season-countdown" style="display:none; position:absolute; inset:0; z-index:1100; align-items:center; justify-content:center; pointer-events:none; padding:10px; box-sizing:border-box;">
+            <div class="sc-card">
+              <div class="sc-title">⏳ Début de la saison</div>
+              <div class="sc-boxes">
+                <div class="sc-box"><b id="sc-d">0</b><span>jours</span></div>
+                <div class="sc-box"><b id="sc-h">00</b><span>heures</span></div>
+                <div class="sc-box"><b id="sc-m">00</b><span>minutes</span></div>
+                <div class="sc-box"><b id="sc-s">00</b><span>secondes</span></div>
+              </div>
+              <div class="sc-date" id="sc-date"></div>
+            </div>
+          </div>
+        </div>
       </div>
 
       <div class="home-col-todo">
@@ -800,11 +820,17 @@
       <div class="section-title" style="margin-top:0;">🚦 Saison</div>
       <div id="admin-season-status" style="font-size:14px; color:var(--text); margin-bottom:12px; line-height:1.5;"></div>
       <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-        <label for="admin-season-date" style="font-size:13px; color:var(--text-dim);">Date de début annoncée</label>
+        <label for="admin-season-date" style="font-size:13px; color:var(--text-dim);">Date de début</label>
         <input type="date" id="admin-season-date" style="padding:9px 10px; border-radius:10px; border:1px solid var(--line); background:var(--surface-2); color:var(--text); font-size:14px;">
-        <button class="btn btn-outline" id="admin-season-save-date" type="button" style="width:auto; padding:10px 14px;">Enregistrer la date</button>
+        <label for="admin-season-time" style="font-size:13px; color:var(--text-dim);">à</label>
+        <input type="time" id="admin-season-time" style="padding:9px 10px; border-radius:10px; border:1px solid var(--line); background:var(--surface-2); color:var(--text); font-size:14px;">
+        <button class="btn btn-outline" id="admin-season-save-date" type="button" style="width:auto; padding:10px 14px;">Enregistrer</button>
         <button class="btn btn-primary" id="admin-season-toggle" type="button" style="width:auto; padding:10px 16px;">▶ Démarrer la saison</button>
       </div>
+      <label style="display:flex; align-items:center; gap:8px; margin-top:12px; font-size:13px; color:var(--text); cursor:pointer;">
+        <input type="checkbox" id="admin-season-auto" style="width:18px; height:18px; cursor:pointer;">
+        Lancer la saison automatiquement à cette date et cette heure
+      </label>
       <div class="msg" id="admin-season-msg"></div>
     </div>
     <div style="margin-bottom:28px;">
@@ -4009,23 +4035,39 @@ document.getElementById('hero-profile-link').addEventListener('click', (e) => {
    ils voient « Début de la saison le … > Soyez prêt ». Les admins voient toujours tout (pour tester).
    Le champ testers (liste d'UID, coché dans Admin > Participants) donne le même accès à des testeurs avant le lancement. */
 const SEASON_START_DEFAULT = '2027-01-15';
-let seasonState = { started: false, startDate: SEASON_START_DEFAULT, testers: [], error: null };
+let seasonState = { started: false, startDate: SEASON_START_DEFAULT, startTime: '', autoStart: false, testers: [], error: null };
 let unsubSeason = null;
 
 function startTraceId() { return (unlockedTraces && unlockedTraces.length) ? unlockedTraces[0] : null; }
 function isTester() { return !!currentUser && Array.isArray(seasonState.testers) && seasonState.testers.includes(currentUser.uid); }
-function seasonLocked() { return !seasonState.started && !isAdmin() && !isTester(); }
+// Heure de lancement : startDate (AAAA-MM-JJ) + startTime (HH:MM, heure locale ; vide = 00:00)
+function seasonStartMs() {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(seasonState.startDate || '');
+  if (!m) return NaN;
+  const t = /^(\d{2}):(\d{2})$/.exec(seasonState.startTime || '');
+  return new Date(+m[1], +m[2] - 1, +m[3], t ? +t[1] : 0, t ? +t[2] : 0, 0).getTime();
+}
+function seasonTimeSuffix() {
+  const t = /^(\d{2}):(\d{2})$/.exec(seasonState.startTime || '');
+  return t ? ' à ' + t[1] + 'h' + t[2] : '';
+}
+// Lancement automatique : la saison s'ouvre toute seule quand l'heure est atteinte (si la case est cochée dans l'admin)
+function seasonAutoOpen() { return seasonState.autoStart === true && Date.now() >= seasonStartMs(); }
+function seasonOpen() { return seasonState.started === true || seasonAutoOpen(); }
+function seasonLocked() { return !seasonOpen() && !isAdmin() && !isTester(); }
 function seasonDateLabel() {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(seasonState.startDate || '');
   const d = m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(2027, 0, 15);
   return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
 }
-function seasonWaitText() { return 'Début de la saison le ' + seasonDateLabel() + ' > Soyez prêt'; }
+function seasonWaitText() { return 'Début de la saison le ' + seasonDateLabel() + seasonTimeSuffix() + ' > Soyez prêt'; }
 function seasonFromSnap(snap) {
   const d = (snap && snap.exists()) ? snap.data() : {};
   return {
     started: d.started === true,
     startDate: (typeof d.startDate === 'string' && d.startDate) ? d.startDate : SEASON_START_DEFAULT,
+    startTime: (typeof d.startTime === 'string' && /^\d{2}:\d{2}$/.test(d.startTime)) ? d.startTime : '',
+    autoStart: d.autoStart === true,
     testers: Array.isArray(d.testers) ? d.testers.filter(x => typeof x === 'string') : [],
     error: null
   };
@@ -4040,14 +4082,12 @@ async function renderVisitorTicker() {
   const box = document.getElementById('visitor-ticker');
   const track = document.getElementById('visitor-ticker-track');
   if (!box || !track) return;
-  let st;
-  try { st = seasonFromSnap(await getDoc(doc(db, 'config', 'season'))); }
-  catch (e) { st = { started: false, startDate: SEASON_START_DEFAULT }; } // lecture refusée aux visiteurs : date par défaut
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(st.startDate || '');
-  const d = m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
-  const today = new Date(); today.setHours(0, 0, 0, 0);
-  if (st.started || !d || d < today) { box.style.display = 'none'; track.innerHTML = ''; return; } // saison déjà lancée : rien à annoncer
-  const one = '<b>Nouvelle saison</b> début le ' + escHtml(d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }));
+  try { seasonState = seasonFromSnap(await getDoc(doc(db, 'config', 'season'))); }
+  catch (e) { seasonState = { started: false, startDate: SEASON_START_DEFAULT, startTime: '', autoStart: false, testers: [], error: null }; } // lecture refusée aux visiteurs : date par défaut
+  updateSeasonCountdown();
+  const ms = seasonStartMs();
+  if (seasonOpen() || !isFinite(ms) || ms < Date.now()) { box.style.display = 'none'; track.innerHTML = ''; return; } // saison déjà lancée : rien à annoncer
+  const one = '<b>Nouvelle saison</b> début le ' + escHtml(seasonDateLabel() + seasonTimeSuffix());
   track.innerHTML = '<span>' + one + '</span><span>' + one + '</span>';
   box.style.display = 'flex';
   requestAnimationFrame(() => { // vitesse ~45 px/s d'après la largeur réelle d'une copie
@@ -4078,10 +4118,11 @@ function watchSeason() {
   if (unsubSeason) unsubSeason();
   unsubSeason = onSnapshot(doc(db, 'config', 'season'), (snap) => {
     const next = seasonFromSnap(snap);
-    const changed = next.started !== seasonState.started || next.startDate !== seasonState.startDate || !!seasonState.error || next.testers.slice().sort().join() !== (seasonState.testers || []).slice().sort().join();
+    const changed = next.started !== seasonState.started || next.startDate !== seasonState.startDate || next.startTime !== seasonState.startTime || next.autoStart !== seasonState.autoStart || !!seasonState.error || next.testers.slice().sort().join() !== (seasonState.testers || []).slice().sort().join();
     seasonState = next;
     if (changed) applySeasonView(); else renderAdminSeason();
     if (changed) maybeStartOnboarding(); // la saison vient de démarrer : les nouveaux participants choisissent leur première trace
+    updateSeasonCountdown();
     if (isAdmin()) renderAdminParticipants();
   }, (e) => {
     seasonState = Object.assign({}, seasonState, { error: e.code || e.message });
@@ -4096,13 +4137,17 @@ function renderAdminSeason() {
   const dateInput = document.getElementById('admin-season-date');
   if (seasonState.error) {
     status.innerHTML = '<span style="color:#FF6B6B;">Lecture impossible (' + escHtml(seasonState.error) + '). Ajoutez la règle Firestore pour « config/season ».</span>';
-  } else if (seasonState.started) {
-    status.innerHTML = '✅ <strong>Saison démarrée.</strong> Les participants peuvent voir et ouvrir leurs parcours.';
+  } else if (seasonOpen()) {
+    status.innerHTML = '✅ <strong>Saison démarrée' + (seasonState.started ? '' : ' automatiquement') + '.</strong> Les participants peuvent voir et ouvrir leurs parcours.';
   } else {
-    status.innerHTML = '⏳ <strong>Saison en attente</strong> — début annoncé le ' + escHtml(seasonDateLabel()) + '. Les participants voient un message d\'attente à la place des tracés (vous, en tant qu\'admin, voyez tout)' + ((seasonState.testers || []).length ? ' ; ' + seasonState.testers.length + ' testeur' + (seasonState.testers.length > 1 ? 's' : '') + ' 🧪 ont déjà accès.' : '.');
+    status.innerHTML = '⏳ <strong>Saison en attente</strong> — ' + (seasonState.autoStart ? '🕒 lancement automatique le ' : 'début annoncé le ') + escHtml(seasonDateLabel() + seasonTimeSuffix()) + '. Les participants voient un message d\'attente à la place des tracés (vous, en tant qu\'admin, voyez tout)' + ((seasonState.testers || []).length ? ' ; ' + seasonState.testers.length + ' testeur' + (seasonState.testers.length > 1 ? 's' : '') + ' 🧪 ont déjà accès.' : '.');
   }
-  if (btn) btn.textContent = seasonState.started ? '⏸ Remettre en attente' : '▶ Démarrer la saison';
+  if (btn) btn.textContent = seasonOpen() ? '⏸ Remettre en attente' : '▶ Démarrer la saison';
   if (dateInput && document.activeElement !== dateInput) dateInput.value = seasonState.startDate;
+  const timeInput = document.getElementById('admin-season-time');
+  if (timeInput && document.activeElement !== timeInput) timeInput.value = seasonState.startTime || '';
+  const autoInput = document.getElementById('admin-season-auto');
+  if (autoInput && document.activeElement !== autoInput) autoInput.checked = seasonState.autoStart === true;
 }
 
 async function saveSeason(fields, msgText) {
@@ -4119,22 +4164,55 @@ async function saveSeason(fields, msgText) {
 document.getElementById('admin-season-toggle').addEventListener('click', async (ev) => {
   const btn = ev.currentTarget;
   const date = document.getElementById('admin-season-date').value || seasonState.startDate;
-  const goStart = !seasonState.started;
+  const goStart = !seasonOpen();
   const ok = goStart
     ? confirm('Démarrer la saison maintenant ?\n\nTous les participants pourront voir et ouvrir leurs parcours.')
-    : confirm('Remettre la saison en attente ?\n\nLes participants (hors admin) ne verront plus les tracés.');
+    : confirm('Remettre la saison en attente ?\n\nLes participants (hors admin) ne verront plus les tracés. Le lancement automatique sera désactivé : recochez-le après avoir choisi une nouvelle date et heure.');
   if (!ok) return;
   btn.disabled = true;
   const fields = { started: goStart, startDate: date };
-  if (goStart) fields.startedAt = serverTimestamp();
+  if (goStart) fields.startedAt = serverTimestamp(); else fields.autoStart = false;
   await saveSeason(fields, goStart ? 'Saison démarrée.' : 'Saison remise en attente.');
   btn.disabled = false;
 });
 document.getElementById('admin-season-save-date').addEventListener('click', () => {
   const date = document.getElementById('admin-season-date').value;
-  if (!date) return;
-  saveSeason({ startDate: date }, 'Date enregistrée.');
+  if (!date) { alert('Choisissez d\'abord une date.'); return; }
+  const time = document.getElementById('admin-season-time').value || '';
+  const auto = document.getElementById('admin-season-auto').checked;
+  if (auto && !time && !confirm('Aucune heure choisie : la saison se lancera à minuit (00:00) ce jour-là. Continuer ?')) return;
+  saveSeason({ startDate: date, startTime: time, autoStart: auto }, auto ? 'Enregistré : la saison se lancera automatiquement.' : 'Date et heure enregistrées (lancement manuel).');
 });
+
+/* ---------- COMPTE À REBOURS (carte de l'accueil) + ouverture automatique ----------
+   Vérifié chaque seconde, y compris pour les visiteurs. À l'heure dite (si le lancement automatique est coché),
+   la saison s'ouvre sans rechargement : tracés affichés et, pour un nouveau participant, popups de première connexion.
+   L'heure utilisée est celle de l'appareil de chaque personne. */
+let seasonWasOpen = null;
+function updateSeasonCountdown() {
+  const open = seasonOpen();
+  if (seasonWasOpen === false && open) {
+    if (currentUser) { applySeasonView(); maybeStartOnboarding(); }
+    else { const vt = document.getElementById('visitor-ticker'); if (vt) vt.style.display = 'none'; }
+    renderAdminSeason();
+  }
+  seasonWasOpen = open;
+  const box = document.getElementById('season-countdown');
+  if (!box) return;
+  const ms = seasonStartMs();
+  const left = ms - Date.now();
+  if (open || !isFinite(ms) || left <= 0) { if (box.style.display !== 'none') box.style.display = 'none'; return; }
+  const total = Math.floor(left / 1000);
+  const pad = (n) => String(n).padStart(2, '0');
+  document.getElementById('sc-d').textContent = Math.floor(total / 86400);
+  document.getElementById('sc-h').textContent = pad(Math.floor((total % 86400) / 3600));
+  document.getElementById('sc-m').textContent = pad(Math.floor((total % 3600) / 60));
+  document.getElementById('sc-s').textContent = pad(total % 60);
+  document.getElementById('sc-date').textContent = seasonDateLabel() + seasonTimeSuffix();
+  if (box.style.display !== 'flex') box.style.display = 'flex';
+}
+setInterval(updateSeasonCountdown, 1000);
+setTimeout(updateSeasonCountdown, 0);
 
 /* ---------- SYSTÈME DE DÉBLOCAGE PROGRESSIF ---------- */
 function isTraceUnlocked(traceId) {
@@ -4260,7 +4338,7 @@ function maybeStartOnboarding() {
   if (unlockedTraces && unlockedTraces.length) return;
   if (seasonLocked()) return; // saison pas commencée : pas de choix possible
   onboardingOpen = true;
-  const early = !seasonState.started; // admin / testeur avec accès anticipé
+  const early = !seasonOpen(); // admin / testeur avec accès anticipé
   document.getElementById('season-start-icon').textContent = early ? '🧪' : '🎉';
   document.getElementById('season-start-title').textContent = early ? 'Accès anticipé' : 'La saison commence !';
   document.getElementById('season-start-text').innerHTML = early
