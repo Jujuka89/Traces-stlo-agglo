@@ -334,6 +334,8 @@
   #map-wrap.nav-active .poi-icon { transform: rotate(var(--nav-rot, 0deg)) scale(1.6); }
   .admin-fold > summary { cursor: pointer; padding: 10px 0; font-size: 14px; font-weight: 700; color: var(--text); }
   #admin-lieux-list .admin-fold { border-top: 1px solid var(--line); }
+  /* Panneaux des parkings un peu plus petits quand la carte est dézoomée */
+  .zoom-loin .pk-badge, .zoom-loin .pk-icon { scale: 0.7; }
   /* Étiquettes des parkings : gardées droites pendant la navigation */
   .pk-badge, .pk-icon { transition: transform 0.6s linear; }
   #map-wrap.nav-active .pk-badge, #map-wrap.nav-active .pk-icon { transform: rotate(var(--nav-rot, 0deg)); }
@@ -1164,6 +1166,12 @@
 </div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+  // Carte dézoomée : classe « zoom-loin » pour réduire les panneaux des parkings
+  if (window.L) L.Map.addInitHook(function () {
+    this.on('zoomend', () => this.getContainer().classList.toggle('zoom-loin', this.getZoom() < 14));
+  });
+</script>
 <script src="https://unpkg.com/leaflet-polylinedecorator@1.6.0/dist/leaflet.polylineDecorator.js"></script>
 <script defer src="https://unpkg.com/@turf/turf@6.5.0/turf.min.js"></script>
 <script type="module">
