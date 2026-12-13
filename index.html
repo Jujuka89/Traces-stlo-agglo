@@ -4201,7 +4201,7 @@ function updateSeasonCountdown() {
   if (!box) return;
   const ms = seasonStartMs();
   const left = ms - Date.now();
-  if (open || !isFinite(ms) || left <= 0) { if (box.style.display !== 'none') box.style.display = 'none'; return; }
+  if (open || isTester() || !isFinite(ms) || left <= 0) { if (box.style.display !== 'none') box.style.display = 'none'; return; } // pas de compte à rebours pour les testeurs (ils ont déjà accès)
   const total = Math.floor(left / 1000);
   const pad = (n) => String(n).padStart(2, '0');
   document.getElementById('sc-d').textContent = Math.floor(total / 86400);
