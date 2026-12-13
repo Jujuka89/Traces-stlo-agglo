@@ -2746,17 +2746,20 @@ function applyParkingsCfg() {
   parkingsCfg.forEach(p => PARKING_POINTS.push({ lat: p.lat, lon: p.lon, name: p.name || 'Parking', id: p.id, num: p.num }));
 }
 let unsubParkings = null;
-let parkingNext = 1; // prochain numéro attribué (jamais réutilisé, même si un parking est supprimé)
+// Plus petit numéro libre : un parking supprimé rend son numéro au prochain créé
+function freeParkingNum() {
+  const used = new Set(parkingsCfg.map(p => p.num));
+  let n = 1;
+  while (used.has(n)) n++;
+  return n;
+}
 function watchParkings() {
   if (unsubParkings) { try { unsubParkings(); } catch (e) {} unsubParkings = null; }
   unsubParkings = onSnapshot(doc(db, 'config', 'parkings'), (snap) => {
     parkingsCfg = ((snap.exists() && snap.data().items) || []).filter(x => x && isFinite(x.lat) && isFinite(x.lon)).map(x => ({ id: String(x.id), lat: Number(x.lat), lon: Number(x.lon), name: x.name || 'Parking', num: (Number.isInteger(x.num) && x.num > 0) ? x.num : 0 }));
-    // Parkings sans numéro (ajoutés avant la numérotation) : numérotés à la suite, et enregistrés par l'admin
-    const dataNext = snap.exists() && Number.isInteger(snap.data().next) ? snap.data().next : 1;
-    let mxNum = Math.max(0, ...parkingsCfg.map(p => p.num));
+    // Parkings sans numéro (ajoutés avant la numérotation) : numérotés sur les numéros libres, et enregistrés par l'admin
     let numbered = false;
-    parkingsCfg.forEach(p => { if (!p.num) { p.num = ++mxNum; numbered = true; } });
-    parkingNext = Math.max(dataNext, mxNum + 1);
+    parkingsCfg.forEach(p => { if (!p.num) { p.num = freeParkingNum(); numbered = true; } });
     applyParkingsCfg();
     if (numbered && isAdmin()) saveParkings(true);
     try { if (isAdmin() && adminView.style.display === 'block') renderAdminLieux(); } catch (e) {}
@@ -2766,7 +2769,7 @@ watchParkings();
 async function saveParkings(silent) {
   const msg = document.getElementById('admin-lieux-msg');
   try {
-    await setDoc(doc(db, 'config', 'parkings'), { items: parkingsCfg.map(p => ({ id: p.id, lat: p.lat, lon: p.lon, name: p.name, num: p.num })), next: parkingNext, updatedAt: serverTimestamp() });
+    await setDoc(doc(db, 'config', 'parkings'), { items: parkingsCfg.map(p => ({ id: p.id, lat: p.lat, lon: p.lon, name: p.name, num: p.num })), updatedAt: serverTimestamp() });
     if (msg) { msg.textContent = '✅ Parkings enregistrés'; msg.className = 'msg'; }
   } catch (e) {
     if (msg) { msg.textContent = '⚠️ Enregistrement impossible (' + (e.code || e.message || 'erreur') + '). Il faut sans doute autoriser l\'écriture admin sur config/parkings dans les règles Firestore.'; msg.className = 'msg'; }
@@ -2876,8 +2879,7 @@ function renderAdminLieux() {
       const texte = (textEl.value || '').trim().slice(0, 200);
       nomEl.value = ''; textEl.value = '';
       if (type === 'parking') {
-        const num = Math.max(parkingNext, Math.max(0, ...parkingsCfg.map(x => x.num)) + 1);
-        parkingNext = num + 1;
+        const num = freeParkingNum();
         parkingsCfg.push({ id: 'p' + Date.now().toString(36), lat, lon, name: nom.slice(0, 60), num });
         saveParkings();
       } else {
@@ -2910,7 +2912,7 @@ function renderAdminLieux() {
           if (!(num > 0)) { alert('Numéro invalide.'); return; }
           if (parkingsCfg.some(x => x.id !== pk.id && x.num === num)) { alert('Le numéro ' + num + ' est déjà utilisé par un autre parking.'); return; }
           if (n.trim()) pk.name = n.trim().slice(0, 60);
-          pk.num = num; parkingNext = Math.max(parkingNext, num + 1);
+          pk.num = num;
           adminLieuxMap.closePopup(); saveParkings();
         }
       }));
