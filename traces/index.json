@@ -138,6 +138,12 @@
     "distance_km": 30.36
   },
   {
+    "id": "marigny_le_lozon",
+    "name": "Marigny le Lozon",
+    "subtitle": "",
+    "distance_km": 23.42
+  },
+  {
     "id": "moyon_village",
     "name": "Moyon Village",
     "subtitle": "",
