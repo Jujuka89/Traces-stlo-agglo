@@ -144,6 +144,12 @@
     "distance_km": 23.42
   },
   {
+    "id": "montreuil_sur_lozon",
+    "name": "Montreuil sur Lozon",
+    "subtitle": "",
+    "distance_km": 24.09
+  },
+  {
     "id": "moyon_village",
     "name": "Moyon Village",
     "subtitle": "",
