@@ -96,6 +96,12 @@
     "distance_km": 25.54
   },
   {
+    "id": "lamberville",
+    "name": "Lamberville",
+    "subtitle": "",
+    "distance_km": 25.74
+  },
+  {
     "id": "la_meauffe",
     "name": "La Meauffe",
     "subtitle": "",
