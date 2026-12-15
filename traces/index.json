@@ -114,6 +114,12 @@
     "distance_km": 28.32
   },
   {
+    "id": "le_lorey",
+    "name": "Le Lorey",
+    "subtitle": "",
+    "distance_km": 24.21
+  },
+  {
     "id": "le_mesnil_amey",
     "name": "Le Mesnil Amey",
     "subtitle": "",
