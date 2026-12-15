@@ -54,6 +54,12 @@
     "distance_km": 21.42
   },
   {
+    "id": "carantilly",
+    "name": "Carantilly",
+    "subtitle": "",
+    "distance_km": 25.8
+  },
+  {
     "id": "cond_sur_vire",
     "name": "Condé sur Vire",
     "subtitle": "",
