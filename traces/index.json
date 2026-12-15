@@ -216,6 +216,12 @@
     "distance_km": 30.07
   },
   {
+    "id": "th_r_val",
+    "name": "Théréval",
+    "subtitle": "",
+    "distance_km": 29.75
+  },
+  {
     "id": "torigny_les_villes_1",
     "name": "Torigny les Villes 1",
     "subtitle": "",
