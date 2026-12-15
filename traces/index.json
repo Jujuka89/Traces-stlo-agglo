@@ -30,6 +30,12 @@
     "distance_km": 24.79
   },
   {
+    "id": "bieville",
+    "name": "Bieville",
+    "subtitle": "",
+    "distance_km": 22.3
+  },
+  {
     "id": "bourgvall_es_1",
     "name": "Bourgvallées 1",
     "subtitle": "",
