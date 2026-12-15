@@ -186,6 +186,12 @@
     "distance_km": 29.0
   },
   {
+    "id": "torigny_les_villes_2",
+    "name": "Torigny les Villes 2",
+    "subtitle": "",
+    "distance_km": 27.15
+  },
+  {
     "id": "villiers_fossard",
     "name": "Villiers Fossard",
     "subtitle": "",
