@@ -126,6 +126,12 @@
     "distance_km": 21.42
   },
   {
+    "id": "le_mesnil_eury",
+    "name": "Le Mesnil Eury",
+    "subtitle": "",
+    "distance_km": 28.19
+  },
+  {
     "id": "le_mesnil_rouxelin",
     "name": "Le Mesnil Rouxelin",
     "subtitle": "",
