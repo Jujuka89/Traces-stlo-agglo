@@ -66,6 +66,12 @@
     "distance_km": 25.8
   },
   {
+    "id": "cerisy_la_for_t",
+    "name": "Cerisy la forêt",
+    "subtitle": "",
+    "distance_km": 24.66
+  },
+  {
     "id": "cond_sur_vire",
     "name": "Condé sur Vire",
     "subtitle": "",
