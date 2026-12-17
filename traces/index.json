@@ -150,6 +150,12 @@
     "distance_km": 28.32
   },
   {
+    "id": "le_d_zert",
+    "name": "Le Dézert",
+    "subtitle": "",
+    "distance_km": 26.3
+  },
+  {
     "id": "le_lorey",
     "name": "Le Lorey",
     "subtitle": "",
