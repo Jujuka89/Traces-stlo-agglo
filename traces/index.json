@@ -24,6 +24,12 @@
     "distance_km": 28.42
   },
   {
+    "id": "b_rigny",
+    "name": "Bérigny",
+    "subtitle": "",
+    "distance_km": 22.77
+  },
+  {
     "id": "beuvrigny",
     "name": "Beuvrigny",
     "subtitle": "",
