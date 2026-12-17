@@ -96,6 +96,12 @@
     "distance_km": 28.57
   },
   {
+    "id": "graignes_mesnil_angot",
+    "name": "Graignes-Mesnil-Angot",
+    "subtitle": "",
+    "distance_km": 26.95
+  },
+  {
     "id": "la_barre_de_semilly",
     "name": "La Barre de Semilly",
     "subtitle": "",
