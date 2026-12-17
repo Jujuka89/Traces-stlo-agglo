@@ -240,6 +240,12 @@
     "distance_km": 22.72
   },
   {
+    "id": "st_clair_sur_l_elle",
+    "name": "St Clair sur l'Elle",
+    "subtitle": "",
+    "distance_km": 22.03
+  },
+  {
     "id": "ste_suzanne_sur_vire",
     "name": "Ste Suzanne sur Vire",
     "subtitle": "",
