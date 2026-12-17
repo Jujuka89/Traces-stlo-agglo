@@ -4145,6 +4145,7 @@ document.getElementById('hero-profile-link').addEventListener('click', (e) => {
 const SEASON_START_DEFAULT = '2027-01-15';
 let seasonState = { started: false, startDate: SEASON_START_DEFAULT, startTime: '', autoStart: false, testers: [], error: null };
 let unsubSeason = null;
+let seasonKnown = false; // vrai quand la configuration de saison a été lue : pas de compte à rebours avant
 
 function startTraceId() { return (unlockedTraces && unlockedTraces.length) ? unlockedTraces[0] : null; }
 function isTester() { return !!currentUser && Array.isArray(seasonState.testers) && seasonState.testers.includes(currentUser.uid); }
@@ -4170,6 +4171,7 @@ function seasonDateLabel() {
 }
 function seasonWaitText() { return 'Début de la saison le ' + seasonDateLabel() + seasonTimeSuffix() + ' > Soyez prêt'; }
 function seasonFromSnap(snap) {
+  seasonKnown = true;
   const d = (snap && snap.exists()) ? snap.data() : {};
   return {
     started: d.started === true,
@@ -4191,7 +4193,7 @@ async function renderVisitorTicker() {
   const track = document.getElementById('visitor-ticker-track');
   if (!box || !track) return;
   try { seasonState = seasonFromSnap(await getDoc(doc(db, 'config', 'season'))); }
-  catch (e) { seasonState = { started: false, startDate: SEASON_START_DEFAULT, startTime: '', autoStart: false, testers: [], error: null }; } // lecture refusée aux visiteurs : date par défaut
+  catch (e) { seasonKnown = true; seasonState = { started: false, startDate: SEASON_START_DEFAULT, startTime: '', autoStart: false, testers: [], error: null }; } // lecture refusée aux visiteurs : date par défaut
   updateSeasonCountdown();
   const ms = seasonStartMs();
   if (seasonOpen() || !isFinite(ms) || ms < Date.now()) { box.style.display = 'none'; track.innerHTML = ''; return; } // saison déjà lancée : rien à annoncer
@@ -4309,7 +4311,7 @@ function updateSeasonCountdown() {
   if (!box) return;
   const ms = seasonStartMs();
   const left = ms - Date.now();
-  if (open || isTester() || !isFinite(ms) || left <= 0) { if (box.style.display !== 'none') box.style.display = 'none'; return; } // pas de compte à rebours pour les testeurs (ils ont déjà accès)
+  if (!seasonKnown || open || isTester() || !isFinite(ms) || left <= 0) { if (box.style.display !== 'none') box.style.display = 'none'; return; } // pas de compte à rebours pour les testeurs (ils ont déjà accès)
   const total = Math.floor(left / 1000);
   const pad = (n) => String(n).padStart(2, '0');
   document.getElementById('sc-d').textContent = Math.floor(total / 86400);
