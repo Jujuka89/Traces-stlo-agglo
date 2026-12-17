@@ -240,6 +240,12 @@
     "distance_km": 21.82
   },
   {
+    "id": "st_georges_d_elle",
+    "name": "St Georges d'Elle",
+    "subtitle": "",
+    "distance_km": 21.06
+  },
+  {
     "id": "st_georges_moncocq",
     "name": "St Georges Moncocq",
     "subtitle": "",
