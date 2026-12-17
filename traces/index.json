@@ -72,6 +72,12 @@
     "distance_km": 25.8
   },
   {
+    "id": "cavigny",
+    "name": "Cavigny",
+    "subtitle": "",
+    "distance_km": 22.55
+  },
+  {
     "id": "cerisy_la_for_t",
     "name": "Cerisy la forêt",
     "subtitle": "",
