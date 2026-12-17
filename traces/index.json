@@ -252,6 +252,12 @@
     "distance_km": 21.21
   },
   {
+    "id": "st_germain_d_elle",
+    "name": "St Germain d'Elle",
+    "subtitle": "",
+    "distance_km": 24.97
+  },
+  {
     "id": "st_gilles",
     "name": "St Gilles",
     "subtitle": "",
