@@ -180,6 +180,12 @@
     "distance_km": 30.05
   },
   {
+    "id": "pont_h_bert",
+    "name": "Pont Hébert",
+    "subtitle": "",
+    "distance_km": 30.55
+  },
+  {
     "id": "quibou",
     "name": "Quibou",
     "subtitle": "",
