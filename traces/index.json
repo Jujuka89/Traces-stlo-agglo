@@ -6,6 +6,12 @@
     "distance_km": 29.81
   },
   {
+    "id": "airel",
+    "name": "Airel",
+    "subtitle": "",
+    "distance_km": 25.12
+  },
+  {
     "id": "amigny",
     "name": "Amigny",
     "subtitle": "",
