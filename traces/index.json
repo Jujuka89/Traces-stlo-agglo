@@ -72,6 +72,12 @@
     "distance_km": 29.75
   },
   {
+    "id": "couvain",
+    "name": "Couvain",
+    "subtitle": "",
+    "distance_km": 25.09
+  },
+  {
     "id": "dangy",
     "name": "Dangy",
     "subtitle": "",
