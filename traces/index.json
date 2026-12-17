@@ -288,6 +288,12 @@
     "distance_km": 21.96
   },
   {
+    "id": "st_jean_de_savigny",
+    "name": "St Jean de Savigny",
+    "subtitle": "",
+    "distance_km": 29.27
+  },
+  {
     "id": "st_louet_sur_vire",
     "name": "St Louet sur Vire",
     "subtitle": "",
