@@ -1,11 +1,9 @@
-Obligatoire :
-
-- Effectuer un parcours à la fois (un GPX par trace).
+- Effectuer un parcours à la fois.
 
 - Respecter le sens de la trace.
 
 - Pour valider un parcours :
-* envoi de votre tracé GPX reconnu à 95%
+* envoi de votre tracé GPX
 * ET/OU selfie avec en arrière-plan : vous, votre vélo et un symbole de la commune (panneau d'agglomération, église, monument, vue, etc.)
 
 - Respecter le code de la route.
