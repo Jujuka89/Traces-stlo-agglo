@@ -150,6 +150,12 @@
     "distance_km": 23.42
   },
   {
+    "id": "montrabot",
+    "name": "Montrabot",
+    "subtitle": "",
+    "distance_km": 22.14
+  },
+  {
     "id": "montreuil_sur_lozon",
     "name": "Montreuil sur Lozon",
     "subtitle": "",
