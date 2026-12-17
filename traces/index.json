@@ -306,6 +306,12 @@
     "distance_km": 27.59
   },
   {
+    "id": "st_jean_de_daye",
+    "name": "St Jean de Daye",
+    "subtitle": "",
+    "distance_km": 23.81
+  },
+  {
     "id": "st_jean_d_elle_1",
     "name": "St Jean d'Elle 1",
     "subtitle": "",
