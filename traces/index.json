@@ -204,6 +204,12 @@
     "distance_km": 28.29
   },
   {
+    "id": "st_fromond",
+    "name": "St Fromond",
+    "subtitle": "",
+    "distance_km": 21.82
+  },
+  {
     "id": "st_georges_moncocq",
     "name": "St Georges Moncocq",
     "subtitle": "",
