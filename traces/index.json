@@ -198,6 +198,12 @@
     "distance_km": 24.09
   },
   {
+    "id": "moon_sur_elle",
+    "name": "Moon sur Elle",
+    "subtitle": "",
+    "distance_km": 23.18
+  },
+  {
     "id": "moyon_village",
     "name": "Moyon Village",
     "subtitle": "",
