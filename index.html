@@ -2763,18 +2763,20 @@ function renderGallery(items) {
    jamais empêcher le reste du site de fonctionner. */
 let unsubSiteStats = null;
 
-const VISIT_KEY = 'visit-last-day';
+const VISIT_KEY = 'visit-last-ts';
+const VISIT_INTERVAL_MS = 60 * 60 * 1000; // une visite comptée au plus toutes les heures
 let visitCountedThisLoad = false;
 
-// Une seule visite comptée par appareil et par jour : un rafraîchissement ne rajoute rien.
+// Une seule visite comptée par appareil et par heure : un rafraîchissement dans l'heure ne rajoute rien.
 function bumpVisitCounter() {
   try {
     if (visitCountedThisLoad) return;
     visitCountedThisLoad = true;
-    const today = new Date().toISOString().slice(0, 10);
+    const now = Date.now();
     try {
-      if (localStorage.getItem(VISIT_KEY) === today) return; // déjà compté aujourd'hui sur cet appareil
-      localStorage.setItem(VISIT_KEY, today);
+      const last = Number(localStorage.getItem(VISIT_KEY)) || 0;
+      if (now - last < VISIT_INTERVAL_MS) return; // déjà compté il y a moins d'une heure sur cet appareil
+      localStorage.setItem(VISIT_KEY, String(now));
     } catch (e) { /* stockage indisponible : on compte quand même, une fois par chargement */ }
     setDoc(doc(db, 'stats', 'site'), { visits: increment(1) }, { merge: true }).catch(() => {});
   } catch (e) { /* ignoré */ }
@@ -5866,7 +5868,7 @@ async function enterVisitorMode() {
     watchGallery();
     watchNews();
     watchSiteStats();
-    bumpVisitCounter(); // les visiteurs non connectés comptent aussi (1 par appareil et par jour)
+    bumpVisitCounter(); // les visiteurs non connectés comptent aussi (1 par appareil et par heure)
     loadWeather();
     renderTraceList();
     renderVisitorTicker();
