@@ -672,6 +672,11 @@
 
         <div class="member-only">
           <div class="section-title" style="margin-top:0;">🧭 Parcours conseillé</div>
+          <select id="reco-mode" aria-label="Critère du parcours conseillé" style="width:100%; padding:9px 12px; border:1px solid var(--line); border-radius:8px; background:var(--surface-2); color:var(--text); font-family:'Inter',sans-serif; font-size:14px; margin-bottom:10px;">
+            <option value="rating">🏆 Le mieux noté</option>
+            <option value="easy">😌 Le plus facile</option>
+            <option value="short">📏 Le plus court</option>
+          </select>
           <div id="trace-list"></div>
         </div>
 
@@ -3577,6 +3582,20 @@ function traceCardBody(t) {
     '<div class="trace-card-dist">' + t.distance_km + ' km</div>';
 }
 
+/* Critère du parcours conseillé de l'accueil (liste déroulante, mémorisé sur l'appareil) : rating | easy | short */
+let recoMode = 'rating';
+try { const m = localStorage.getItem('recoMode'); if (m === 'easy' || m === 'short') recoMode = m; } catch (e) {}
+(function () {
+  const sel = document.getElementById('reco-mode');
+  if (!sel) return;
+  sel.value = recoMode;
+  sel.addEventListener('change', () => {
+    recoMode = sel.value;
+    try { localStorage.setItem('recoMode', recoMode); } catch (e) {}
+    renderTraceList();
+  });
+})();
+
 function renderTraceList() {
   const list = document.getElementById('trace-list');
   const sub = document.getElementById('trace-list-sub');
@@ -3594,9 +3613,15 @@ function renderTraceList() {
   const todo = TRACE_LIST
     .filter(t => !t.validated && isTraceUnlocked(t.id) && !isPaused(t.id))
     .sort((a, b) => {
-      const av = (a.avgAppreciation != null) ? a.avgAppreciation : -1;
-      const bv = (b.avgAppreciation != null) ? b.avgAppreciation : -1;
-      return bv - av;
+      const ar = (a.avgAppreciation != null) ? a.avgAppreciation : -1;
+      const br = (b.avgAppreciation != null) ? b.avgAppreciation : -1;
+      if (recoMode === 'easy') {
+        const ad = (a.avgDifficulte != null) ? a.avgDifficulte : 21; // sans note, relégué en fin
+        const bd = (b.avgDifficulte != null) ? b.avgDifficulte : 21;
+        return (ad - bd) || (br - ar);
+      }
+      if (recoMode === 'short') return ((a.distance_km || 0) - (b.distance_km || 0)) || (br - ar);
+      return br - ar; // 'rating' : le mieux noté
     })
     .slice(0, 1);
   todo.forEach(t => {
