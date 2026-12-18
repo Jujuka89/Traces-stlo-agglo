@@ -959,6 +959,8 @@
     </div>
     <button class="btn btn-outline" id="print-sheet-btn" type="button" style="margin-top:8px; font-family:'Inter',sans-serif; font-size:14px; cursor:pointer;">🖨️ Imprimer la fiche de navigation (A4)</button>
     <div style="font-size:11.5px; color:var(--text-dim); margin:6px 0 2px; text-align:center;">Pas de GPS ? Une fiche papier avec carte, profil et road-book.</div>
+    <button class="btn btn-outline" id="roadbook-btn" type="button" style="margin-top:8px; font-family:'Inter',sans-serif; font-size:14px; cursor:pointer;">📖 Roadbook par kilomètre (papier)</button>
+    <div style="font-size:11.5px; color:var(--text-dim); margin:6px 0 2px; text-align:center;">Un tronçon de 1 km par case, avec mini-carte, virages, dénivelé et repères.</div>
 
     <div class="section-title" id="trace-departs-title">🚴 Départs proposés</div>
     <div id="trace-departs"></div>
@@ -5096,6 +5098,233 @@ async function openPrintSheet() {
   w.document.open(); w.document.write(html); w.document.close();
 }
 document.getElementById('print-sheet-btn').addEventListener('click', openPrintSheet);
+/* ===== Roadbook papier (A4) : un tronçon de 1 km par case =====
+   buildRoadbookHTML(trace, opts) -> chaîne HTML imprimable.
+   trace : { name, coords:[[lat,lon]], dist_km:[], eles:[], stats:{distance_km,gain_m,loss_m,min_ele,max_ele} }
+   opts  : { stepKm: 1, markers: [{lat, lon, type:'coeur'|'danger'|'gras'|'ferme'|'parking'|'lieu', label}], title, subtitle } */
+function buildRoadbookHTML(trace, opts) {
+  opts = opts || {};
+  const STEP = opts.stepKm || 1;
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const C = trace.coords, D = trace.dist_km, E = trace.eles;
+  const total = D[D.length - 1];
+  const R = 6371000, rad = Math.PI / 180;
+  const lat0 = C[0][0];
+  const kx = Math.cos(lat0 * rad);
+  // projection locale en mètres (x vers l'est, y vers le nord)
+  const P = C.map(c => [(c[1] - C[0][1]) * rad * R * kx, (c[0] - C[0][0]) * rad * R]);
+
+  // point à une distance donnée (km) le long de la trace (interpolé)
+  function idxAt(km) {
+    let lo = 0, hi = D.length - 1;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (D[m] < km) lo = m + 1; else hi = m; }
+    return lo;
+  }
+  function posAt(km) {
+    km = Math.max(0, Math.min(total, km));
+    const i = idxAt(km); if (i === 0) return P[0].slice();
+    const f = (km - D[i - 1]) / ((D[i] - D[i - 1]) || 1);
+    return [P[i - 1][0] + (P[i][0] - P[i - 1][0]) * f, P[i - 1][1] + (P[i][1] - P[i - 1][1]) * f];
+  }
+  function eleAt(km) {
+    km = Math.max(0, Math.min(total, km));
+    const i = idxAt(km); if (i === 0) return E[0];
+    const f = (km - D[i - 1]) / ((D[i] - D[i - 1]) || 1);
+    return E[i - 1] + (E[i] - E[i - 1]) * f;
+  }
+
+  // ---- 1) Détection des virages (trace rééchantillonnée tous les 20 m) ----
+  const STEP_M = 0.02, pts = [];
+  for (let k = 0; k <= total + 1e-9; k += STEP_M) pts.push({ km: k, p: posAt(k) });
+  const brg = (a, b) => Math.atan2(b[0] - a[0], b[1] - a[1]) / rad; // 0° = est ; seule la différence compte
+  const norm = a => { while (a > 180) a -= 360; while (a <= -180) a += 360; return a; };
+  const L = 4; // fenêtre de 80 m avant / après (lisse le bruit GPS)
+  const raw = [];
+  for (let i = L; i < pts.length - L; i++) {
+    const a1 = brg(pts[i - L].p, pts[i].p), a2 = brg(pts[i].p, pts[i + L].p);
+    raw.push({ i, km: pts[i].km, d: norm(a2 - a1) }); // d>0 : à gauche (sens trigo)
+  }
+  const turns = [];
+  let cur = null;
+  raw.forEach(r => {
+    const sig = Math.abs(r.d) >= 42;
+    if (sig && cur && Math.sign(r.d) === Math.sign(cur.sum) && r.i - cur.last <= 3) {
+      cur.last = r.i; cur.sum = Math.max(Math.abs(cur.sum), Math.abs(r.d)) * Math.sign(r.d);
+      if (Math.abs(r.d) >= cur.peak) { cur.peak = Math.abs(r.d); cur.km = r.km; }
+    } else if (sig) {
+      if (cur) turns.push(cur);
+      cur = { i: r.i, last: r.i, km: r.km, peak: Math.abs(r.d), sum: r.d };
+    } else if (cur && r.i - cur.last > 3) { turns.push(cur); cur = null; }
+  });
+  if (cur) turns.push(cur);
+  const instr = turns.map(t => {
+    const a = Math.abs(t.sum), left = t.sum > 0;
+    let txt, ico;
+    if (a >= 150) { txt = 'Demi-tour / épingle ' + (left ? 'à gauche' : 'à droite'); ico = left ? '↰' : '↱'; }
+    else if (a >= 80) { txt = 'Tourner ' + (left ? 'à gauche' : 'à droite'); ico = left ? '←' : '→'; }
+    else if (a >= 60) { txt = 'Virage ' + (left ? 'à gauche' : 'à droite'); ico = left ? '↖' : '↗'; }
+    else { txt = 'Léger virage à ' + (left ? 'gauche' : 'droite'); ico = left ? '↖' : '↗'; }
+    return { km: t.km, txt, ico, kind: 'turn' };
+  });
+
+  // ---- 2) Repères (coeurs, dangers, parkings…) calés sur la trace ----
+  const TYPES = { coeur: ['❤', 'Coup de cœur', '#d6336c'], danger: ['!', 'Danger', '#e03131'], gras: ['~', 'Passage gras', '#8d5524'],
+                  ferme: ['✕', 'Chemin fermé', '#e03131'], parking: ['P', 'Parking', '#1971c2'], lieu: ['★', 'Point d’intérêt', '#e8590c'] };
+  const marks = [];
+  (opts.markers || []).forEach(m => {
+    const q = [(m.lon - C[0][1]) * rad * R * kx, (m.lat - C[0][0]) * rad * R];
+    let best = 1e18, bi = 0;
+    for (let i = 0; i < P.length; i++) { const dx = P[i][0] - q[0], dy = P[i][1] - q[1], dd = dx * dx + dy * dy; if (dd < best) { best = dd; bi = i; } }
+    if (Math.sqrt(best) <= 60) marks.push({ km: D[bi], type: m.type, label: m.label || '', kind: 'mark' });
+  });
+
+  // ---- 3) Cases d'un kilomètre ----
+  const n = Math.max(1, Math.ceil(total / STEP - 1e-9));
+  const W = 150, H = 150; // mini-carte
+  const fmt = (v, d) => v.toFixed(d == null ? 1 : d).replace('.', ',');
+  const cards = [];
+  for (let s = 0; s < n; s++) {
+    const a = s * STEP, b = Math.min(total, (s + 1) * STEP);
+    // points du tronçon + contexte de 250 m
+    const segPts = [], ctxPts = [];
+    for (let k = Math.max(0, a - 0.25); k <= Math.min(total, b + 0.25) + 1e-9; k += 0.01) ctxPts.push(posAt(k));
+    for (let k = a; k <= b + 1e-9; k += 0.01) segPts.push(posAt(k));
+    let minx = 1e18, maxx = -1e18, miny = 1e18, maxy = -1e18;
+    segPts.forEach(p => { minx = Math.min(minx, p[0]); maxx = Math.max(maxx, p[0]); miny = Math.min(miny, p[1]); maxy = Math.max(maxy, p[1]); });
+    const span = Math.max(maxx - minx, maxy - miny, 250) * 1.25;
+    const cx = (minx + maxx) / 2, cy = (miny + maxy) / 2, sc = W / span;
+    const X = p => (W / 2 + (p[0] - cx) * sc).toFixed(1), Y = p => (H / 2 - (p[1] - cy) * sc).toFixed(1);
+    const path = ps => ps.map((p, i) => (i ? 'L' : 'M') + X(p) + ' ' + Y(p)).join('');
+    // fond de carte OpenStreetMap (tuiles) si opts.tiles est fourni : modèle d'URL avec {z} {x} {y}
+    let tilesSvg = '';
+    if (opts.tiles) {
+      const toLL = p => [C[0][0] + p[1] / (R * rad), C[0][1] + p[0] / (R * rad * kx)];
+      const z = Math.max(12, Math.min(17, Math.ceil(Math.log2(156543.03 * Math.cos(C[0][0] * rad) * sc * 2))));
+      const n2 = Math.pow(2, z);
+      const tx = lon => (lon + 180) / 360 * n2;
+      const ty = lat => (1 - Math.log(Math.tan(lat * rad) + 1 / Math.cos(lat * rad)) / Math.PI) / 2 * n2;
+      const lonOf = x => x / n2 * 360 - 180;
+      const latOf = y => Math.atan(Math.sinh(Math.PI * (1 - 2 * y / n2))) / rad;
+      const vx = (lon) => W / 2 + ((lon - C[0][1]) * rad * R * kx - cx) * sc;
+      const vy = (lat) => H / 2 - (((lat - C[0][0]) * rad * R) - cy) * sc;
+      const tl = toLL([cx - W / 2 / sc, cy + H / 2 / sc]), br = toLL([cx + W / 2 / sc, cy - H / 2 / sc]);
+      for (let xx = Math.floor(tx(tl[1])); xx <= Math.floor(tx(br[1])); xx++) {
+        for (let yy = Math.floor(ty(tl[0])); yy <= Math.floor(ty(br[0])); yy++) {
+          const x0 = vx(lonOf(xx)), x1 = vx(lonOf(xx + 1)), y0 = vy(latOf(yy)), y1 = vy(latOf(yy + 1));
+          const url = opts.tiles.replace('{z}', z).replace('{x}', xx).replace('{y}', yy);
+          tilesSvg += '<image href="' + url + '" x="' + x0.toFixed(2) + '" y="' + y0.toFixed(2) + '" width="' + (x1 - x0 + 0.4).toFixed(2) + '" height="' + (y1 - y0 + 0.4).toFixed(2) + '" preserveAspectRatio="none"/>';
+        }
+      }
+    }
+    // trace complète en fond (clippée) pour situer le tronçon
+    const bg = path(P.filter((_, i) => i % 2 === 0));
+    const e0 = segPts[0], e1 = segPts[segPts.length - 1];
+    // flèches de sens tous les ~250 m
+    let arrows = '';
+    for (let k = a + 0.125; k < b - 0.05; k += 0.25) {
+      const p1 = posAt(k - 0.02), p2 = posAt(k + 0.02);
+      const ang = Math.atan2(-(p2[1] - p1[1]), p2[0] - p1[0]) / rad;
+      const pm = posAt(k);
+      arrows += '<path d="M-5 -4 L4 0 L-5 4 Z" fill="#111" transform="translate(' + X(pm) + ' ' + Y(pm) + ') rotate(' + ang.toFixed(0) + ')"/>';
+    }
+    // pastilles des repères de ce tronçon
+    const inSeg = marks.filter(m => m.km >= a && m.km < b + (s === n - 1 ? 0.001 : 0));
+    let mk = '';
+    inSeg.forEach(m => {
+      const t = TYPES[m.type] || TYPES.lieu, pm = posAt(m.km);
+      mk += '<circle cx="' + X(pm) + '" cy="' + Y(pm) + '" r="8" fill="' + t[2] + '" stroke="#fff" stroke-width="1.5"/>' +
+            '<text x="' + X(pm) + '" y="' + (+Y(pm) + 3.5) + '" text-anchor="middle" font-size="10" font-weight="700" fill="#fff" font-family="DejaVu Sans, Arial">' + t[0] + '</text>';
+    });
+    const map = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="map"><defs><clipPath id="c' + s + '"><rect width="' + W + '" height="' + H + '"/></clipPath></defs>' +
+      '<rect width="' + W + '" height="' + H + '" fill="#f4f1ea"/>' +
+      '<g clip-path="url(#c' + s + ')">' + tilesSvg + '<path d="' + bg + '" fill="none" stroke="' + (opts.tiles ? '#6b7280' : '#c9c4b8') + '" stroke-width="2.4" stroke-linejoin="round" opacity="0.8"/>' +
+      '<path d="' + path(ctxPts) + '" fill="none" stroke="#9aa" stroke-width="3" stroke-dasharray="1 4" stroke-linecap="round"/>' +
+      '<path d="' + path(segPts) + '" fill="none" stroke="#fff" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/><path d="' + path(segPts) + '" fill="none" stroke="#e8590c" stroke-width="4.2" stroke-linejoin="round" stroke-linecap="round"/>' + arrows + '</g>' +
+      '<circle cx="' + X(e0) + '" cy="' + Y(e0) + '" r="5" fill="#2b8a3e" stroke="#fff" stroke-width="1.5"/>' +
+      '<rect x="' + (+X(e1) - 4.5) + '" y="' + (+Y(e1) - 4.5) + '" width="9" height="9" fill="#111" stroke="#fff" stroke-width="1.5"/>' + mk +
+      '<g transform="translate(' + (W - 14) + ' 16)"><path d="M0 -10 L5 4 L0 1 L-5 4 Z" fill="#333"/><text y="14" text-anchor="middle" font-size="9" font-weight="700" fill="#333" font-family="DejaVu Sans, Arial">N</text></g>' +
+      '<rect x="0.75" y="0.75" width="' + (W - 1.5) + '" height="' + (H - 1.5) + '" fill="none" stroke="#333" stroke-width="1.5"/></svg>';
+
+    // profil d'altitude du tronçon
+    const PW = 330, PH = 46; let emin = 1e9, emax = -1e9, up = 0, dn = 0, prev = null; const el = [];
+    for (let k = a; k <= b + 1e-9; k += 0.02) { const e = eleAt(k); el.push([k, e]); emin = Math.min(emin, e); emax = Math.max(emax, e); if (prev != null) { const d = e - prev; if (d > 0) up += d; else dn -= d; } prev = e; }
+    const er = Math.max(emax - emin, 12), ey = e => (PH - 4 - (e - emin) / er * (PH - 12)).toFixed(1), ex = k => (((k - a) / ((b - a) || 1)) * PW).toFixed(1);
+    const area = 'M0 ' + PH + el.map(p => 'L' + ex(p[0]) + ' ' + ey(p[1])).join('') + 'L' + PW + ' ' + PH + 'Z';
+    const prof = '<svg viewBox="0 0 ' + PW + ' ' + PH + '" class="prof"><path d="' + area + '" fill="#d3e3d0" stroke="#3a7d44" stroke-width="1.2"/>' +
+      '<text x="3" y="9" font-size="8" fill="#333" font-family="DejaVu Sans, Arial">' + Math.round(emax) + ' m</text><text x="3" y="' + (PH - 2) + '" font-size="8" fill="#333" font-family="DejaVu Sans, Arial">' + Math.round(emin) + ' m</text></svg>';
+
+    // consignes du tronçon
+    const items = instr.filter(t => t.km >= a && t.km < b).concat(inSeg).sort((x, y) => x.km - y.km);
+    let rows = '';
+    if (!items.length) rows = '<div class="row straight"><span class="ico">↑</span><span class="t">Continuer tout droit</span></div>';
+    items.forEach(it => {
+      if (it.kind === 'mark') {
+        const t = TYPES[it.type] || TYPES.lieu;
+        rows += '<div class="row"><span class="ico" style="color:' + t[2] + '">' + t[0] + '</span><span class="t"><b>' + esc(t[1]) + '</b>' + (it.label ? ' · ' + esc(it.label) : '') + '</span><span class="m">' + fmt(it.km) + '</span></div>';
+      } else {
+        rows += '<div class="row"><span class="ico">' + it.ico + '</span><span class="t">' + esc(it.txt) + '</span><span class="m">' + fmt(it.km) + '</span></div>';
+      }
+    });
+    const first = s === 0 ? '<div class="row start"><span class="ico">▶</span><span class="t"><b>DÉPART</b>' + (opts.startLabel ? ' · ' + esc(opts.startLabel) : '') + '</span><span class="m">0,0</span></div>' : '';
+    const last = s === n - 1 ? '<div class="row start"><span class="ico">■</span><span class="t"><b>ARRIVÉE</b></span><span class="m">' + fmt(total) + '</span></div>' : '';
+    cards.push('<section class="card"><header><span class="km">' + fmt(a) + ' → ' + fmt(b) + ' km</span><span class="dp">▲ ' + Math.round(up) + ' m &nbsp;▼ ' + Math.round(dn) + ' m</span><span class="rest">reste ' + fmt(total - b) + ' km</span></header>' +
+      '<div class="body">' + map + '<div class="rows">' + first + rows + last + '</div></div>' + prof + '</section>');
+  }
+
+  // ---- 4) Profil complet (dernière page) ----
+  const FW = 700, FH = 150; let gmin = Math.min.apply(null, E), gmax = Math.max.apply(null, E);
+  const gx = k => (k / total * FW).toFixed(1), gy = e => (FH - 18 - (e - gmin) / ((gmax - gmin) || 1) * (FH - 36)).toFixed(1);
+  let fp = 'M0 ' + FH; for (let i = 0; i < E.length; i += 2) fp += 'L' + gx(D[i]) + ' ' + gy(E[i]); fp += 'L' + FW + ' ' + FH + 'Z';
+  let ticks = ''; for (let k = 0; k <= total; k += 5) ticks += '<line x1="' + gx(k) + '" y1="0" x2="' + gx(k) + '" y2="' + FH + '" stroke="#bbb" stroke-dasharray="2 3"/><text x="' + (+gx(k) + 2) + '" y="' + (FH - 3) + '" font-size="9" font-family="DejaVu Sans, Arial">' + k + ' km</text>';
+  const full = '<svg viewBox="0 0 ' + FW + ' ' + FH + '" style="width:100%"><path d="' + fp + '" fill="#d3e3d0" stroke="#3a7d44" stroke-width="1.4"/>' + ticks + '</svg>';
+
+  const st = trace.stats || {};
+  const cover = '<section class="cover"><div class="brand">RIDE TO SAINT-LÔ · ROADBOOK</div><h1>' + esc(opts.title || trace.name) + '</h1>' +
+    (opts.subtitle ? '<div class="sub">' + esc(opts.subtitle) + '</div>' : '') +
+    '<div class="kpis"><div><b>' + fmt(st.distance_km != null ? st.distance_km : total, 1) + ' km</b><span>distance</span></div><div><b>+' + Math.round(st.gain_m || 0) + ' m</b><span>dénivelé positif</span></div>' +
+    '<div><b>-' + Math.round(st.loss_m || 0) + ' m</b><span>dénivelé négatif</span></div><div><b>' + Math.round(st.min_ele) + '–' + Math.round(st.max_ele) + ' m</b><span>altitude</span></div></div>' +
+    '<div class="legend"><b>Lire le roadbook</b> : chaque case = 1 km. Le trait orange est le tronçon à rouler (point vert = début, carré noir = fin) ; les pointillés montrent la suite et le trait gris le reste du parcours. ' +
+    'Les nombres à droite des consignes sont les kilomètres depuis le départ. Les virages sont détectés à partir de la trace : en cas de doute, suivez le GPS du site.</div>' +
+    (opts.safety ? '<div class="legend">' + esc(opts.safety) + '</div>' : '') + (opts.tiles ? '<div class="legend" style="border-color:#999;background:#f3f3f3">Fond de carte : © contributeurs OpenStreetMap (openstreetmap.org/copyright).</div>' : '') + '<h2>Profil du parcours</h2>' + full + '</section>';
+
+  const css = '@page{size:A4;margin:10mm}*{box-sizing:border-box}body{font-family:"DejaVu Sans",Arial,sans-serif;color:#111;margin:0;font-size:10px}' +
+    '.cover{page-break-after:always}.brand{font-size:11px;letter-spacing:2px;color:#e8590c;font-weight:700}h1{font-size:30px;margin:6px 0 2px}.sub{font-size:13px;color:#555;margin-bottom:12px}h2{font-size:14px;margin:18px 0 6px}' +
+    '.kpis{display:flex;gap:10px;margin:14px 0}.kpis div{flex:1;border:1.5px solid #111;border-radius:6px;padding:8px;text-align:center}.kpis b{display:block;font-size:17px}.kpis span{font-size:9px;color:#555}' +
+    '.legend{border-left:4px solid #e8590c;background:#fff4ec;padding:7px 10px;margin:8px 0;line-height:1.45;font-size:10px}' +
+    '.grid{display:flex;flex-wrap:wrap;gap:4mm}.card{width:calc(50% - 2mm);border:1.5px solid #111;border-radius:5px;padding:3mm;height:86mm;page-break-inside:avoid;overflow:hidden}' +
+    '.card header{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1.5px solid #111;padding-bottom:2mm;margin-bottom:2mm}.km{font-weight:700;font-size:14px}.dp{font-size:9px}.rest{font-size:9px;color:#555}' +
+    '.body{display:flex;gap:3mm}.map{width:46mm;height:46mm;flex:none}.rows{flex:1;min-width:0}.prof{width:100%;height:16mm;margin-top:3mm;display:block}' +
+    '.row{display:flex;gap:2mm;align-items:center;border-bottom:.5px solid #ccc;padding:1mm 0;font-size:10px}.row .ico{width:5mm;text-align:center;font-weight:700;font-size:12px}.row .t{flex:1}.row .m{font-size:9px;color:#555}.row.start{background:#eef6ee}';
+  return '<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Roadbook ' + esc(trace.name) + '</title><style>' + css + '</style></head><body>' + cover + '<div class="grid">' + cards.join('') + '</div></body></html>';
+}
+
+/* Bouton « Roadbook » de la fiche d'un parcours : ouvre le roadbook (1 case par km) dans un nouvel onglet et lance l'impression */
+function openRoadbook() {
+  const t = TRACES[currentTraceId];
+  if (!t || !t.coords) return;
+  const markers = [];
+  Object.values(sigDocs || {}).forEach(x => {
+    markers.push({ lat: x.lat, lon: x.lon, type: x.motif === 'ferme' ? 'ferme' : x.type, label: x.type === 'danger' ? (x.text || '') : '' });
+  });
+  (PARKING_POINTS || []).forEach(p => markers.push({ lat: p.lat, lon: p.lon, type: 'parking', label: p.num ? 'P' + p.num : (p.name || '') }));
+  (LIEUX || []).forEach(l => markers.push({ lat: l.lat, lon: l.lon, type: ['coeur', 'danger', 'gras', 'parking'].includes(l.type) ? l.type : 'lieu', label: l.nom }));
+  const html = buildRoadbookHTML(t, {
+    subtitle: 'Saint-Lô Agglo · VTT · ride-to-saint-lo.fr',
+    safety: 'Roulez prudemment, respectez le code de la route, les propriétés privées et prévenez un proche de votre itinéraire.',
+    markers,
+    tiles: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
+  });
+  const w = window.open('', '_blank');
+  if (!w) { alert('Autorisez les fenêtres pop-up pour afficher le roadbook.'); return; }
+  w.document.open(); w.document.write(html); w.document.close();
+  // impression une fois les cartes chargées (ou après 10 s au plus)
+  let done = false;
+  const go = () => { if (done) return; done = true; try { w.focus(); w.print(); } catch (e) {} };
+  w.addEventListener('load', () => setTimeout(go, 500));
+  setTimeout(go, 10000);
+}
+document.getElementById('roadbook-btn').addEventListener('click', openRoadbook);
+
 
 /* ---------- PROPOSER UN DÉPART (depuis la fiche d'un parcours) ----------
    Le départ est publié directement dans la collection « evenements » (pas de validation) ; l'admin peut le retirer. */
