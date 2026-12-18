@@ -751,6 +751,7 @@
     <div class="page-sub">Vos statistiques personnelles — visibles par vous uniquement.</div>
 
     <div class="stats-grid" id="participant-stats"></div>
+    <div class="stat-card" id="participant-level-estimate" style="display:none; margin-top:12px; text-align:left;"></div>
 
     <div class="section-title">Badges · <span id="participant-badges-season">Saison 1</span> <span id="participant-badges-count" style="color:var(--text-dim); font-weight:500; text-transform:none; letter-spacing:0;"></span></div>
     <div class="badges-grid" id="participant-badges" style="margin-bottom:20px;"></div>
@@ -3964,6 +3965,42 @@ document.getElementById('badge-modal-close').addEventListener('click', () => {
   document.getElementById('badge-modal').style.display = 'none';
 });
 
+/* Niveau estimé (visible uniquement par le participant) : effort équivalent = distance + D+/100 (en km), divisé par la durée,
+   calculé sur les 3 dernières sorties validées avec une durée. Seuils en km-effort/h. */
+const LEVEL_ESTIMATE_THRESHOLDS = [9, 11.5, 14, 17];
+function estimateLevel(entries) {
+  const list = (entries || [])
+    .filter(e => e.dureeSecondes > 300 && TRACES[e.traceId])
+    .sort((a, b) => ((b.date && b.date.seconds) || 0) - ((a.date && a.date.seconds) || 0))
+    .slice(0, 3);
+  if (!list.length) return null;
+  let effort = 0, sec = 0;
+  list.forEach(e => {
+    const st = TRACES[e.traceId].stats;
+    effort += st.distance_km + st.gain_m / 100;
+    sec += e.dureeSecondes;
+  });
+  const speed = effort / (sec / 3600);
+  let n = 1;
+  LEVEL_ESTIMATE_THRESHOLDS.forEach(t => { if (speed >= t) n++; });
+  return { n, speed, count: list.length };
+}
+function renderLevelEstimate(uid, entries) {
+  const box = document.getElementById('participant-level-estimate');
+  if (!box) return;
+  if (!currentUser || uid !== currentUser.uid) { box.style.display = 'none'; return; }
+  const est = estimateLevel(entries);
+  box.style.display = 'block';
+  if (!est) {
+    box.innerHTML = '<div class="stat-label">Niveau estimé</div><div style="font-size:14px; margin-top:6px;">Validez un parcours avec une trace GPX pour obtenir une estimation de votre niveau.</div>';
+    return;
+  }
+  const l = DEPART_LEVELS.find(x => x.n === est.n);
+  box.innerHTML = '<div class="stat-label">Niveau estimé · visible par vous uniquement</div>' +
+    '<div class="stat-value" style="margin-top:4px;">🚵 ' + est.n + '/5 · ' + escHtml(l ? l.name : '') + '</div>' +
+    '<div style="font-size:13px; color:var(--text-dim); margin-top:6px;">Estimation indicative d\'après vos ' + est.count + ' dernière' + (est.count > 1 ? 's' : '') + ' sortie' + (est.count > 1 ? 's' : '') + ' avec durée (distance et dénivelé rapportés au temps).</div>';
+}
+
 function openParticipant(uid) {
   let p = participantsIndex[uid];
   if (!p && currentUser && uid === currentUser.uid) {
@@ -4013,6 +4050,7 @@ function openParticipant(uid) {
     '<div>🛰️ ' + gpxCount + ' trace' + (gpxCount > 1 ? 's' : '') + ' GPX × ' + POINTS_GPX + ' pts = <strong style="color:var(--text);">' + gpxPts + ' pts</strong></div>';
 
   renderParticipantBadges(p.entries);
+  renderLevelEstimate(uid, p.entries);
 
   const galleryTitle = document.getElementById('participant-gallery-title');
   const galleryEl = document.getElementById('participant-gallery');
