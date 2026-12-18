@@ -5189,17 +5189,23 @@ function buildRoadbookHTML(trace, opts) {
     const segPts = [], ctxPts = [];
     for (let k = Math.max(0, a - 0.25); k <= Math.min(total, b + 0.25) + 1e-9; k += 0.01) ctxPts.push(posAt(k));
     for (let k = a; k <= b + 1e-9; k += 0.01) segPts.push(posAt(k));
-    let minx = 1e18, maxx = -1e18, miny = 1e18, maxy = -1e18;
-    segPts.forEach(p => { minx = Math.min(minx, p[0]); maxx = Math.max(maxx, p[0]); miny = Math.min(miny, p[1]); maxy = Math.max(maxy, p[1]); });
-    const span = Math.max(maxx - minx, maxy - miny, 250) * 1.25;
-    const cx = (minx + maxx) / 2, cy = (miny + maxy) / 2, sc = W / span;
-    const X = p => (W / 2 + (p[0] - cx) * sc).toFixed(1), Y = p => (H / 2 - (p[1] - cy) * sc).toFixed(1);
+    // cap du vélo sur ce tronçon (0° = nord) : la carte est tournée pour que ce cap soit vers le haut
+    let hp1 = posAt(a), hp2 = posAt(b);
+    if (Math.hypot(hp2[0] - hp1[0], hp2[1] - hp1[1]) < 100) hp2 = posAt(Math.min(total, a + 0.15));
+    const theta = Math.atan2(hp2[0] - hp1[0], hp2[1] - hp1[1]) / rad;
+    const hx = Math.sin(theta * rad), hy = Math.cos(theta * rad), rx = hy, ry = -hx; // vecteurs « haut » et « droite » de la carte tournée
+    let umin = 1e18, umax = -1e18, vmin = 1e18, vmax = -1e18;
+    segPts.forEach(p => { const u = p[0] * hx + p[1] * hy, v = p[0] * rx + p[1] * ry; umin = Math.min(umin, u); umax = Math.max(umax, u); vmin = Math.min(vmin, v); vmax = Math.max(vmax, v); });
+    const span = Math.max(umax - umin, vmax - vmin, 250) * 1.25;
+    const uc = (umin + umax) / 2, vc = (vmin + vmax) / 2;
+    const cx = uc * hx + vc * rx, cy = uc * hy + vc * ry, sc = W / span;
+        const X = p => (W / 2 + (p[0] - cx) * sc).toFixed(1), Y = p => (H / 2 - (p[1] - cy) * sc).toFixed(1);
     const path = ps => ps.map((p, i) => (i ? 'L' : 'M') + X(p) + ' ' + Y(p)).join('');
     // fond de carte OpenStreetMap (tuiles) si opts.tiles est fourni : modèle d'URL avec {z} {x} {y}
     let tilesSvg = '';
     if (opts.tiles) {
       const toLL = p => [C[0][0] + p[1] / (R * rad), C[0][1] + p[0] / (R * rad * kx)];
-      const z = Math.max(12, Math.min(17, Math.ceil(Math.log2(156543.03 * Math.cos(C[0][0] * rad) * sc * 2))));
+      const z = Math.max(12, Math.min(17, Math.ceil(Math.log2(156543.03 * Math.cos(C[0][0] * rad) * sc * 1.6))));
       const n2 = Math.pow(2, z);
       const tx = lon => (lon + 180) / 360 * n2;
       const ty = lat => (1 - Math.log(Math.tan(lat * rad) + 1 / Math.cos(lat * rad)) / Math.PI) / 2 * n2;
@@ -5207,7 +5213,7 @@ function buildRoadbookHTML(trace, opts) {
       const latOf = y => Math.atan(Math.sinh(Math.PI * (1 - 2 * y / n2))) / rad;
       const vx = (lon) => W / 2 + ((lon - C[0][1]) * rad * R * kx - cx) * sc;
       const vy = (lat) => H / 2 - (((lat - C[0][0]) * rad * R) - cy) * sc;
-      const tl = toLL([cx - W / 2 / sc, cy + H / 2 / sc]), br = toLL([cx + W / 2 / sc, cy - H / 2 / sc]);
+      const tl = toLL([cx - 0.75 * W / sc, cy + 0.75 * H / sc]), br = toLL([cx + 0.75 * W / sc, cy - 0.75 * H / sc]);
       for (let xx = Math.floor(tx(tl[1])); xx <= Math.floor(tx(br[1])); xx++) {
         for (let yy = Math.floor(ty(tl[0])); yy <= Math.floor(ty(br[0])); yy++) {
           const x0 = vx(lonOf(xx)), x1 = vx(lonOf(xx + 1)), y0 = vy(latOf(yy)), y1 = vy(latOf(yy + 1));
@@ -5235,14 +5241,27 @@ function buildRoadbookHTML(trace, opts) {
       mk += '<circle cx="' + X(pm) + '" cy="' + Y(pm) + '" r="8" fill="' + t[2] + '" stroke="#fff" stroke-width="1.5"/>' +
             '<text x="' + X(pm) + '" y="' + (+Y(pm) + 3.5) + '" text-anchor="middle" font-size="10" font-weight="700" fill="#fff" font-family="DejaVu Sans, Arial">' + t[0] + '</text>';
     });
+    const unrot = (x, y) => ' transform="rotate(' + theta.toFixed(1) + ' ' + x + ' ' + y + ')"'; // garde les lettres droites
+    const mk2 = inSeg.map(m => {
+      const t = TYPES[m.type] || TYPES.lieu, pm = posAt(m.km), x = +X(pm), y = +Y(pm);
+      return '<circle cx="' + x + '" cy="' + y + '" r="8" fill="' + t[2] + '" stroke="#fff" stroke-width="1.5"/>' +
+        '<text x="' + x + '" y="' + (y + 3.5) + '" text-anchor="middle" font-size="10" font-weight="700" fill="#fff" font-family="DejaVu Sans, Arial"' + unrot(x, y) + '>' + t[0] + '</text>';
+    }).join('');
+    // boussole : la flèche indique où est le nord sur la carte tournée
+    const ph = -theta * rad, cxn = W - 20, cyn = 20;
+    const compass = '<g><circle cx="' + cxn + '" cy="' + cyn + '" r="14" fill="#fff" fill-opacity="0.88" stroke="#333" stroke-width="0.8"/>' +
+      '<path d="M0 -6 L2.8 3 L0 1 L-2.8 3 Z" fill="#c92a2a" transform="translate(' + cxn + ' ' + cyn + ') rotate(' + (-theta).toFixed(1) + ')"/>' +
+      '<text x="' + (cxn + Math.sin(ph) * 10.2).toFixed(1) + '" y="' + (cyn - Math.cos(ph) * 10.2 + 2.6).toFixed(1) + '" text-anchor="middle" font-size="7.5" font-weight="700" fill="#333" font-family="DejaVu Sans, Arial">N</text></g>';
     const map = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="map"><defs><clipPath id="c' + s + '"><rect width="' + W + '" height="' + H + '"/></clipPath></defs>' +
       '<rect width="' + W + '" height="' + H + '" fill="#f4f1ea"/>' +
-      '<g clip-path="url(#c' + s + ')">' + tilesSvg + '<path d="' + bg + '" fill="none" stroke="' + (opts.tiles ? '#6b7280' : '#c9c4b8') + '" stroke-width="2.4" stroke-linejoin="round" opacity="0.8"/>' +
+      '<g clip-path="url(#c' + s + ')"><g transform="rotate(' + (-theta).toFixed(1) + ' ' + (W / 2) + ' ' + (H / 2) + ')">' + tilesSvg +
+      '<path d="' + bg + '" fill="none" stroke="' + (opts.tiles ? '#6b7280' : '#c9c4b8') + '" stroke-width="2.4" stroke-linejoin="round" opacity="0.8"/>' +
       '<path d="' + path(ctxPts) + '" fill="none" stroke="#9aa" stroke-width="3" stroke-dasharray="1 4" stroke-linecap="round"/>' +
-      '<path d="' + path(segPts) + '" fill="none" stroke="#fff" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/><path d="' + path(segPts) + '" fill="none" stroke="#e8590c" stroke-width="4.2" stroke-linejoin="round" stroke-linecap="round"/>' + arrows + '</g>' +
+      '<path d="' + path(segPts) + '" fill="none" stroke="#fff" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>' +
+      '<path d="' + path(segPts) + '" fill="none" stroke="#e8590c" stroke-width="4.2" stroke-linejoin="round" stroke-linecap="round"/>' + arrows +
       '<circle cx="' + X(e0) + '" cy="' + Y(e0) + '" r="5" fill="#2b8a3e" stroke="#fff" stroke-width="1.5"/>' +
-      '<rect x="' + (+X(e1) - 4.5) + '" y="' + (+Y(e1) - 4.5) + '" width="9" height="9" fill="#111" stroke="#fff" stroke-width="1.5"/>' + mk +
-      '<g transform="translate(' + (W - 14) + ' 16)"><path d="M0 -10 L5 4 L0 1 L-5 4 Z" fill="#333"/><text y="14" text-anchor="middle" font-size="9" font-weight="700" fill="#333" font-family="DejaVu Sans, Arial">N</text></g>' +
+      '<rect x="' + (+X(e1) - 4.5) + '" y="' + (+Y(e1) - 4.5) + '" width="9" height="9" fill="#111" stroke="#fff" stroke-width="1.5"' + unrot(+X(e1), +Y(e1)) + '/>' + mk2 +
+      '</g></g>' + compass +
       '<rect x="0.75" y="0.75" width="' + (W - 1.5) + '" height="' + (H - 1.5) + '" fill="none" stroke="#333" stroke-width="1.5"/></svg>';
 
     // profil d'altitude du tronçon
@@ -5283,7 +5302,7 @@ function buildRoadbookHTML(trace, opts) {
     (opts.subtitle ? '<div class="sub">' + esc(opts.subtitle) + '</div>' : '') +
     '<div class="kpis"><div><b>' + fmt(st.distance_km != null ? st.distance_km : total, 1) + ' km</b><span>distance</span></div><div><b>+' + Math.round(st.gain_m || 0) + ' m</b><span>dénivelé positif</span></div>' +
     '<div><b>-' + Math.round(st.loss_m || 0) + ' m</b><span>dénivelé négatif</span></div><div><b>' + Math.round(st.min_ele) + '–' + Math.round(st.max_ele) + ' m</b><span>altitude</span></div></div>' +
-    '<div class="legend"><b>Lire le roadbook</b> : chaque case = 1 km. Le trait orange est le tronçon à rouler (point vert = début, carré noir = fin) ; les pointillés montrent la suite et le trait gris le reste du parcours. ' +
+    '<div class="legend"><b>Lire le roadbook</b> : chaque case = 1 km. Le trait orange est le tronçon à rouler (point vert = début, carré noir = fin) ; les pointillés montrent la suite et le trait gris le reste du parcours. Chaque carte est tournée : le haut de la carte est toujours la direction où roule le vélo (la boussole indique le nord). ' +
     'Les nombres à droite des consignes sont les kilomètres depuis le départ. Les virages sont détectés à partir de la trace : en cas de doute, suivez le GPS du site.</div>' +
     (opts.safety ? '<div class="legend">' + esc(opts.safety) + '</div>' : '') + (opts.tiles ? '<div class="legend" style="border-color:#999;background:#f3f3f3">Fond de carte : © contributeurs OpenStreetMap (openstreetmap.org/copyright).</div>' : '') + '<h2>Profil du parcours</h2>' + full + '</section>';
 
