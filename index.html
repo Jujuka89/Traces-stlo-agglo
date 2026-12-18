@@ -3714,7 +3714,7 @@ function renderParcoursRanking() {
     card.innerHTML = '<div class="leaderboard-rank">' + (i + 1) + '</div>' + traceCardBody(t);
     if (parcoursSortMode === 'coeur' || parcoursSortMode === 'gras') {
       const meta = card.querySelector('.trace-card-meta');
-      if (meta) meta.textContent += ' · ' + (parcoursSortMode === 'coeur' ? '❤️ ' + scoreCoeur(t) + (nbCoeursJaunes(t) ? ' (dont 💛 ' + nbCoeursJaunes(t) + ' × ' + POIDS_COEUR_JAUNE + ')' : '') : '🟤 ' + (t.nbGras || 0));
+      if (meta) meta.textContent += ' · ' + (parcoursSortMode === 'coeur' ? '❤️ ' + (t.nbCoeur || 0) + (nbCoeursJaunes(t) ? ' · 💛 ' + nbCoeursJaunes(t) : '') : '🟤 ' + (t.nbGras || 0));
     }
     card.addEventListener('click', () => openTrace(t.id));
     list.appendChild(card);
