@@ -597,12 +597,17 @@
       <button class="btn btn-primary" id="gate-signup" style="flex:1;">Créer un compte</button>
       <button class="btn btn-grey" id="gate-login" style="flex:1;">Se connecter</button>
     </div>
+    <div class="gate-hide" style="font-size:12px; color:var(--text-dim); margin-top:10px; line-height:1.5;">📧 À l'inscription, un e-mail de confirmation vous est envoyé : <strong style="color:#FFB020;">pensez à vérifier vos SPAM</strong> (courriers indésirables).</div>
     <div class="msg" id="gate-msg"></div>
     <div id="gate-verify">
+      <div id="gate-spam-box" style="background:rgba(255,176,32,0.12); border:1px solid #FFB020; border-radius:10px; padding:12px 14px; margin-bottom:14px; font-size:13px; line-height:1.5; color:var(--text);">
+        <strong style="color:#FFB020;">⚠️ Vérifiez vos SPAM !</strong><br>
+        Le mail de confirmation arrive très souvent dans les <strong>courriers indésirables (spam)</strong>, voire dans « Promotions » ou « Autres ». Regardez-y, puis cliquez sur « Ce n'est pas un spam ». L'expéditeur s'appelle « noreply » et le message peut mettre quelques minutes à arriver.
+      </div>
       <button class="btn btn-primary" id="gate-verify-check" type="button" style="width:100%;">J'ai confirmé mon adresse</button>
       <button class="btn btn-grey" id="gate-verify-resend" type="button" style="width:100%; margin-top:8px;">Renvoyer l'e-mail de confirmation</button>
       <button class="btn btn-grey" id="gate-verify-out" type="button" style="width:100%; margin-top:8px;">Se déconnecter / changer d'adresse</button>
-      <div style="font-size:12px; color:var(--text-dim); margin-top:10px;">Pensez à regarder dans vos courriers indésirables (spam).</div>
+      <div style="font-size:12px; color:var(--text-dim); margin-top:10px;">Toujours rien ? Vérifiez l'orthographe de votre adresse, attendez quelques minutes, puis utilisez « Renvoyer l'e-mail ».</div>
     </div>
     <a href="#" id="gate-back" class="gate-hide">← Retour au site</a>
     <div style="margin-top:14px; font-size:12px; text-align:center;"><a href="confidentialite.html" target="_blank" rel="noopener" style="color:var(--text-dim);">Politique de confidentialité</a></div>
@@ -5627,7 +5632,7 @@ document.getElementById('gate-verify-check').addEventListener('click', async () 
 document.getElementById('gate-verify-resend').addEventListener('click', async () => {
   try {
     await sendEmailVerification(auth.currentUser);
-    gateMsg.className = 'msg'; gateMsg.textContent = '✉️ E-mail de confirmation renvoyé à ' + auth.currentUser.email + '.';
+    gateMsg.className = 'msg'; gateMsg.textContent = '✉️ E-mail de confirmation renvoyé à ' + auth.currentUser.email + '. ⚠️ Vérifiez aussi vos SPAM (courriers indésirables).';
   } catch (e) { gateMsg.className = 'msg err'; gateMsg.textContent = errFr(e.code); }
 });
 document.getElementById('gate-verify-out').addEventListener('click', () => { signOut(auth); });
@@ -5649,7 +5654,7 @@ document.getElementById('gate-signup').addEventListener('click', async () => {
     setDoc(doc(db, 'stats', 'site'), { inscrits: increment(1) }, { merge: true }).catch(() => {});
     try {
       await sendEmailVerification(cred.user);
-      gateMsg.className = 'msg'; gateMsg.textContent = '✉️ E-mail de confirmation envoyé à ' + cred.user.email + '. Cliquez sur le lien reçu, puis appuyez sur « J\'ai confirmé mon adresse ».';
+      gateMsg.className = 'msg'; gateMsg.textContent = '✉️ E-mail de confirmation envoyé à ' + cred.user.email + '. ⚠️ Pensez à vérifier vos SPAM (courriers indésirables). Cliquez sur le lien reçu, puis appuyez sur « J\'ai confirmé mon adresse ».';
     } catch (e2) {
       gateMsg.className = 'msg err'; gateMsg.textContent = "Compte créé, mais l'e-mail n'a pas pu être envoyé (" + errFr(e2.code) + ") Utilisez « Renvoyer l'e-mail ».";
     }
