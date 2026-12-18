@@ -5849,6 +5849,7 @@ async function enterVisitorMode() {
     watchGallery();
     watchNews();
     watchSiteStats();
+    bumpVisitCounter(); // les visiteurs non connectés comptent aussi (1 par appareil et par jour)
     loadWeather();
     renderTraceList();
     renderVisitorTicker();
