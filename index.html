@@ -5290,12 +5290,56 @@ function buildRoadbookHTML(trace, opts) {
       '<div class="body">' + map + '<div class="rows">' + first + rows + last + '</div></div>' + prof + '</section>');
   }
 
-  // ---- 4) Profil complet (dernière page) ----
-  const FW = 700, FH = 150; let gmin = Math.min.apply(null, E), gmax = Math.max.apply(null, E);
-  const gx = k => (k / total * FW).toFixed(1), gy = e => (FH - 18 - (e - gmin) / ((gmax - gmin) || 1) * (FH - 36)).toFixed(1);
-  let fp = 'M0 ' + FH; for (let i = 0; i < E.length; i += 2) fp += 'L' + gx(D[i]) + ' ' + gy(E[i]); fp += 'L' + FW + ' ' + FH + 'Z';
-  let ticks = ''; for (let k = 0; k <= total; k += 5) ticks += '<line x1="' + gx(k) + '" y1="0" x2="' + gx(k) + '" y2="' + FH + '" stroke="#bbb" stroke-dasharray="2 3"/><text x="' + (+gx(k) + 2) + '" y="' + (FH - 3) + '" font-size="9" font-family="DejaVu Sans, Arial">' + k + ' km</text>';
-  const full = '<svg viewBox="0 0 ' + FW + ' ' + FH + '" style="width:100%"><path d="' + fp + '" fill="#d3e3d0" stroke="#3a7d44" stroke-width="1.4"/>' + ticks + '</svg>';
+  // ---- 4) Carte générale du parcours (page de garde) : trace, départ, repères tous les 5 km, points d'intérêt ----
+  const GW = 700, GH = 410;
+  let gx0 = 1e18, gx1 = -1e18, gy0 = 1e18, gy1 = -1e18;
+  P.forEach(p => { gx0 = Math.min(gx0, p[0]); gx1 = Math.max(gx1, p[0]); gy0 = Math.min(gy0, p[1]); gy1 = Math.max(gy1, p[1]); });
+  const gsc = Math.min(GW / ((gx1 - gx0) * 1.12 || 1), GH / ((gy1 - gy0) * 1.12 || 1)), gcx = (gx0 + gx1) / 2, gcy = (gy0 + gy1) / 2;
+  const GX = p => (GW / 2 + (p[0] - gcx) * gsc).toFixed(1), GY = p => (GH / 2 - (p[1] - gcy) * gsc).toFixed(1);
+  let gTiles = '';
+  if (opts.tiles) {
+    const gz = Math.max(11, Math.min(16, Math.ceil(Math.log2(156543.03 * Math.cos(C[0][0] * rad) * gsc * 1.6))));
+    const gn = Math.pow(2, gz);
+    const gtx = lon => (lon + 180) / 360 * gn, gty = lat => (1 - Math.log(Math.tan(lat * rad) + 1 / Math.cos(lat * rad)) / Math.PI) / 2 * gn;
+    const glon = x => x / gn * 360 - 180, glat = y => Math.atan(Math.sinh(Math.PI * (1 - 2 * y / gn))) / rad;
+    const gvx = lon => GW / 2 + ((lon - C[0][1]) * rad * R * kx - gcx) * gsc, gvy = lat => GH / 2 - (((lat - C[0][0]) * rad * R) - gcy) * gsc;
+    const ll = p => [C[0][0] + p[1] / (R * rad), C[0][1] + p[0] / (R * rad * kx)];
+    const gtl = ll([gcx - GW / 2 / gsc, gcy + GH / 2 / gsc]), gbr = ll([gcx + GW / 2 / gsc, gcy - GH / 2 / gsc]);
+    for (let xx = Math.floor(gtx(gtl[1])); xx <= Math.floor(gtx(gbr[1])); xx++) {
+      for (let yy = Math.floor(gty(gtl[0])); yy <= Math.floor(gty(gbr[0])); yy++) {
+        const x0 = gvx(glon(xx)), x1 = gvx(glon(xx + 1)), y0 = gvy(glat(yy)), y1 = gvy(glat(yy + 1));
+        gTiles += '<image href="' + opts.tiles.replace('{z}', gz).replace('{x}', xx).replace('{y}', yy) + '" x="' + x0.toFixed(2) + '" y="' + y0.toFixed(2) + '" width="' + (x1 - x0 + 0.4).toFixed(2) + '" height="' + (y1 - y0 + 0.4).toFixed(2) + '" preserveAspectRatio="none"/>';
+      }
+    }
+  }
+  const gpath = P.filter((_, i) => i % 2 === 0 || i === P.length - 1).map((p, i) => (i ? 'L' : 'M') + GX(p) + ' ' + GY(p)).join('');
+  let gArrows = '';
+  for (let k = 1; k < total; k += Math.max(1.5, total / 14)) {
+    const p1 = posAt(k - 0.03), p2 = posAt(k + 0.03), pm = posAt(k);
+    const ang = Math.atan2(-(p2[1] - p1[1]), p2[0] - p1[0]) / rad;
+    gArrows += '<path d="M-6 -5 L5 0 L-6 5 Z" fill="#111" stroke="#fff" stroke-width="1" transform="translate(' + GX(pm) + ' ' + GY(pm) + ') rotate(' + ang.toFixed(0) + ')"/>';
+  }
+  let gKm = '';
+  for (let k = 5; k < total - 0.8; k += 5) {
+    const pm = posAt(k);
+    gKm += '<rect x="' + (+GX(pm) - 10) + '" y="' + (+GY(pm) - 8) + '" width="20" height="16" rx="3" fill="#111" stroke="#fff" stroke-width="1.5"/>' +
+      '<text x="' + GX(pm) + '" y="' + (+GY(pm) + 4) + '" text-anchor="middle" font-size="10" font-weight="700" fill="#fff" font-family="DejaVu Sans, Arial">' + k + '</text>';
+  }
+  let gMarks = '';
+  marks.forEach(m => {
+    const t = TYPES[m.type] || TYPES.lieu, pm = posAt(m.km);
+    gMarks += '<circle cx="' + GX(pm) + '" cy="' + GY(pm) + '" r="9" fill="' + t[2] + '" stroke="#fff" stroke-width="1.6"/>' +
+      '<text x="' + GX(pm) + '" y="' + (+GY(pm) + 4) + '" text-anchor="middle" font-size="11" font-weight="700" fill="#fff" font-family="DejaVu Sans, Arial">' + t[0] + '</text>';
+  });
+  const gs = posAt(0);
+  const gmap = '<svg viewBox="0 0 ' + GW + ' ' + GH + '" style="width:100%;display:block"><defs><clipPath id="gclip"><rect width="' + GW + '" height="' + GH + '"/></clipPath></defs>' +
+    '<rect width="' + GW + '" height="' + GH + '" fill="#f4f1ea"/><g clip-path="url(#gclip)">' + gTiles +
+    '<path d="' + gpath + '" fill="none" stroke="#fff" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>' +
+    '<path d="' + gpath + '" fill="none" stroke="#e8590c" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>' + gArrows + gKm + gMarks +
+    '<circle cx="' + GX(gs) + '" cy="' + GY(gs) + '" r="11" fill="#2b8a3e" stroke="#fff" stroke-width="2.5"/>' +
+    '<text x="' + GX(gs) + '" y="' + (+GY(gs) + 4) + '" text-anchor="middle" font-size="11" font-weight="700" fill="#fff" font-family="DejaVu Sans, Arial">D</text></g>' +
+    '<g transform="translate(' + (GW - 26) + ' 30)"><circle r="18" fill="#fff" fill-opacity="0.88" stroke="#333"/><path d="M0 -13 L5 5 L0 1.5 L-5 5 Z" fill="#c92a2a"/><text y="15" text-anchor="middle" font-size="9" font-weight="700" fill="#333" font-family="DejaVu Sans, Arial">N</text></g>' +
+    '<rect x="1" y="1" width="' + (GW - 2) + '" height="' + (GH - 2) + '" fill="none" stroke="#333" stroke-width="2"/></svg>';
 
   const st = trace.stats || {};
   const cover = '<section class="cover"><div class="brand">RIDE TO SAINT-LÔ · ROADBOOK</div><h1>' + esc(opts.title || trace.name) + '</h1>' +
@@ -5304,7 +5348,7 @@ function buildRoadbookHTML(trace, opts) {
     '<div><b>-' + Math.round(st.loss_m || 0) + ' m</b><span>dénivelé négatif</span></div><div><b>' + Math.round(st.min_ele) + '–' + Math.round(st.max_ele) + ' m</b><span>altitude</span></div></div>' +
     '<div class="legend"><b>Lire le roadbook</b> : chaque case = 1 km. Le trait orange est le tronçon à rouler (point vert = début, carré noir = fin) ; les pointillés montrent la suite et le trait gris le reste du parcours. Chaque carte est tournée : le haut de la carte est toujours la direction où roule le vélo (la boussole indique le nord). ' +
     'Les nombres à droite des consignes sont les kilomètres depuis le départ. Les virages sont détectés à partir de la trace : en cas de doute, suivez le GPS du site.</div>' +
-    (opts.safety ? '<div class="legend">' + esc(opts.safety) + '</div>' : '') + (opts.tiles ? '<div class="legend" style="border-color:#999;background:#f3f3f3">Fond de carte : © contributeurs OpenStreetMap (openstreetmap.org/copyright).</div>' : '') + '<h2>Profil du parcours</h2>' + full + '</section>';
+    (opts.safety ? '<div class="legend">' + esc(opts.safety) + '</div>' : '') + (opts.tiles ? '<div class="legend" style="border-color:#999;background:#f3f3f3">Fond de carte : © contributeurs OpenStreetMap (openstreetmap.org/copyright).</div>' : '') + '<h2>Carte du parcours</h2>' + gmap + '<div class="legend" style="margin-top:6px">D = départ · ■ repère tous les 5 km (numéro = km depuis le départ) · les flèches montrent le sens de circulation</div></section>';
 
   const css = '@page{size:A4;margin:10mm}*{box-sizing:border-box}body{font-family:"DejaVu Sans",Arial,sans-serif;color:#111;margin:0;font-size:10px}' +
     '.cover{page-break-after:always}.brand{font-size:11px;letter-spacing:2px;color:#e8590c;font-weight:700}h1{font-size:30px;margin:6px 0 2px}.sub{font-size:13px;color:#555;margin-bottom:12px}h2{font-size:14px;margin:18px 0 6px}' +
