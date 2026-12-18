@@ -2909,6 +2909,7 @@ function watchLieux() {
     LIEUX = ((snap.exists() && snap.data().items) || []).filter(x => x && isFinite(x.lat) && isFinite(x.lon) && x.nom)
       .map(x => ({ id: String(x.id || ''), parcours: x.parcours || '*', type: LIEU_TYPES[x.type] ? x.type : 'autre', nom: String(x.nom), lat: Number(x.lat), lon: Number(x.lon), text: x.text || '' }));
     done();
+    try { if (parcoursSortMode === 'coeur') renderParcoursRanking(); } catch (e) {}
     try { if (map && currentTraceId && TRACES[currentTraceId]) renderLieux(TRACES[currentTraceId]); } catch (e) {}
     try { if (nav && nav.trace) nav.lieux = lieuxForTrace(nav.trace); } catch (e) {}
     try { if (isAdmin() && adminView.style.display === 'block') renderAdminLieux(); } catch (e) {}
@@ -3656,6 +3657,22 @@ function renderTopParticipant() {
 
 let parcoursSortMode = 'rating';
 
+/* Coups de cœur jaunes (💛 de l'organisation) = lieux de type 'coeur' à moins de LIEU_NEAR_TRACE_M d'une trace.
+   Pour le tri « Le plus de coups de cœur », un 💛 compte pour 3 ❤️ de participants. */
+const POIDS_COEUR_JAUNE = 3;
+let jaunesCache = { src: null, map: {} };
+function nbCoeursJaunes(t) {
+  if (jaunesCache.src !== LIEUX) {
+    jaunesCache = { src: LIEUX, map: {} };
+    TRACE_LIST.forEach(x => {
+      const full = TRACES[x.id];
+      jaunesCache.map[x.id] = (full && full.coords) ? lieuxForTrace(full).filter(l => l.type === 'coeur').length : 0;
+    });
+  }
+  return jaunesCache.map[t.id] || 0;
+}
+function scoreCoeur(t) { return (t.nbCoeur || 0) + POIDS_COEUR_JAUNE * nbCoeursJaunes(t); }
+
 function renderParcoursRanking() {
   const list = document.getElementById('parcours-list');
   if (!list) return;
@@ -3676,8 +3693,8 @@ function renderParcoursRanking() {
       return bv - av; // le plus difficile d'abord
     }
     if (parcoursSortMode === 'coeur' || parcoursSortMode === 'gras') {
-      const k = parcoursSortMode === 'coeur' ? 'nbCoeur' : 'nbGras';
-      const d = (b[k] || 0) - (a[k] || 0); // le plus de signalements d'abord
+      const val = (t) => parcoursSortMode === 'coeur' ? scoreCoeur(t) : (t.nbGras || 0); // 💛 = 3 ❤️
+      const d = val(b) - val(a); // le plus de signalements d'abord
       if (d) return d;
       const ar = (a.avgAppreciation != null) ? a.avgAppreciation : -1; // à égalité : meilleure note
       const br = (b.avgAppreciation != null) ? b.avgAppreciation : -1;
@@ -3697,7 +3714,7 @@ function renderParcoursRanking() {
     card.innerHTML = '<div class="leaderboard-rank">' + (i + 1) + '</div>' + traceCardBody(t);
     if (parcoursSortMode === 'coeur' || parcoursSortMode === 'gras') {
       const meta = card.querySelector('.trace-card-meta');
-      if (meta) meta.textContent += ' · ' + (parcoursSortMode === 'coeur' ? '❤️ ' + (t.nbCoeur || 0) : '🟤 ' + (t.nbGras || 0));
+      if (meta) meta.textContent += ' · ' + (parcoursSortMode === 'coeur' ? '❤️ ' + scoreCoeur(t) + (nbCoeursJaunes(t) ? ' (dont 💛 ' + nbCoeursJaunes(t) + ' × ' + POIDS_COEUR_JAUNE + ')' : '') : '🟤 ' + (t.nbGras || 0));
     }
     card.addEventListener('click', () => openTrace(t.id));
     list.appendChild(card);
