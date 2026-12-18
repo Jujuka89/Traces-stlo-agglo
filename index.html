@@ -1708,7 +1708,7 @@ function renderAdminFeed() {
 let adminPSort = { key: 'pts', dir: -1 };
 let adminOpenUid = null;
 const ADMIN_PCOLS = [
-  { k: 'nom', l: 'Nom' }, { k: 'email', l: 'E-mail' }, { k: 'inscrit', l: 'Inscrit le' },
+  { k: 'nom', l: 'Nom' }, { k: 'email', l: 'E-mail' }, { k: 'verif', l: '✉️ Vérifié' }, { k: 'inscrit', l: 'Inscrit le' },
   { k: 'count', l: 'Parcours' }, { k: 'pts', l: 'Points' }, { k: 'dist', l: 'Km' }, { k: 'gain', l: 'D+ (m)' },
   { k: 'dur', l: 'Temps' }, { k: 'photos', l: '📷' }, { k: 'gpx', l: '🛰️' }, { k: 'badges', l: '🏅' }, { k: 'last', l: 'Dernière activité' }, { k: 'unl', l: '🔓 Visibles' }, { k: 'tester', l: '🧪 Testeur' }
 ];
@@ -1738,6 +1738,7 @@ function buildAdminPeople() {
       count: p.entries.length, dist, gain, dur, photos, gpx, last,
       pts: p.entries.length * POINTS_PARCOURS + photos * POINTS_PHOTO + gpx * POINTS_GPX,
       badges: buildBadgeDefs().filter(d => st[d.metric] >= d.target).length,
+      verif: (adminUsers[p.uid] && adminUsers[p.uid].emailVerifie === true) ? 2 : (adminUsers[p.uid] && adminUsers[p.uid].emailVerifie === false) ? 0 : 1, // 2 = vérifié, 0 = non vérifié, 1 = inconnu
       unl: p.unlocked.length,
       tester: (seasonState.testers || []).includes(p.uid) ? 1 : 0
     });
@@ -1775,6 +1776,7 @@ function renderAdminParticipants() {
     '<tr data-uid="' + escHtml(p.uid) + '">' +
       '<td><strong>' + escHtml(p.nom || '(nom inconnu)') + '</strong>' + (ADMIN_UIDS.includes(p.uid) ? ' 🔧' : '') + '</td>' +
       '<td class="pt-email" title="' + escHtml(p.email) + '">' + escHtml(p.email || '—') + '</td>' +
+      '<td style="text-align:center;" title="' + (p.verif === 2 ? 'Adresse e-mail vérifiée' : p.verif === 0 ? 'Adresse e-mail pas encore vérifiée' : 'Inconnu : le participant ne s\'est pas reconnecté depuis la mise en place de ce suivi') + '">' + (p.verif === 2 ? '✅' : p.verif === 0 ? '❌' : '—') + '</td>' +
       '<td>' + fmtShortDate(p.inscrit, false) + '</td>' +
       '<td>' + p.count + '</td><td>' + p.pts + '</td>' +
       '<td>' + p.dist.toFixed(1) + '</td><td>' + Math.round(p.gain) + '</td>' +
@@ -1801,7 +1803,7 @@ function renderAdminParticipantModal() {
   document.getElementById('apm-body').innerHTML =
     '<div style="font-family:\'Space Grotesk\',sans-serif; font-size:20px; font-weight:700; color:var(--text);">' + escHtml(p.nom || '(nom inconnu)') + '</div>' +
     '<div style="font-size:12.5px; color:var(--text-dim); margin:4px 0 14px; line-height:1.6;">' +
-      escHtml(p.email || 'e-mail inconnu') + '<br>Inscrit le ' + fmtShortDate(p.inscrit, true) + ' · Dernière activité : ' + fmtShortDate(p.last, true) + '<br>' +
+      escHtml(p.email || 'e-mail inconnu') + (p.verif === 2 ? ' · ✅ e-mail vérifié' : p.verif === 0 ? ' · ❌ e-mail non vérifié' : '') + '<br>Inscrit le ' + fmtShortDate(p.inscrit, true) + ' · Dernière activité : ' + fmtShortDate(p.last, true) + '<br>' +
       '<span style="opacity:0.7;">UID : ' + escHtml(p.uid) + '</span></div>' +
     '<div class="stats-grid" style="grid-template-columns:repeat(3,1fr); margin-bottom:16px;">' +
       stats.map(s => '<div class="stat-card" style="padding:10px;"><div class="stat-value" style="font-size:17px;">' + s.v + '</div><div class="stat-label">' + s.l + '</div></div>').join('') + '</div>' +
@@ -5887,6 +5889,8 @@ async function enterVisitorMode() {
 onAuthStateChanged(auth, async (user) => {
   if (user) { try { watchParkings(); watchLieux(); } catch (e) {} } // relit les parkings une fois connecté (règle : lecture réservée aux connectés)
   currentUser = user;
+  // Mémorise si l'adresse e-mail est vérifiée (lisible par l'admin dans la liste des participants ; Firebase Auth n'est pas lisible côté site)
+  if (user) { try { setDoc(doc(db, 'users', user.uid), { emailVerifie: !!user.emailVerified }, { merge: true }).catch(() => {}); } catch (e) {} }
   if (user && needsEmailVerification(user)) {
     // Adresse e-mail pas encore confirmée : on n'ouvre pas le site, on affiche l'écran de confirmation
     justSignedUp = false;
