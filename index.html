@@ -1225,7 +1225,7 @@ import {
   GoogleAuthProvider, FacebookAuthProvider, signInWithPopup
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
-  getFirestore, doc, setDoc, getDoc, collection, collectionGroup, onSnapshot, serverTimestamp, increment, arrayUnion, arrayRemove, deleteDoc, updateDoc, deleteField, query, where
+  getFirestore, doc, setDoc, getDoc, getDocFromServer, collection, collectionGroup, onSnapshot, serverTimestamp, increment, arrayUnion, arrayRemove, deleteDoc, updateDoc, deleteField, query, where
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -4539,6 +4539,20 @@ async function loadUnlockedTraces() {
   firstTracePending = data.firstTracePending === true;
   userDocHasPendingField = typeof data.firstTracePending === 'boolean';
   unlockedTraces = (Array.isArray(data.unlockedTraces) && data.unlockedTraces.length) ? data.unlockedTraces : null;
+  if (!unlockedTraces) {
+    // Liste vide ou absente : avant d'en conclure que le compte repart de 0 (et de proposer le choix de la première trace),
+    // on la relit directement sur le serveur (jamais depuis le cache). Si cette relecture échoue, on s'arrête (aucune écriture).
+    try {
+      const s2 = await getDocFromServer(doc(db, 'users', currentUser.uid));
+      const d2 = s2.exists() ? s2.data() : {};
+      if (Array.isArray(d2.unlockedTraces) && d2.unlockedTraces.length) {
+        console.warn('[VTT diag] la 1re lecture était vide, la relecture serveur a retrouvé', d2.unlockedTraces.length, 'trace(s)');
+        unlockedTraces = d2.unlockedTraces;
+        firstTracePending = d2.firstTracePending === true;
+        userDocHasPendingField = typeof d2.firstTracePending === 'boolean';
+      }
+    } catch (e) { unlockedTraces = null; unlockedLoadFailed = true; }
+  }
 }
 
 function tracesAreAdjacent(traceA, traceB, thresholdMeters) {
@@ -4693,8 +4707,18 @@ onboardRulesOk.addEventListener('click', async () => {
   const label = btn.textContent;
   btn.disabled = true; btn.textContent = 'Enregistrement…';
   try {
-    await setDoc(doc(db, 'users', currentUser.uid), { unlockedTraces: [chosenStartTraceId], firstTracePending: false, reglementAccepteLe: serverTimestamp() }, { merge: true });
-    unlockedTraces = [chosenStartTraceId];
+    // Sécurité : si le serveur a déjà une liste de traces pour ce compte, on la garde (on ne l'écrase jamais par une seule trace)
+    const sOn = await getDocFromServer(doc(db, 'users', currentUser.uid));
+    const dOn = sOn.exists() ? sOn.data() : {};
+    const already = (Array.isArray(dOn.unlockedTraces) && dOn.unlockedTraces.length) ? dOn.unlockedTraces : null;
+    if (already) {
+      await setDoc(doc(db, 'users', currentUser.uid), { firstTracePending: false, reglementAccepteLe: serverTimestamp() }, { merge: true });
+      unlockedTraces = already;
+      chosenStartTraceId = already[0];
+    } else {
+      await setDoc(doc(db, 'users', currentUser.uid), { unlockedTraces: [chosenStartTraceId], firstTracePending: false, reglementAccepteLe: serverTimestamp() }, { merge: true });
+      unlockedTraces = [chosenStartTraceId];
+    }
     firstTracePending = false;
     needsFirstTrace = false;
     closeOnboarding();
