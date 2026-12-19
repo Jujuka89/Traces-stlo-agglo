@@ -5265,10 +5265,6 @@ function buildRoadbookHTML(trace, opts) {
     // profil d'altitude du tronçon
     const PW = 330, PH = 46; let emin = 1e9, emax = -1e9, up = 0, dn = 0, prev = null; const el = [];
     for (let k = a; k <= b + 1e-9; k += 0.02) { const e = eleAt(k); el.push([k, e]); emin = Math.min(emin, e); emax = Math.max(emax, e); if (prev != null) { const d = e - prev; if (d > 0) up += d; else dn -= d; } prev = e; }
-    const er = Math.max(emax - emin, 12), ey = e => (PH - 4 - (e - emin) / er * (PH - 12)).toFixed(1), ex = k => (((k - a) / ((b - a) || 1)) * PW).toFixed(1);
-    const area = 'M0 ' + PH + el.map(p => 'L' + ex(p[0]) + ' ' + ey(p[1])).join('') + 'L' + PW + ' ' + PH + 'Z';
-    const prof = '<svg viewBox="0 0 ' + PW + ' ' + PH + '" class="prof"><path d="' + area + '" fill="#d3e3d0" stroke="#3a7d44" stroke-width="1.2"/>' +
-      '<text x="3" y="9" font-size="8" fill="#333" font-family="DejaVu Sans, Arial">' + Math.round(emax) + ' m</text><text x="3" y="' + (PH - 2) + '" font-size="8" fill="#333" font-family="DejaVu Sans, Arial">' + Math.round(emin) + ' m</text></svg>';
 
     // consignes du tronçon
     const items = instr.filter(t => t.km >= a && t.km < b).concat(inSeg).sort((x, y) => x.km - y.km);
@@ -5285,7 +5281,7 @@ function buildRoadbookHTML(trace, opts) {
     const first = s === 0 ? '<div class="row start"><span class="ico">▶</span><span class="t"><b>DÉPART</b>' + (opts.startLabel ? ' · ' + esc(opts.startLabel) : '') + '</span><span class="m">0,0</span></div>' : '';
     const last = s === n - 1 ? '<div class="row start"><span class="ico">■</span><span class="t"><b>ARRIVÉE</b></span><span class="m">' + fmt(total) + '</span></div>' : '';
     cards.push('<section class="card"><header><span class="km">' + fmt(a) + ' → ' + fmt(b) + ' km</span><span class="dp">▲ ' + Math.round(up) + ' m &nbsp;▼ ' + Math.round(dn) + ' m</span><span class="rest">reste ' + fmt(total - b) + ' km</span></header>' +
-      '<div class="body">' + map + '<div class="rows">' + first + rows + last + '</div></div>' + prof + '</section>');
+      '<div class="body">' + map + '<div class="rows">' + first + rows + last + '</div></div></section>');
   }
 
   // ---- 4) Carte générale du parcours (page de garde) : trace, départ, repères tous les 5 km, points d'intérêt ----
@@ -5354,7 +5350,7 @@ function buildRoadbookHTML(trace, opts) {
     '.legend{border-left:4px solid #e8590c;background:#fff4ec;padding:7px 10px;margin:8px 0;line-height:1.45;font-size:10px}' +
     '.grid{display:flex;flex-wrap:wrap;gap:4mm}.card{width:calc(50% - 2mm);border:1.5px solid #111;border-radius:5px;padding:3mm;height:86mm;page-break-inside:avoid;overflow:hidden}' +
     '.card header{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1.5px solid #111;padding-bottom:2mm;margin-bottom:2mm}.km{font-weight:700;font-size:14px}.dp{font-size:9px}.rest{font-size:9px;color:#555}' +
-    '.body{display:flex;gap:3mm}.map{width:46mm;height:46mm;flex:none}.rows{flex:1;min-width:0}.prof{width:100%;height:16mm;margin-top:3mm;display:block}' +
+    '.body{display:flex;gap:3mm}.map{width:46mm;height:46mm;flex:none}.rows{flex:1;min-width:0}' +
     '.row{display:flex;gap:2mm;align-items:center;border-bottom:.5px solid #ccc;padding:1mm 0;font-size:10px}.row .ico{width:5mm;text-align:center;font-weight:700;font-size:12px}.row .t{flex:1}.row .m{font-size:9px;color:#555}.row.start{background:#eef6ee}';
   return '<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Roadbook ' + esc(trace.name) + '</title><style>' + css + '</style></head><body>' + cover + '<div class="grid">' + cards.join('') + '</div></body></html>';
 }
