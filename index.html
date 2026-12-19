@@ -4520,19 +4520,21 @@ function isTraceUnlocked(traceId) {
   return unlockedTraces.includes(traceId);
 }
 
+let unlockedLoadFailed = false;   // true si la lecture de users/{uid} a échoué (≠ « aucune trace enregistrée »)
+let userDocHasPendingField = false; // le document users/{uid} contient déjà le champ firstTracePending (compte géré par le nouveau système)
 async function loadUnlockedTraces() {
+  unlockedLoadFailed = false; userDocHasPendingField = false;
   if (!currentUser) { unlockedTraces = null; firstTracePending = false; return; }
-  try {
-    const snap = await getDoc(doc(db, 'users', currentUser.uid));
-    firstTracePending = snap.exists() && snap.data().firstTracePending === true;
-    if (snap.exists() && Array.isArray(snap.data().unlockedTraces) && snap.data().unlockedTraces.length) {
-      unlockedTraces = snap.data().unlockedTraces;
-    } else {
-      unlockedTraces = null;
-    }
-  } catch (e) {
-    unlockedTraces = null;
+  let snap = null;
+  for (let attempt = 0; attempt < 2 && !snap; attempt++) {
+    try { snap = await getDoc(doc(db, 'users', currentUser.uid)); }
+    catch (e) { if (attempt === 0) await new Promise(r => setTimeout(r, 800)); }
   }
+  if (!snap) { unlockedTraces = null; firstTracePending = false; unlockedLoadFailed = true; return; }
+  const data = snap.exists() ? snap.data() : {};
+  firstTracePending = data.firstTracePending === true;
+  userDocHasPendingField = typeof data.firstTracePending === 'boolean';
+  unlockedTraces = (Array.isArray(data.unlockedTraces) && data.unlockedTraces.length) ? data.unlockedTraces : null;
 }
 
 function tracesAreAdjacent(traceA, traceB, thresholdMeters) {
@@ -5890,7 +5892,9 @@ onAuthStateChanged(auth, async (user) => {
       await loadUnlockedTraces();
       await loadSeason();
       if (!unlockedTraces) {
-        if (!justSignedUp && !isNewEmailAccount(user) && !firstTracePending) {
+        // Rétroactivité uniquement pour un VRAI ancien compte : lecture réussie ET champ firstTracePending jamais écrit.
+        // (Après une réinitialisation ou un choix de première trace, ce champ existe : on ne redonne jamais toutes les traces.)
+        if (!justSignedUp && !isNewEmailAccount(user) && !firstTracePending && !unlockedLoadFailed && !userDocHasPendingField) {
           // Compte déjà existant sans document de déblocage : on lui laisse l'accès
           // à tout (rétroactivité), pour ne pas bloquer les participants déjà actifs.
           unlockedTraces = TRACE_LIST.map(t => t.id);
