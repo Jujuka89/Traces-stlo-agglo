@@ -5890,6 +5890,8 @@ onAuthStateChanged(auth, async (user) => {
       }
       if (!tracesLoaded) await loadTraces();
       await loadUnlockedTraces();
+      // Lecture du profil impossible (réseau instable) : on n'affiche rien de faux et on n'écrit rien en base.
+      if (unlockedLoadFailed) throw new Error('lecture de votre profil impossible (connexion instable), rechargez la page');
       await loadSeason();
       if (!unlockedTraces) {
         // Rétroactivité uniquement pour un VRAI ancien compte : lecture réussie ET champ firstTracePending jamais écrit.
