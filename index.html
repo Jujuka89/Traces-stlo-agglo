@@ -972,8 +972,8 @@
       <a class="btn-outline" id="gpx-download" download>⬇ Télécharger le GPX</a>
       <button class="btn btn-outline" id="propose-depart-btn" type="button">📅 Proposer un départ</button>
     </div>
-    <a class="btn-outline" id="strava-import-link" href="https://www.strava.com/upload/select" target="_blank" rel="noopener noreferrer" style="margin-top:8px; font-family:'Inter',sans-serif; font-size:14px;">📤 Importer une trace dans Strava</a>
-    <div style="font-size:11.5px; color:var(--text-dim); margin:6px 0 2px; text-align:center;">Le GPX se télécharge, puis la page d'import de Strava s'ouvre : choisissez le fichier téléchargé. Sur téléphone, si Strava rouvre son application, demandez la « version ordinateur » dans votre navigateur.</div>
+    <a class="btn-outline" id="strava-import-link" href="https://www.strava.com/routes/new" target="_blank" rel="noopener noreferrer" style="margin-top:8px; font-family:'Inter',sans-serif; font-size:14px;">📤 Importer ce parcours dans Strava</a>
+    <div style="font-size:11.5px; color:var(--text-dim); margin:6px 0 2px; text-align:center;">Le GPX se télécharge, puis le créateur d'itinéraires de Strava s'ouvre : cliquez sur l'icône d'import (flèche vers le haut) et choisissez le fichier téléchargé. Cela crée un itinéraire (pas une activité) ; Strava peut le réserver à ses abonnés. Sur téléphone, utilisez la « version ordinateur » du navigateur.</div>
     <button class="btn btn-outline" id="roadbook-btn" type="button" style="margin-top:8px; font-family:'Inter',sans-serif; font-size:14px; cursor:pointer;">📖 Roadbook par kilomètre (papier)</button>
     <div style="font-size:11.5px; color:var(--text-dim); margin:6px 0 2px; text-align:center;">Un tronçon de 1 km par case, avec mini-carte, virages, dénivelé et repères.</div>
 
@@ -5438,7 +5438,7 @@ document.getElementById('strava-import-link').addEventListener('click', (e) => {
   if (isPaused(currentTraceId)) { alert('⏸ Ce parcours est temporairement en pause : le téléchargement du GPX est désactivé.'); return; }
   const g = document.getElementById('gpx-download');
   if (g && g.getAttribute('href')) g.click();
-  window.open('https://www.strava.com/upload/select', '_blank', 'noopener');
+  window.open('https://www.strava.com/routes/new', '_blank', 'noopener');
 });
 // Parkings proches de la trace (à moins de PARKING_MAX_DISTANCE_M), le plus proche du départ en premier et présélectionné
 let departParkings = [];
