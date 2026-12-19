@@ -5134,13 +5134,13 @@ function buildRoadbookHTML(trace, opts) {
   // ---- 1) Détection des virages (trace rééchantillonnée tous les 20 m) ----
   const STEP_M = 0.02, pts = [];
   for (let k = 0; k <= total + 1e-9; k += STEP_M) pts.push({ km: k, p: posAt(k) });
-  const brg = (a, b) => Math.atan2(b[0] - a[0], b[1] - a[1]) / rad; // 0° = est ; seule la différence compte
+  const brg = (a, b) => Math.atan2(b[0] - a[0], b[1] - a[1]) / rad; // cap : 0° = nord, 90° = est (sens horaire) ; seule la différence compte
   const norm = a => { while (a > 180) a -= 360; while (a <= -180) a += 360; return a; };
   const L = 4; // fenêtre de 80 m avant / après (lisse le bruit GPS)
   const raw = [];
   for (let i = L; i < pts.length - L; i++) {
     const a1 = brg(pts[i - L].p, pts[i].p), a2 = brg(pts[i].p, pts[i + L].p);
-    raw.push({ i, km: pts[i].km, d: norm(a2 - a1) }); // d>0 : à gauche (sens trigo)
+    raw.push({ i, km: pts[i].km, d: norm(a2 - a1) }); // d>0 : cap qui tourne dans le sens horaire = à droite ; d<0 = à gauche
   }
   const turns = [];
   let cur = null;
@@ -5156,7 +5156,7 @@ function buildRoadbookHTML(trace, opts) {
   });
   if (cur) turns.push(cur);
   const instr = turns.map(t => {
-    const a = Math.abs(t.sum), left = t.sum > 0;
+    const a = Math.abs(t.sum), left = t.sum < 0; // cap = angle depuis le nord, sens horaire : une valeur qui augmente = virage à DROITE
     let txt, ico;
     if (a >= 150) { txt = 'Demi-tour / épingle ' + (left ? 'à gauche' : 'à droite'); ico = left ? '↰' : '↱'; }
     else if (a >= 80) { txt = 'Tourner ' + (left ? 'à gauche' : 'à droite'); ico = left ? '←' : '→'; }
