@@ -690,7 +690,7 @@
         <div id="home-departs" class="member-only"></div>
 
         <div class="section-title" style="margin-top:26px;">📅 Prochain événement</div>
-        <div id="home-next-event" style="cursor:pointer;" title="Voir tous les événements"></div>
+        <div id="home-next-event"></div>
 
         <div class="section-title" style="margin-top:26px;">🌦️ Météo à Saint-Lô</div>
         <div class="chart-card" id="weather-box" style="margin-bottom:20px;">
@@ -2184,7 +2184,12 @@ function escHtml(str) {
 function renderHomeNextEvent(e) {
   const box = document.getElementById('home-next-event');
   if (!box) return;
-  if (!e) { box.innerHTML = '<div style="color:var(--text-dim); font-size:13px;">Aucun événement à venir pour le moment.</div>'; return; }
+  if (!e) { // aucun événement : simple phrase, sans lien vers la page des événements
+    box.dataset.empty = '1'; box.style.cursor = 'default'; box.removeAttribute('title');
+    box.innerHTML = '<div style="color:var(--text-dim); font-size:13px;">Aucun événement à venir pour le moment.</div>';
+    return;
+  }
+  delete box.dataset.empty; box.style.cursor = 'pointer'; box.title = 'Voir tous les événements';
   const jour = e._d.getDate();
   const mois = e._d.toLocaleDateString('fr-FR', { month: 'short' }).replace('.', '');
   const annee = e._d.getFullYear();
@@ -2214,7 +2219,7 @@ function renderHomeDeparts(list) {
       '</div></div>';
   }).join('');
 }
-document.getElementById('home-next-event').addEventListener('click', () => showEvents());
+document.getElementById('home-next-event').addEventListener('click', (ev) => { if (ev.currentTarget.dataset.empty) return; showEvents(); }); // pas de lien quand il n'y a aucun événement
 document.getElementById('home-departs').addEventListener('click', (ev) => {
   const card = ev.target.closest('[data-trace]');
   if (card) openTrace(card.dataset.trace);
