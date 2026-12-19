@@ -972,6 +972,8 @@
       <a class="btn-outline" id="gpx-download" download>⬇ Télécharger le GPX</a>
       <button class="btn btn-outline" id="propose-depart-btn" type="button">📅 Proposer un départ</button>
     </div>
+    <a class="btn-outline" id="strava-import-link" href="https://www.strava.com/upload/select" target="_blank" rel="noopener noreferrer" style="margin-top:8px; font-family:'Inter',sans-serif; font-size:14px;">📤 Importer une trace dans Strava</a>
+    <div style="font-size:11.5px; color:var(--text-dim); margin:6px 0 2px; text-align:center;">Téléchargez d'abord le GPX, puis choisissez ce fichier sur la page d'import de Strava. Sur téléphone, si Strava rouvre son application, demandez la « version ordinateur » dans votre navigateur.</div>
     <button class="btn btn-outline" id="roadbook-btn" type="button" style="margin-top:8px; font-family:'Inter',sans-serif; font-size:14px; cursor:pointer;">📖 Roadbook par kilomètre (papier)</button>
     <div style="font-size:11.5px; color:var(--text-dim); margin:6px 0 2px; text-align:center;">Un tronçon de 1 km par case, avec mini-carte, virages, dénivelé et repères.</div>
 
@@ -1994,6 +1996,8 @@ function updatePauseUI() {
   btn.style.opacity = pz ? '0.45' : '';
   const gpx = document.getElementById('gpx-download');
   if (gpx) { gpx.style.opacity = pz ? '0.45' : ''; gpx.style.pointerEvents = pz ? 'none' : ''; gpx.setAttribute('aria-disabled', pz ? 'true' : 'false'); }
+  const stv = document.getElementById('strava-import-link');
+  if (stv) { stv.style.opacity = pz ? '0.45' : ''; stv.style.pointerEvents = pz ? 'none' : ''; stv.setAttribute('aria-disabled', pz ? 'true' : 'false'); }
   const dep = document.getElementById('propose-depart-btn');
   if (dep) { dep.disabled = !!pz; dep.style.opacity = pz ? '0.45' : ''; dep.style.cursor = pz ? 'not-allowed' : ''; }
 }
