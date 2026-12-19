@@ -5443,10 +5443,21 @@ if (IS_MOBILE_UA) {
 document.getElementById('strava-import-link').addEventListener('click', async (e) => {
   e.preventDefault();
   if (isPaused(currentTraceId)) { alert('⏸ Ce parcours est temporairement en pause : le téléchargement du GPX est désactivé.'); return; }
+  const hint = document.getElementById('strava-hint');
+  // Ordinateur : on ouvre d'abord la page Strava (geste direct de l'utilisateur, moins de risque de blocage), puis on télécharge le GPX
+  if (!IS_MOBILE_UA) {
+    const win = window.open(STRAVA_ROUTES_URL, '_blank');
+    if (win) { try { win.opener = null; } catch (err) { /* ignoré */ } }
+    const g = document.getElementById('gpx-download');
+    if (g && g.getAttribute('href')) g.click();
+    if (!win) {
+      hint.innerHTML = 'GPX téléchargé. Votre navigateur a bloqué l\'ouverture de Strava : <a href="' + STRAVA_ROUTES_URL + '" target="_blank" rel="noopener noreferrer" style="color:var(--accent);">cliquez ici pour ouvrir la page d\'import</a>.';
+    }
+    return;
+  }
+  // Téléphone : lien copié (Strava ouvrirait son application)
   const g = document.getElementById('gpx-download');
   if (g && g.getAttribute('href')) g.click();
-  if (!IS_MOBILE_UA) { window.open(STRAVA_ROUTES_URL, '_blank', 'noopener'); return; }
-  const hint = document.getElementById('strava-hint');
   let copied = false;
   try { await navigator.clipboard.writeText(STRAVA_ROUTES_URL); copied = true; } catch (err) { /* repli ci-dessous */ }
   hint.textContent = copied
