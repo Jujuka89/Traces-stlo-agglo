@@ -262,7 +262,7 @@
   }
   .trace-label-inner .tl-name { font-family: "Space Grotesk", sans-serif; font-weight: 600; font-size: 12px; color: #FFFFFF; }
   .trace-label-inner .tl-km { font-family: "Inter", sans-serif; font-weight: 500; font-size: 10.5px; color: #D6D8DE; }
-  #home-map.labels-off .trace-label { display: none; }
+  #home-map.labels-off .trace-label, #admin-overview-map.labels-off .trace-label { display: none; }
   .leaflet-popup-tip { background: var(--surface); }
   /* Tracés de la carte d'accueil : léger halo lumineux + transitions douces */
   #home-map path.home-trace { filter: drop-shadow(0 0 5px rgba(255,90,31,0.55)); transition: fill-opacity 0.15s ease, stroke-width 0.15s ease; }
@@ -894,6 +894,15 @@
 
     <div class="section-title" style="margin-top:32px;">Remarques reçues <span id="admin-remarks-count"></span></div>
     <div id="admin-remarks"></div>
+    <div class="section-title" style="margin-top:32px;">🗺️ Carte des parcours <span id="admin-overview-count"></span></div>
+    <div class="page-sub" style="margin-bottom:12px;">Tous les parcours comme sur la page d'accueil, sans tenir compte des déblocages. Orange = actif, gris en pointillés = en pause. Cliquez sur un tracé pour ses détails.</div>
+    <div class="admin-card" style="padding:10px;">
+      <div id="admin-overview-map" style="width:100%; height:480px; border-radius:10px; overflow:hidden;"></div>
+      <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:10px;">
+        <button class="btn btn-outline" id="admin-overview-fit" type="button" style="width:auto; padding:8px 14px;">🎯 Recentrer</button>
+        <div id="admin-overview-check" style="font-size:13px; line-height:1.6; flex:1 1 240px;"></div>
+      </div>
+    </div>
     <div class="section-title" style="margin-top:32px;">🗂 Tous les parcours <span id="admin-traces-count"></span></div>
     <div class="page-sub" style="margin-bottom:12px;">Liste complète des parcours. « Mettre en pause » garde le parcours visible mais désactive la navigation et la validation, et le retire des parcours conseillés et des parcours de départ proposés. Le nombre de ⚠️ et 🟤 signalés vous aide à repérer un souci.</div>
     <details class="admin-fold"><summary>Afficher la liste des parcours</summary><div id="admin-traces"></div></details>
@@ -2020,6 +2029,7 @@ onSnapshot(doc(db, 'config', 'pauses'), (snap) => {
 function renderAdminTraces() {
   const box = document.getElementById('admin-traces');
   if (!box) return;
+  try { if (adminView.style.display === 'block') renderAdminOverview(); } catch (e) {} // carte de contrôle : redessinée seulement si les parcours ou les pauses ont changé
   const list = [...TRACE_LIST].sort((a, b) => a.name.localeCompare(b.name, 'fr'));
   const nbPaused = list.filter(t => isPaused(t.id)).length;
   document.getElementById('admin-traces-count').textContent = list.length ? '(' + list.length + (nbPaused ? ' · ⏸ ' + nbPaused + ' en pause' : '') + ')' : '';
@@ -2940,6 +2950,78 @@ async function saveLieux() {
 }
 /* ---------- ADMIN : une seule carte pour les lieux favoris et les parkings ---------- */
 let adminLieuxMap = null, adminLieuxLayer = null, adminLieuxTraces = null;
+let adminOverviewMap = null, adminOverviewLayer = null, adminOverviewSig = '';
+
+/* Carte de contrôle (admin) : tous les parcours comme sur la page d'accueil, actifs en orange, en pause en gris pointillé,
+   avec un petit diagnostic (tracé absent ou trop court, distance ou nom différents entre index.json et le fichier du parcours). */
+function renderAdminOverview(force) {
+  const el = document.getElementById('admin-overview-map');
+  if (!el || !tracesLoaded || !isAdmin()) return;
+  const sig = TRACE_LIST.map(t => t.id + '|' + t.name + '|' + t.distance_km + '|' + (isPaused(t.id) ? 1 : 0) + '|' + ((TRACES[t.id] && TRACES[t.id].coords || []).length)).join(';');
+  if (!adminOverviewMap) {
+    adminOverviewMap = L.map(el, { zoomControl: false, zoomSnap: 0.5 }).setView([49.1155, -1.0905], 11);
+    L.control.zoom({ position: 'bottomright' }).addTo(adminOverviewMap);
+    const esri = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
+    const esriAttr = 'Tiles &copy; Esri &mdash; Esri, HERE, Garmin, OpenStreetMap contributors';
+    const base = {
+      '🌑 Sombre': L.layerGroup([
+        L.tileLayer(esri + 'Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', { maxNativeZoom: 16, maxZoom: 19, attribution: esriAttr }),
+        L.tileLayer(esri + 'Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', { maxNativeZoom: 16, maxZoom: 19 })
+      ]),
+      '🗺️ Standard': L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }),
+      '🛰️ Satellite': L.tileLayer(esri + 'World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Tiles &copy; Esri' })
+    };
+    base['🌑 Sombre'].addTo(adminOverviewMap);
+    L.control.layers(base, null, { position: 'topright' }).addTo(adminOverviewMap);
+    adminOverviewMap.createPane('labelPane');
+    adminOverviewMap.getPane('labelPane').style.zIndex = 460;
+    adminOverviewMap.getPane('labelPane').style.pointerEvents = 'none';
+    adminOverviewLayer = L.layerGroup().addTo(adminOverviewMap);
+    const toggleLabels = () => el.classList.toggle('labels-off', adminOverviewMap.getZoom() < 11);
+    adminOverviewMap.on('zoomend', toggleLabels);
+    document.getElementById('admin-overview-fit').addEventListener('click', () => {
+      if (adminOverviewMap._bounds && adminOverviewMap._bounds.isValid()) adminOverviewMap.fitBounds(adminOverviewMap._bounds, { padding: [20, 20] });
+    });
+  }
+  setTimeout(() => adminOverviewMap && adminOverviewMap.invalidateSize(), 80);
+  if (!force && sig === adminOverviewSig) return; // rien n'a changé : on ne redessine pas
+  adminOverviewSig = sig;
+
+  adminOverviewLayer.clearLayers();
+  const problems = [];
+  let nbActive = 0, nbPaused = 0, bounds = null;
+  TRACE_LIST.forEach(t => {
+    const full = TRACES[t.id];
+    const coords = full && Array.isArray(full.coords) ? full.coords : [];
+    if (coords.length < 3) { problems.push('« ' + t.name + ' » : tracé absent ou trop court (' + coords.length + ' point' + (coords.length > 1 ? 's' : '') + ')'); return; }
+    if (full.name && full.name !== t.name) problems.push('« ' + t.name + ' » : le nom diffère dans le fichier du parcours (« ' + full.name + ' »)');
+    const fk = full.stats && full.stats.distance_km;
+    if (typeof fk === 'number' && typeof t.distance_km === 'number' && Math.abs(fk - t.distance_km) > 0.05) problems.push('« ' + t.name + ' » : distance ' + t.distance_km + ' km dans index.json, ' + fk + ' km dans le fichier du parcours');
+    const paused = isPaused(t.id);
+    if (paused) nbPaused++; else nbActive++;
+    const poly = L.polygon(coords, paused ? {
+      color: '#8A8D96', weight: 2.5, fillColor: '#8A8D96', fillOpacity: 0.15, dashArray: '6 6', lineJoin: 'round'
+    } : {
+      color: '#FF5A1F', weight: 2.5, fillColor: '#FF5A1F', fillOpacity: 0.22, lineJoin: 'round'
+    }).addTo(adminOverviewLayer);
+    poly.bindPopup('<b>' + escHtml(t.name) + '</b><br>' + escHtml(String(t.distance_km)) + ' km · ' + coords.length + ' points'
+      + '<br>' + (paused ? '⏸ En pause' + (PAUSES[t.id].motif ? ' : ' + escHtml(PAUSES[t.id].motif) : '') : '✅ Actif')
+      + '<br><span style="opacity:.65; font-size:11px;">id : ' + escHtml(t.id) + '</span>');
+    L.marker(traceLabelPoint(coords), {
+      icon: L.divIcon({ className: 'trace-label', html: '<div class="trace-label-inner"><span class="tl-name">' + (paused ? '⏸ ' : '') + escHtml(t.name) + '</span><span class="tl-km">' + escHtml(String(t.distance_km)) + ' km</span></div>', iconSize: [0, 0] }),
+      interactive: false, keyboard: false, pane: 'labelPane'
+    }).addTo(adminOverviewLayer);
+    const b = poly.getBounds();
+    bounds = bounds ? bounds.extend(b) : L.latLngBounds(b.getSouthWest(), b.getNorthEast());
+  });
+  adminOverviewMap._bounds = bounds;
+  if (bounds && bounds.isValid() && !adminOverviewMap._fitDone) { adminOverviewMap.fitBounds(bounds, { padding: [20, 20] }); adminOverviewMap._fitDone = true; }
+  el.classList.toggle('labels-off', adminOverviewMap.getZoom() < 11);
+  document.getElementById('admin-overview-count').textContent = TRACE_LIST.length ? '(' + nbActive + ' actif' + (nbActive > 1 ? 's' : '') + (nbPaused ? ' · ' + nbPaused + ' en pause' : '') + ')' : '';
+  document.getElementById('admin-overview-check').innerHTML = problems.length
+    ? '<span style="color:#FFB020;">⚠️ ' + problems.length + ' point' + (problems.length > 1 ? 's' : '') + ' à vérifier :</span><br>' + problems.map(x => '• ' + escHtml(x)).join('<br>')
+    : '<span style="color:#3DDC84;">✅ ' + TRACE_LIST.length + ' parcours chargés, aucun problème détecté.</span>';
+}
 function lieuParcoursLabel(id) {
   if (!id || id === '*') return 'tous les parcours proches';
   const t = TRACES[id]; return t ? (t.name || id) : id;
@@ -3888,6 +3970,7 @@ function showAdmin() {
   homeView.style.display = 'none'; appView.style.display = 'none'; leaderboardView.style.display = 'none'; parcoursView.style.display = 'none'; galleryView.style.display = 'none'; participantView.style.display = 'none'; eventsView.style.display = 'none';
   adminView.classList.add('has-header'); adminView.style.display = 'block';
   watchAdminProposals(); watchPublicEvents(); renderAdminPublished(); watchAdminUsers(); watchActivityFeed(); renderAdminUsers(); renderAdminGallery(); watchAdminRemarks(); renderAdminRemarks(); watchAdminSigs(); renderAdminSigs(); renderAdminSeason(); try { renderAdminLieux(); } catch (e) { console.error(e); }
+  try { renderAdminOverview(true); } catch (e) {}
   window.scrollTo(0, 0);
 }
 function showParticipant() { adminView.style.display = 'none'; eventsView.style.display = 'none';
