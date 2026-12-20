@@ -717,6 +717,10 @@
             <div style="font-size:12px; color:var(--text-dim);">tracés effectués</div>
           </div>
         </div>
+        <div style="margin-top:10px; text-align:center; background:var(--surface); border:1px solid var(--line); border-left:3px solid var(--accent); border-radius:8px; padding:12px 14px;">
+          <div style="font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:22px; color:var(--text);">🌿 <span id="stat-km">--</span> km</div>
+          <div style="font-size:12px; color:var(--text-dim);">Effectué dans le bocage</div>
+        </div>
 
         <div class="section-title member-only" style="margin-top:22px;">👥 Derniers participants</div>
         <div class="page-sub member-only">Les 3 dernières validations de parcours.</div>
@@ -2472,6 +2476,11 @@ function watchLeaderboard() {
     if (statParticipants) statParticipants.textContent = Object.keys(counts).length;
     const statTraces = document.getElementById('stat-traces');
     if (statTraces) statTraces.textContent = snap.size;
+    const statKm = document.getElementById('stat-km');
+    if (statKm) {
+      const totalKm = Object.values(counts).reduce((sum, c) => sum + (c.totalDist || 0), 0);
+      statKm.textContent = Math.round(totalKm).toLocaleString('fr-FR');
+    }
   }, (e) => {
     document.getElementById('leaderboard-list').innerHTML = currentUser
       ? '<div style="color:var(--brick);">Erreur de chargement du classement : ' + e.code + '</div>'
