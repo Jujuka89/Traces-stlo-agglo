@@ -990,6 +990,14 @@
       <div class="msg" id="validate-lock-msg" style="color:var(--text-dim); margin-bottom:10px;">🔒 Importez une photo ou une trace GPX reconnue à 90% pour débloquer la validation.</div>
       <button class="btn btn-green" id="validate-btn" disabled>J'ai validé mon parcours ✓</button>
       <div class="msg" id="validate-msg"></div>
+
+      <div id="late-photo-box" style="display:none; margin-top:14px; padding-top:12px; border-top:1px solid var(--border, rgba(255,255,255,0.12));">
+        <label style="font-size:13px; color:var(--text-dim); display:block; margin-bottom:8px;">📷 Ajouter une photo à votre validation (selfie devant un lieu reconnaissable du parcours) : elle apparaîtra dans la galerie.</label>
+        <input type="file" accept="image/*" id="late-photo-input" style="margin-bottom:10px;">
+        <img id="late-photo-preview" style="display:none; max-width:100%; border-radius:8px; margin-bottom:10px;">
+        <button class="btn btn-green" id="late-photo-btn" type="button" disabled>Ajouter cette photo</button>
+        <div class="msg" id="late-photo-msg"></div>
+      </div>
     </div>
 
     <div class="section-title">Participants ayant validé</div>
@@ -6017,6 +6025,61 @@ function updateValidateButtonState() {
   if (lockMsg) lockMsg.style.display = unlocked ? 'none' : 'block';
 }
 
+/* ---------- AJOUT D'UNE PHOTO APRÈS LA VALIDATION ---------- */
+let latePhotoDataUrl = null;
+
+function updateLatePhotoBox(show) {
+  const box = document.getElementById('late-photo-box');
+  if (!box) return;
+  box.style.display = show ? 'block' : 'none';
+  if (!show) return;
+  latePhotoDataUrl = null;
+  document.getElementById('late-photo-input').value = '';
+  document.getElementById('late-photo-preview').style.display = 'none';
+  document.getElementById('late-photo-btn').disabled = true;
+  document.getElementById('late-photo-msg').textContent = '';
+}
+
+document.getElementById('late-photo-input').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    const img = new Image();
+    img.onload = () => {
+      const maxSide = 800;
+      let { width, height } = img;
+      const scale = Math.min(1, maxSide / Math.max(width, height));
+      width = Math.round(width * scale); height = Math.round(height * scale);
+      const canvas = document.createElement('canvas');
+      canvas.width = width; canvas.height = height;
+      canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+      latePhotoDataUrl = canvas.toDataURL('image/jpeg', 0.65);
+      const prev = document.getElementById('late-photo-preview');
+      prev.src = latePhotoDataUrl; prev.style.display = 'block';
+      document.getElementById('late-photo-btn').disabled = false;
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+});
+
+document.getElementById('late-photo-btn').addEventListener('click', async () => {
+  const msg = document.getElementById('late-photo-msg');
+  if (!currentUser || !currentTraceId || !latePhotoDataUrl) return;
+  const btn = document.getElementById('late-photo-btn');
+  btn.disabled = true;
+  msg.className = 'msg'; msg.textContent = 'Enregistrement…';
+  try {
+    await updateDoc(doc(db, 'traces', currentTraceId, 'validations', currentUser.uid), { photo: latePhotoDataUrl });
+    msg.className = 'msg ok'; msg.textContent = 'Photo ajoutée ✓ Merci !';
+    setTimeout(() => updateLatePhotoBox(false), 1500);
+  } catch (e) {
+    btn.disabled = false;
+    msg.className = 'msg err'; msg.textContent = 'Erreur : ' + (e.code || e.message);
+  }
+});
+
 /* ---------- VALIDATION ---------- */
 const validateMsg = document.getElementById('validate-msg');
 const validateBtn = document.getElementById('validate-btn');
@@ -6101,8 +6164,10 @@ async function loadMyValidation(traceId) {
       document.getElementById('validate-lock-msg').style.display = 'none';
       validateMsg.className = 'msg ok';
       validateMsg.textContent = 'Votre tracé apparaît en vert.';
+      updateLatePhotoBox(!(snap.data() && snap.data().photo));
     } else {
       isValidatedForCurrentTrace = false;
+      updateLatePhotoBox(false);
       setTrackValidated(false);
       validateBtn.textContent = "J'ai validé mon parcours ✓";
       validateMsg.textContent = '';
@@ -6133,8 +6198,11 @@ async function performValidation(source, durationSeconds) {
     validateBtn.textContent = 'Parcours validé ✓';
     validateBtn.disabled = true;
     validateMsg.className = 'msg ok';
-    validateMsg.textContent = source === 'gpx' ? 'Validé automatiquement via votre trace GPX !' : 'Validation enregistrée !';
+    validateMsg.textContent = source === 'gpx'
+      ? 'Validé automatiquement via votre trace GPX !' + (photoDataUrl ? '' : ' Vous pourrez ajouter une photo plus tard depuis la fiche de ce parcours.')
+      : 'Validation enregistrée !';
     isValidatedForCurrentTrace = true;
+    updateLatePhotoBox(!photoDataUrl);
     unlockNearbyTraces(currentTraceId);
     if (!alreadyHad) {
       // Nouveaux badges obtenus grâce à cette validation
