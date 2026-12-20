@@ -723,7 +723,6 @@
         </div>
 
         <div class="section-title member-only" style="margin-top:22px;">👥 Derniers participants</div>
-        <div class="page-sub member-only">Les 3 dernières validations de parcours.</div>
         <div id="recent-activity-list" class="member-only"></div>
 
         <button class="btn btn-outline member-only" id="tips-btn" type="button" style="margin-top:22px; font-family:'Inter',sans-serif; font-size:14px; cursor:pointer;">💡 Astuces</button>
@@ -2500,7 +2499,7 @@ function renderRecentActivity(entries) {
   el.innerHTML = entries.map(e => {
     const trace = TRACES[e.traceId];
     const traceName = trace ? trace.name : e.traceId;
-    const dateStr = new Date(e.seconds * 1000).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    const dateStr = new Date(e.seconds * 1000).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' });
     return '<div class="activity-row">' +
       '<span class="activity-name">' + e.nom + '</span> a réalisé <span class="activity-trace">' + traceName + '</span>' +
       '<span class="activity-date">' + dateStr + '</span>' +
