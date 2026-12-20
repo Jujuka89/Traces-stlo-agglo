@@ -993,7 +993,8 @@
       <label style="font-size:13px; color:var(--text-dim); display:block; margin-bottom:8px;">Photo selfie de vous devant un lieu reconnaissable du parcours</label>
       <input type="file" accept="image/*" id="photo-input" style="margin-bottom:12px;">
       <img id="photo-preview" style="display:none; max-width:100%; border-radius:8px; margin-bottom:12px;">
-      <div class="msg" id="validate-lock-msg" style="color:var(--text-dim); margin-bottom:10px;">🔒 Importez une photo ou une trace GPX reconnue à 90% pour débloquer la validation.</div>
+      <div class="msg" id="validate-lock-msg" style="color:var(--text-dim); margin-bottom:10px;">🔒 Importez une photo ou une trace GPX reconnue à 90%, ou cochez la case ci-dessous, pour débloquer la validation.</div>
+      <label id="honor-box" style="display:flex; gap:8px; align-items:flex-start; font-size:13px; color:var(--text-dim); margin:2px 0 12px; cursor:pointer;"><input type="checkbox" id="honor-check" style="margin-top:3px;"><span>🤝 Pas de GPS ni de photo (avec le roadbook, par exemple) ? Je certifie sur l'honneur avoir réalisé ce parcours.</span></label>
       <button class="btn btn-green" id="validate-btn" disabled>J'ai validé mon parcours ✓</button>
       <div class="msg" id="validate-msg"></div>
 
@@ -1833,7 +1834,7 @@ function renderAdminParticipantModal() {
       const t = TRACES[e.traceId];
       const pts = POINTS_PARCOURS + (e.photo ? POINTS_PHOTO : 0) + (e.viaGpx ? POINTS_GPX : 0);
       const ph = safeUrl(e.photo, true);
-      const meta = [fmtShortDate(e.date && e.date.seconds, true), t ? t.stats.distance_km + ' km' : '', e.dureeSecondes ? formatDuration(e.dureeSecondes) : '', e.viaGpx ? '🛰️ GPX' : '', pts + ' pts'].filter(Boolean).join(' · ');
+      const meta = [fmtShortDate(e.date && e.date.seconds, true), t ? t.stats.distance_km + ' km' : '', e.dureeSecondes ? formatDuration(e.dureeSecondes) : '', e.viaGpx ? '🛰️ GPX' : '', e.surHonneur ? '🤝 Sur l\'honneur' : '', pts + ' pts'].filter(Boolean).join(' · ');
       return '<div class="apm-row">' +
         (ph ? '<img class="thumb" alt="" src="' + escHtml(ph) + '" data-full="' + escHtml(ph) + '">' : '<div class="thumb" style="background:var(--surface); display:flex; align-items:center; justify-content:center; color:var(--text-dim); cursor:default;">—</div>') +
         '<div class="apm-info"><div class="apm-name">' + escHtml(t ? t.name : e.traceId) + '</div><div class="apm-meta">' + escHtml(meta) + '</div></div>' +
@@ -2456,7 +2457,8 @@ function watchLeaderboard() {
         date: data.date || null,
         dureeSecondes: (typeof data.dureeSecondes === 'number') ? data.dureeSecondes : null,
         photo: data.photo || null,
-        viaGpx: !!data.viaGpx
+        viaGpx: !!data.viaGpx,
+        surHonneur: !!data.surHonneur
       });
 
       if (data.date && data.date.seconds) {
@@ -6026,11 +6028,17 @@ function resetValidationForm() {
   document.getElementById('photo-preview').style.display = 'none';
   document.getElementById('gpx-input').value = '';
   document.getElementById('gpx-check-msg').textContent = '';
+  const hc = document.getElementById('honor-check'); if (hc) hc.checked = false;
 }
+
+document.getElementById('honor-check').addEventListener('change', () => updateValidateButtonState());
+
+function showHonorBox(show) { const b = document.getElementById('honor-box'); if (b) b.style.display = show ? 'flex' : 'none'; }
 
 function updateValidateButtonState() {
   if (validateBtn.textContent.indexOf('Parcours validé') === 0) return; // déjà validé, on ne touche à rien
-  const unlocked = !!photoDataUrl || gpxVerified;
+  const honorChk = document.getElementById('honor-check');
+  const unlocked = !!photoDataUrl || gpxVerified || !!(honorChk && honorChk.checked);
   validateBtn.disabled = !unlocked;
   const lockMsg = document.getElementById('validate-lock-msg');
   if (lockMsg) lockMsg.style.display = unlocked ? 'none' : 'block';
@@ -6176,9 +6184,11 @@ async function loadMyValidation(traceId) {
       validateMsg.className = 'msg ok';
       validateMsg.textContent = 'Votre tracé apparaît en vert.';
       updateLatePhotoBox(!(snap.data() && snap.data().photo));
+      showHonorBox(false);
     } else {
       isValidatedForCurrentTrace = false;
       updateLatePhotoBox(false);
+      showHonorBox(true);
       setTrackValidated(false);
       validateBtn.textContent = "J'ai validé mon parcours ✓";
       validateMsg.textContent = '';
@@ -6198,6 +6208,7 @@ async function performValidation(source, durationSeconds) {
     const payload = { nom: currentUser.displayName || currentUser.email, date: serverTimestamp() };
     if (photoDataUrl) payload.photo = photoDataUrl;
     if (source === 'gpx') payload.viaGpx = true;
+    if (source === 'honneur') payload.surHonneur = true;
     if (durationSeconds) payload.dureeSecondes = durationSeconds;
     await setDoc(doc(db, 'traces', currentTraceId, 'validations', currentUser.uid), payload, { merge: true });
     setTrackValidated(true);
@@ -6211,8 +6222,11 @@ async function performValidation(source, durationSeconds) {
     validateMsg.className = 'msg ok';
     validateMsg.textContent = source === 'gpx'
       ? 'Validé automatiquement via votre trace GPX !' + (photoDataUrl ? '' : ' Vous pourrez ajouter une photo plus tard depuis la fiche de ce parcours.')
-      : 'Validation enregistrée !';
+      : (source === 'honneur'
+          ? 'Validation enregistrée sur l\'honneur ! Vous pourrez ajouter une photo plus tard depuis la fiche de ce parcours.'
+          : 'Validation enregistrée !');
     isValidatedForCurrentTrace = true;
+    showHonorBox(false);
     updateLatePhotoBox(!photoDataUrl);
     unlockNearbyTraces(currentTraceId);
     if (!alreadyHad) {
@@ -6236,7 +6250,7 @@ async function performValidation(source, durationSeconds) {
 
 validateBtn.addEventListener('click', () => {
   if (isPaused(currentTraceId)) { alert('⏸ Ce parcours est temporairement en pause : la validation est désactivée.'); return; }
-  performValidation(gpxVerified ? 'gpx' : 'manual', lastGpxDurationSeconds);
+  performValidation(gpxVerified ? 'gpx' : (photoDataUrl ? 'manual' : 'honneur'), lastGpxDurationSeconds);
 });
 
 /* ---------- VÉRIFICATION AUTOMATIQUE PAR TRACE GPX ---------- */
