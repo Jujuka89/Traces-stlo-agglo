@@ -246,6 +246,12 @@
     "distance_km": 24.14
   },
   {
+    "id": "saint_l",
+    "name": "Saint-Lô",
+    "subtitle": "",
+    "distance_km": 22.18
+  },
+  {
     "id": "st_amand_village_1",
     "name": "St Amand Village 1",
     "subtitle": "",
