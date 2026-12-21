@@ -4138,7 +4138,7 @@ document.getElementById('badge-modal-close').addEventListener('click', () => {
 
 /* Niveau estimé (visible uniquement par le participant) : effort équivalent = distance + D+/100 (en km), divisé par la durée,
    calculé sur les 3 dernières sorties validées avec une durée. Seuils en km-effort/h. */
-const LEVEL_ESTIMATE_THRESHOLDS = [9, 11.5, 14, 17];
+const LEVEL_ESTIMATE_THRESHOLDS = [10, 13, 17, 20];
 function estimateLevel(entries) {
   const list = (entries || [])
     .filter(e => e.dureeSecondes > 300 && TRACES[e.traceId])
