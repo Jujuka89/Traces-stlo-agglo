@@ -387,6 +387,10 @@
   .gallery-item img.gallery-thumb { width: 100%; height: 100%; aspect-ratio: 1; object-fit: cover; cursor: pointer; display: block; }
   .gallery-caption { padding: 6px 8px; font-size: 11px; color: var(--text); line-height: 1.3; }
   .gallery-caption .gallery-participant { color: var(--text-dim); }
+  @media (max-width: 600px) {
+    .gallery-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; }
+    .gallery-caption { padding: 3px 2px; font-size: 9px; overflow-wrap: anywhere; }
+  }
   /* Visiteur non connecté : photos et légendes de la galerie floutées */
   body.is-visitor #gallery-grid .gallery-thumb { filter: blur(14px) brightness(0.8); transform: scale(1.08); pointer-events: none; }
   body.is-visitor #gallery-grid .gallery-item { overflow: hidden; }
