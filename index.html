@@ -576,6 +576,7 @@
     <a href="#" id="nav-events-link">Événements</a>
   </nav>
 </header>
+<div id="vigilance-banner" role="status" hidden></div>
 
 <footer id="site-footer">
   <span class="nav-user">👀 <span id="footer-visits">--</span> visites</span>
@@ -6588,6 +6589,37 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
     }).observe(box, { childList: true, subtree: true });
     panel.addEventListener('click', markSeen);
   });
+})();
+</script>
+<style>
+#vigilance-banner{padding:8px 14px;text-align:center;font-size:14px;line-height:1.5;color:#111;}
+#vigilance-banner a{color:#111;text-decoration:underline;}
+</style>
+<script>
+/* Vigilance Météo-France (Manche), données publiques relayées par Opendatasoft, sans clé */
+(function(){
+  var URL_VIG = 'https://public.opendatasoft.com/api/explore/v2.1/catalog/datasets/weatherref-france-vigilance-meteo-departement/records?limit=100&where=' + encodeURIComponent('domain_id="50" and color_id>1');
+  var COULEURS = {2:['jaune','#ffe14d','🟡'], 3:['orange','#ff9f2e','🟠'], 4:['rouge','#ff6b6b','🔴']};
+  function charger(){
+    fetch(URL_VIG).then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); }).then(function(d){
+      var box = document.getElementById('vigilance-banner'), now = Date.now(), max = 0, par = {};
+      (d.results || []).forEach(function(x){
+        if(!(Date.parse(x.end_time) > now) || !COULEURS[x.color_id]) return;
+        var debut = Math.max(Date.parse(x.begin_time), now);
+        var p = par[x.phenomenon] || (par[x.phenomenon] = {c:0, t:debut});
+        p.c = Math.max(p.c, x.color_id); p.t = Math.min(p.t, debut); max = Math.max(max, x.color_id);
+      });
+      if(!max){ box.hidden = true; return; }
+      var txt = Object.keys(par).map(function(n){
+        var quand = par[n].t <= now ? 'en cours' : 'à partir du ' + new Date(par[n].t).toLocaleString('fr-FR',{weekday:'long',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Paris'});
+        return n + ' (' + COULEURS[par[n].c][0] + ', ' + quand + ')';
+      }).join(' · ');
+      box.textContent = COULEURS[max][2] + ' Vigilance Météo-France dans la Manche : ' + txt + ' — ';
+      var a = document.createElement('a'); a.href = 'https://vigilance.meteofrance.fr/fr/manche'; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'détails';
+      box.appendChild(a); box.style.background = COULEURS[max][1]; box.hidden = false;
+    }).catch(function(e){ console.warn('Vigilance indisponible', e); });
+  }
+  charger(); setInterval(charger, 30*60*1000);
 })();
 </script>
 </body>
