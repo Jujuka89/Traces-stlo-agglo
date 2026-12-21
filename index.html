@@ -1726,7 +1726,7 @@ function renderAdminFeed() {
 }
 
 /* ---------- PARTICIPANTS (admin) : tableau détaillé + suppression d'un parcours ---------- */
-let adminPSort = { key: 'pts', dir: -1 };
+let adminPSort = { key: 'inscrit', dir: -1 };
 let adminOpenUid = null;
 const ADMIN_PCOLS = [
   { k: 'nom', l: 'Nom' }, { k: 'email', l: 'E-mail' }, { k: 'verif', l: '✉️ Vérifié' }, { k: 'inscrit', l: 'Inscrit le' },
@@ -6528,6 +6528,47 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
   content.appendChild(dash);
   old.forEach(n => n.remove());
   el('admin-traces').parentElement.open = true;
+})();
+</script>
+<style>
+  .dash-badge { min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; border-radius: 10px; background: #E5262B; color: #fff; font-size: 11px; font-weight: 700; line-height: 20px; text-align: center; margin-left: auto; }
+  .dash-badge[hidden] { display: none; }
+</style>
+<script>
+/* Pastilles rouges : éléments arrivés depuis le dernier clic dans le bloc (mémorisé sur cet appareil) */
+(function () {
+  const sources = ['#admin-ptable-body tr[data-uid]', '#admin-pending > :not(.events-empty)', '#admin-photos .admin-photo',
+    '#admin-feed > :not(.events-empty)', '#admin-remarks > :not(.events-empty)', '#admin-sigs > :not(.events-empty)'];
+  const keyOf = (n) => n.dataset.uid || (n.querySelector('img') ? n.querySelector('img').src.slice(-80) : n.textContent.trim().slice(0, 160));
+  sources.forEach((sel, i) => {
+    const box = document.querySelector(sel.split(' ')[0]);
+    const panel = box && box.closest('.dash-p');
+    if (!panel) return;
+    const store = 'adminVu' + i;
+    let seen = null, timer = null;
+    try { seen = JSON.parse(localStorage.getItem(store)); } catch (e) {}
+    const badge = document.createElement('span');
+    badge.className = 'dash-badge';
+    badge.hidden = true;
+    panel.firstChild.insertBefore(badge, panel.firstChild.lastChild);
+    const keys = () => Array.from(panel.querySelectorAll(sel)).map(keyOf).filter(k => k && !k.startsWith('Chargement'));
+    const markSeen = () => {
+      seen = Array.from(new Set((seen || []).concat(keys()))).slice(-3000);
+      try { localStorage.setItem(store, JSON.stringify(seen)); } catch (e) {}
+      badge.hidden = true;
+    };
+    const update = () => {
+      if (!seen) return;
+      const count = keys().filter(k => !seen.includes(k)).length;
+      badge.textContent = count > 99 ? '99+' : count;
+      badge.hidden = !count;
+    };
+    new MutationObserver(() => {
+      if (seen) update();
+      else if (!timer) timer = setTimeout(markSeen, 5000); // première visite : tout est considéré comme déjà vu
+    }).observe(box, { childList: true, subtree: true });
+    panel.addEventListener('click', markSeen);
+  });
 })();
 </script>
 </body>
