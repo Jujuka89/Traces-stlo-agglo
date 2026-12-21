@@ -5648,15 +5648,6 @@ document.getElementById('gate-verify-resend').addEventListener('click', async ()
 });
 document.getElementById('gate-verify-out').addEventListener('click', () => { signOut(auth); });
 
-// Prévient l'administrateur par e-mail à chaque nouvel inscrit (FormSubmit). Aucune donnée personnelle n'est transmise.
-function notifyNewUser() {
-  fetch('https://formsubmit.co/ajax/57d51aa654ace1e24c0718da59233af2', {
-    method: 'POST',
-    keepalive: true,
-    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-    body: JSON.stringify({ _subject: 'Nouvel inscrit sur le site', message: 'Un nouveau compte vient d\'être créé. Le détail est dans la liste des inscrits.' })
-  }).catch(() => {}); // un échec d'envoi ne doit jamais bloquer l'inscription
-}
 document.getElementById('gate-signup').addEventListener('click', async () => {
   const firstName = capitalizeName(document.getElementById('gate-firstname').value);
   const lastName = capitalizeName(document.getElementById('gate-lastname').value);
@@ -5669,7 +5660,6 @@ document.getElementById('gate-signup').addEventListener('click', async () => {
   justSignedUp = true; // posé AVANT l'appel Firebase : onAuthStateChanged peut se déclencher immédiatement
   try {
     const cred = await createUserWithEmailAndPassword(auth, email, pwd);
-    notifyNewUser();
     await updateProfile(cred.user, { displayName: name });
     setDoc(doc(db, 'users', cred.user.uid), { nom: name, email: cred.user.email, dateInscription: serverTimestamp() }, { merge: true }).catch(() => {});
     setDoc(doc(db, 'stats', 'site'), { inscrits: increment(1) }, { merge: true }).catch(() => {});
@@ -5702,9 +5692,7 @@ async function socialSignIn(provider, btn) {
   socialPending = true;
   document.querySelectorAll('.social-btn').forEach(b => b.disabled = true);
   try {
-    const res = await signInWithPopup(auth, provider);
-    const meta = res.user.metadata;
-    if (meta.creationTime === meta.lastSignInTime) notifyNewUser(); // premier accès uniquement
+    await signInWithPopup(auth, provider);
   } catch (e) {
     gateMsg.className = 'msg err'; gateMsg.textContent = errFr(e.code);
   } finally {
