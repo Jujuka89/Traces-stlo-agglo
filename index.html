@@ -2772,7 +2772,7 @@ function watchGallery() {
     });
     items.sort((a, b) => b.seconds - a.seconds);
     adminGalleryItems = items;
-    if (isAdmin() && adminView.style.display === 'block') renderAdminGallery();
+    if (isAdmin()) renderAdminGallery();
     renderGallery(items);
   }, (e) => {
     // Visiteur sans droit de lecture : on affiche des vignettes floutées pour montrer que la galerie existe
@@ -5952,6 +5952,7 @@ onAuthStateChanged(auth, async (user) => {
       showHome();
       watchSeason();
       needsFirstTrace = !unlockedTraces;
+      if (isAdmin()) { watchAdminProposals(); watchAdminUsers(); watchActivityFeed(); watchAdminRemarks(); watchAdminSigs(); renderAdminGallery(); } // pour la pastille de l'accueil
       maybeStartOnboarding(); // sans effet tant que la saison n'a pas commencé (hors admin / testeurs)
       justSignedUp = false;
     } catch (e) {
@@ -6540,6 +6541,19 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
   const sources = ['#admin-ptable-body tr[data-uid]', '#admin-pending > :not(.events-empty)', '#admin-photos .admin-photo',
     '#admin-feed > :not(.events-empty)', '#admin-remarks > :not(.events-empty)', '#admin-sigs > :not(.events-empty)'];
   const keyOf = (n) => n.dataset.uid || (n.querySelector('img') ? n.querySelector('img').src.slice(-80) : n.textContent.trim().slice(0, 160));
+  // Pastille sur le lien « Admin » de l'accueil : somme de toutes les nouveautés
+  const link = document.getElementById('nav-admin-link');
+  const sum = document.createElement('span');
+  sum.className = 'dash-badge';
+  sum.hidden = true;
+  sum.style.cssText = 'display:none; margin-left:5px;';
+  link.appendChild(sum);
+  const total = () => {
+    const n = Array.from(document.querySelectorAll('.dash-p .dash-badge:not([hidden])')).reduce((t, b) => t + Number(b.dataset.n || 0), 0);
+    sum.textContent = n > 99 ? '99+' : n;
+    sum.hidden = !n;
+    sum.style.display = n ? 'inline-block' : 'none';
+  };
   sources.forEach((sel, i) => {
     const box = document.querySelector(sel.split(' ')[0]);
     const panel = box && box.closest('.dash-p');
@@ -6556,12 +6570,15 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
       seen = Array.from(new Set((seen || []).concat(keys()))).slice(-3000);
       try { localStorage.setItem(store, JSON.stringify(seen)); } catch (e) {}
       badge.hidden = true;
+      total();
     };
     const update = () => {
       if (!seen) return;
       const count = keys().filter(k => !seen.includes(k)).length;
       badge.textContent = count > 99 ? '99+' : count;
       badge.hidden = !count;
+      badge.dataset.n = count;
+      total();
     };
     new MutationObserver(() => {
       if (seen) update();
