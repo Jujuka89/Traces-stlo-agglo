@@ -1729,7 +1729,7 @@ function renderAdminFeed() {
 let adminPSort = { key: 'inscrit', dir: -1 };
 let adminOpenUid = null;
 const ADMIN_PCOLS = [
-  { k: 'nom', l: 'Nom' }, { k: 'email', l: 'E-mail' }, { k: 'verif', l: '✉️ Vérifié' }, { k: 'inscrit', l: 'Inscrit le' },
+  { k: 'nom', l: 'Nom' }, { k: 'niveau', l: '🚵 Niveau' }, { k: 'email', l: 'E-mail' }, { k: 'verif', l: '✉️ Vérifié' }, { k: 'inscrit', l: 'Inscrit le' },
   { k: 'count', l: 'Parcours' }, { k: 'pts', l: 'Points' }, { k: 'dist', l: 'Km' }, { k: 'gain', l: 'D+ (m)' },
   { k: 'dur', l: 'Temps' }, { k: 'photos', l: '📷' }, { k: 'gpx', l: '🛰️' }, { k: 'badges', l: '🏅' }, { k: 'last', l: 'Dernière activité' }, { k: 'unl', l: '🔓 Visibles' }, { k: 'tester', l: '🧪 Testeur' }
 ];
@@ -1782,6 +1782,7 @@ function renderAdminParticipants() {
   let list = buildAdminPeople();
   const total = list.length;
   list = list.filter(p => !q || (p.nom + ' ' + p.email).toLowerCase().includes(q));
+  list.forEach(p => { const est = estimateLevel(p.entries); p.niveau = est ? est.n : 0; }); // 0 = pas encore d'estimation
   const { key, dir } = adminPSort;
   list.sort((a, b) => {
     const av = a[key], bv = b[key];
@@ -1796,6 +1797,7 @@ function renderAdminParticipants() {
   body.innerHTML = list.length ? list.map(p =>
     '<tr data-uid="' + escHtml(p.uid) + '">' +
       '<td><strong>' + escHtml(p.nom || '(nom inconnu)') + '</strong>' + (ADMIN_UIDS.includes(p.uid) ? ' 🔧' : '') + '</td>' +
+      '<td style="text-align:center;">' + (p.niveau ? p.niveau + '/5' : '—') + '</td>' +
       '<td class="pt-email" title="' + escHtml(p.email) + '">' + escHtml(p.email || '—') + '</td>' +
       '<td style="text-align:center;" title="' + (p.verif === 2 ? 'Adresse e-mail vérifiée' : p.verif === 0 ? 'Adresse e-mail pas encore vérifiée' : 'Inconnu : le participant ne s\'est pas reconnecté depuis la mise en place de ce suivi') + '">' + (p.verif === 2 ? '✅' : p.verif === 0 ? '❌' : '—') + '</td>' +
       '<td>' + fmtShortDate(p.inscrit, false) + '</td>' +
