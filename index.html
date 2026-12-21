@@ -6676,7 +6676,7 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
       box.textContent = '🌊 Vire à Saint-Lô : ' + (last.resultat_obs/1000).toFixed(2).replace('.',',') + ' m' + tendance;
       box.hidden = Date.now() - t >= 6*3600*1000; /* relevé trop ancien : ligne masquée */
       /* Seuil maison (non officiel) : inondé à partir de SEUIL_MM, relevé de moins de 6 h */
-      var SEUIL_MM = 1500;
+      var SEUIL_MM = 900;
       var inonde = last.resultat_obs >= SEUIL_MM && Date.now() - t < 6*3600*1000;
       if(inonde) box.insertBefore(document.createTextNode('🔴 Vire en crue : risque de chemins inondés ! '), box.firstChild);
       box.style.background = inonde ? '#ff6b6b' : 'transparent';
