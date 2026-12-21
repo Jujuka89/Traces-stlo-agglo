@@ -2602,7 +2602,8 @@ function renderNews(items) {
   const box = document.getElementById('news-ticker');
   const track = document.getElementById('news-ticker-track');
   if (!box || !track) return;
-  const clean = departNewsItems().concat(items).filter(n => (n.title || n.body));
+  const al = (currentUser && window.vttAlertes) ? [window.vttAlertes.vire, window.vttAlertes.meteo].filter(Boolean) : [];
+  const clean = al.concat(departNewsItems(), items).filter(n => (n.title || n.body));
   if (!clean.length) { box.style.display = 'none'; track.innerHTML = ''; lastTickerKey = ''; return; }
   const one = clean.map(n => '<b>' + escHtml(n.title) + '</b>' + (n.body ? ' ' + escHtml(n.body) : '')).join(' &nbsp;•&nbsp; ');
   if (one === lastTickerKey) return; // rien de nouveau : on ne relance pas le défilement
@@ -2617,6 +2618,8 @@ function renderNews(items) {
     if (copy > 0) track.style.animationDuration = Math.max(10, Math.round(copy / 45)) + 's';
   });
 }
+
+window.addEventListener('vtt-alertes', () => renderNews(newsShown)); // alertes météo / crue
 
 /* ---------- ACTUALITÉS (admin) : ajout et suppression ---------- */
 function renderAdminNews() {
@@ -6612,7 +6615,7 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
         var p = par[x.phenomenon] || (par[x.phenomenon] = {c:0, t:debut});
         p.c = Math.max(p.c, x.color_id); p.t = Math.min(p.t, debut); max = Math.max(max, x.color_id);
       });
-      if(!max){ box.hidden = true; return; }
+      if(!max){ box.hidden = true; window.vttAlertes = window.vttAlertes || {}; window.vttAlertes.meteo = null; window.dispatchEvent(new Event('vtt-alertes')); return; }
       var txt = Object.keys(par).map(function(n){
         var quand = par[n].t <= now ? 'en cours' : 'à partir du ' + new Date(par[n].t).toLocaleString('fr-FR',{weekday:'long',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Paris'});
         return n + ' (' + COULEURS[par[n].c][0] + ', ' + quand + ')';
@@ -6620,6 +6623,7 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
       box.textContent = COULEURS[max][2] + ' Vigilance Météo-France dans la Manche : ' + txt + ' — ';
       var a = document.createElement('a'); a.href = 'https://vigilance.meteofrance.fr/fr/manche'; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'détails';
       box.appendChild(a); box.style.background = COULEURS[max][1]; box.hidden = false;
+      window.vttAlertes = window.vttAlertes || {}; window.vttAlertes.meteo = { title: COULEURS[max][2] + ' Vigilance météo', body: txt }; window.dispatchEvent(new Event('vtt-alertes'));
     }).catch(function(e){ console.warn('Vigilance indisponible', e); });
   }
   charger(); setInterval(charger, 30*60*1000);
@@ -6653,6 +6657,7 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
       box.style.color = inonde ? '#111' : 'var(--text)';
       box.style.padding = inonde ? '8px 14px' : '0';
       box.style.borderRadius = '8px';
+      window.vttAlertes = window.vttAlertes || {}; window.vttAlertes.vire = inonde ? { title: '🔴 Vire en crue', body: 'risque de chemins inondés (' + (last.resultat_obs/1000).toFixed(2).replace('.',',') + ' m)' } : null; window.dispatchEvent(new Event('vtt-alertes'));
     }).catch(function(e){ console.warn('Niveau de la Vire indisponible', e); });
   }
   charger(); setInterval(charger, 15*60*1000);
