@@ -6647,6 +6647,14 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
       box.textContent = '🌊 Vire à Saint-Lô : ' + (last.resultat_obs/1000).toFixed(2).replace('.',',') + ' m' + tendance + ' (relevé du ' + date + ') — ';
       var a = document.createElement('a'); a.href = 'https://www.vigicrues.gouv.fr'; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Vigicrues'; a.style.color = 'inherit';
       box.appendChild(a); box.hidden = false;
+      /* Seuil maison (non officiel) : inondé à partir de SEUIL_MM, relevé de moins de 6 h */
+      var SEUIL_MM = 1500;
+      var inonde = last.resultat_obs >= SEUIL_MM && Date.now() - t < 6*3600*1000;
+      if(inonde) box.insertBefore(document.createTextNode('🔴 Vire en crue : risque de chemins inondés ! '), box.firstChild);
+      box.style.background = inonde ? '#ff6b6b' : 'transparent';
+      box.style.color = inonde ? '#111' : 'var(--text)';
+      box.style.padding = inonde ? '8px 14px' : '0';
+      box.style.borderRadius = '8px';
     }).catch(function(e){ console.warn('Niveau de la Vire indisponible', e); });
   }
   charger(); setInterval(charger, 15*60*1000);
