@@ -584,7 +584,6 @@
 </header>
 
 <footer id="site-footer">
-  <span class="nav-user">👀 <span id="footer-visits">--</span> visites</span>
   <span class="nav-user footer-handle">@ride-to-saint-lo</span>
   <a href="confidentialite.html" target="_blank" rel="noopener">Confidentialité</a>
   <a href="#" id="nav-admin-link">🔧 Admin</a>
@@ -731,7 +730,7 @@
           <div style="font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:22px; color:var(--text);">🌿 <span id="stat-km">--</span> km</div>
           <div style="font-size:12px; color:var(--text-dim);">Effectué dans le bocage</div>
         </div>
-        <div style="margin-top:10px; text-align:center;">
+        <div style="margin-top:10px; text-align:center; background:var(--surface); border:1px solid var(--line); border-left:3px solid var(--accent); border-radius:8px; padding:12px 14px;">
           <div id="visit-odo" class="visit-odo" role="img" aria-label="Compteur de visites"></div>
           <div style="font-size:12px; color:var(--text-dim); margin-top:4px;">👀 visites</div>
         </div>
@@ -2886,8 +2885,6 @@ function watchSiteStats() {
     unsubSiteStats = onSnapshot(doc(db, 'stats', 'site'), (snap) => {
       try {
         const visits = (snap.exists() && typeof snap.data().visits === 'number') ? snap.data().visits : 0;
-        const el = document.getElementById('footer-visits');
-        if (el) el.textContent = visits;
         showVisitOdometer(visits);
         const ins = (snap.exists() && typeof snap.data().inscrits === 'number') ? snap.data().inscrits : null;
         const elIns = document.getElementById('stat-inscrits');
