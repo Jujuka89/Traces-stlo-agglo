@@ -6465,5 +6465,70 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
   }
 });
 </script>
+<style>
+  #admin-view .content { max-width: none; padding-left: 10px; padding-right: 10px; }
+  #admin-view .content > .page-sub { display: none; }
+  .dash { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 8px; grid-auto-flow: dense; }
+  .dash-p { display: flex; flex-direction: column; min-width: 0; height: 340px; background: var(--surface); border: 1px solid var(--line); border-top: 3px solid var(--accent); border-radius: 10px; overflow: hidden; }
+  .dash-p.wide { grid-column: span 2; }
+  .dash-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; }
+  #admin-view .dash-h .section-title { margin: 0 !important; font-size: 14px; }
+  .dash-h button { background: none; border: 1px solid var(--line); border-radius: 6px; color: var(--text); cursor: pointer; padding: 2px 8px; }
+  .dash-b { flex: 1; overflow: auto; padding: 0 10px 10px; font-size: 13px; }
+  #admin-view .dash-b .page-sub { display: none; }
+  #admin-view .dash-b .admin-card { margin: 0 !important; padding: 0 !important; border: 0; background: none; }
+  #admin-view #admin-overview-map, #admin-view #admin-lieux-map { height: 210px !important; }
+  #admin-view #admin-feed { max-height: none !important; }
+  .dash-p.zoom { position: fixed; inset: 8px; height: auto; z-index: 3000; box-shadow: 0 0 0 100vmax rgba(0,0,0,.7); }
+  #admin-view .dash-p.zoom .page-sub { display: block; }
+  #admin-view .dash-p.zoom #admin-overview-map, #admin-view .dash-p.zoom #admin-lieux-map { height: 65vh !important; }
+  @media (min-width: 1200px) { .dash { grid-template-columns: repeat(4, minmax(0, 1fr)); } .dash-p { height: max(220px, calc((100vh - 230px) / 3)); } }
+  @media (max-width: 700px) { .dash-p { height: 260px; } .dash-p.wide { grid-column: auto; } }
+</style>
+<script>
+(function () {
+  const content = document.querySelector('#admin-view .content');
+  if (!content) return;
+  const el = (id) => document.getElementById(id);
+  const titleOf = (id) => el(id).closest('.section-title');
+  const range = (a, b) => { const out = [a]; while (a !== b && a.nextElementSibling) { a = a.nextElementSibling; out.push(a); } return out; };
+  const cols = content.querySelectorAll('.admin-col');
+  // [éléments existants, large ?]
+  const groups = [
+    [Array.from(el('admin-ptable-search').parentElement.children), true],
+    [Array.from(el('admin-season-card').children)],
+    [Array.from(cols[0].children)],
+    [Array.from(cols[1].children)],
+    [range(titleOf('admin-feed-count').parentElement.firstElementChild, el('admin-feed'))],
+    [range(titleOf('admin-news-count'), el('admin-news-list'))],
+    [range(titleOf('admin-remarks-count'), el('admin-remarks'))],
+    [range(titleOf('admin-sigs-count'), el('admin-sigs'))],
+    [range(titleOf('admin-overview-count'), el('admin-overview-map').parentElement)],
+    [range(titleOf('admin-lieux-count'), el('admin-lieux-wrap'))],
+    [range(titleOf('admin-traces-count'), el('admin-traces').parentElement)]
+  ];
+  const old = [el('admin-season-card'), el('admin-ptable-search').parentElement, content.querySelector('.admin-grid'), el('admin-feed').parentElement];
+  const dash = document.createElement('div');
+  dash.className = 'dash';
+  groups.forEach(([nodes, wide]) => {
+    const panel = document.createElement('section');
+    panel.className = 'dash-p' + (wide ? ' wide' : '');
+    panel.innerHTML = '<div class="dash-h"><span></span><button type="button" aria-label="Agrandir">⤢</button></div><div class="dash-b"></div>';
+    const head = panel.firstChild, body = panel.lastChild;
+    head.replaceChild(nodes[0], head.firstChild);
+    nodes.slice(1).forEach(n => body.appendChild(n));
+    head.lastChild.addEventListener('click', () => {
+      const big = panel.classList.toggle('zoom');
+      head.lastChild.textContent = big ? '✕' : '⤢';
+      head.lastChild.setAttribute('aria-label', big ? 'Réduire' : 'Agrandir');
+      window.dispatchEvent(new Event('resize')); // les cartes se redimensionnent
+    });
+    dash.appendChild(panel);
+  });
+  content.appendChild(dash);
+  old.forEach(n => n.remove());
+  el('admin-traces').parentElement.open = true;
+})();
+</script>
 </body>
 </html>
