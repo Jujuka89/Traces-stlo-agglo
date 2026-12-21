@@ -469,6 +469,12 @@
   }
   .chart-card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
 
+  .visit-odo { display:flex; justify-content:center; gap:4px; }
+  .visit-odo .vd { position:relative; width:30px; height:42px; overflow:hidden; border-radius:6px; background:#15171c; border:1px solid #3a3d46; }
+  .visit-odo .vd::after { content:''; position:absolute; left:0; right:0; top:50%; height:1px; background:rgba(0,0,0,.75); }
+  .visit-odo .vr { transition:transform 1.8s cubic-bezier(.2,.8,.2,1); }
+  .visit-odo .vr span { display:block; height:42px; line-height:42px; font-family:'Space Grotesk',sans-serif; font-size:24px; font-weight:700; color:#F4F4F2; }
+  @media (prefers-reduced-motion: reduce) { .visit-odo .vr { transition:none; } }
   .news-ticker { display: flex; align-items: center; gap: 8px; margin-top: 8px; background: rgba(10,11,13,0.6); backdrop-filter: blur(4px); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
   .news-ticker-label { flex-shrink: 0; font-size: 13px; line-height: 1; }
   .news-ticker { min-width: 0; max-width: 100%; box-sizing: border-box; overflow: hidden; }
@@ -724,6 +730,10 @@
         <div style="margin-top:10px; text-align:center; background:var(--surface); border:1px solid var(--line); border-left:3px solid var(--accent); border-radius:8px; padding:12px 14px;">
           <div style="font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:22px; color:var(--text);">🌿 <span id="stat-km">--</span> km</div>
           <div style="font-size:12px; color:var(--text-dim);">Effectué dans le bocage</div>
+        </div>
+        <div style="margin-top:10px; text-align:center;">
+          <div id="visit-odo" class="visit-odo" role="img" aria-label="Compteur de visites"></div>
+          <div style="font-size:12px; color:var(--text-dim); margin-top:4px;">👀 visites</div>
         </div>
 
         <div class="section-title member-only" style="margin-top:22px;">👥 Derniers participants</div>
@@ -2857,6 +2867,19 @@ function bumpVisitCounter() {
   } catch (e) { /* ignoré */ }
 }
 
+// Compteur de visites à panneaux : un panneau par chiffre, qui défile jusqu'à la valeur
+function showVisitOdometer(n) {
+  const box = document.getElementById('visit-odo');
+  if (!box) return;
+  const digits = String(n).padStart(5, '0');
+  if (box.children.length !== digits.length) {
+    const roll = '<div class="vd" aria-hidden="true"><div class="vr">' + [0,1,2,3,4,5,6,7,8,9].map(d => '<span>' + d + '</span>').join('') + '</div></div>';
+    box.innerHTML = roll.repeat(digits.length);
+  }
+  box.setAttribute('aria-label', n + ' visites');
+  setTimeout(() => [...box.querySelectorAll('.vr')].forEach((r, i) => { r.style.transform = 'translateY(' + (-42 * Number(digits[i])) + 'px)'; }), 300);
+}
+
 function watchSiteStats() {
   try {
     if (unsubSiteStats) unsubSiteStats();
@@ -2865,6 +2888,7 @@ function watchSiteStats() {
         const visits = (snap.exists() && typeof snap.data().visits === 'number') ? snap.data().visits : 0;
         const el = document.getElementById('footer-visits');
         if (el) el.textContent = visits;
+        showVisitOdometer(visits);
         const ins = (snap.exists() && typeof snap.data().inscrits === 'number') ? snap.data().inscrits : null;
         const elIns = document.getElementById('stat-inscrits');
         if (elIns && ins !== null) elIns.textContent = ins;
@@ -6676,7 +6700,7 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
       box.textContent = '🌊 Vire à Saint-Lô : ' + (last.resultat_obs/1000).toFixed(2).replace('.',',') + ' m' + tendance;
       box.hidden = Date.now() - t >= 6*3600*1000; /* relevé trop ancien : ligne masquée */
       /* Seuil maison (non officiel) : inondé à partir de SEUIL_MM, relevé de moins de 6 h */
-      var SEUIL_MM = 1600;
+      var SEUIL_MM = 1500;
       var inonde = last.resultat_obs >= SEUIL_MM && Date.now() - t < 6*3600*1000;
       if(inonde) box.insertBefore(document.createTextNode('🔴 Vire en crue : risque de chemins inondés ! '), box.firstChild);
       box.style.background = inonde ? '#ff6b6b' : 'transparent';
