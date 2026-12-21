@@ -470,10 +470,10 @@
   .chart-card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
 
   .visit-odo { display:flex; justify-content:center; gap:4px; }
-  .visit-odo .vd { position:relative; width:30px; height:42px; overflow:hidden; border-radius:6px; background:#15171c; border:1px solid #3a3d46; }
+  .visit-odo .vd { position:relative; width:24px; height:32px; overflow:hidden; border-radius:6px; background:#15171c; border:1px solid #3a3d46; }
   .visit-odo .vd::after { content:''; position:absolute; left:0; right:0; top:50%; height:1px; background:rgba(0,0,0,.75); }
   .visit-odo .vr { transition:transform 1.8s cubic-bezier(.2,.8,.2,1); }
-  .visit-odo .vr span { display:block; height:42px; line-height:42px; font-family:'Space Grotesk',sans-serif; font-size:24px; font-weight:700; color:#F4F4F2; }
+  .visit-odo .vr span { display:block; height:32px; line-height:32px; font-family:'Space Grotesk',sans-serif; font-size:18px; font-weight:700; color:#F4F4F2; }
   @media (prefers-reduced-motion: reduce) { .visit-odo .vr { transition:none; } }
   .news-ticker { display: flex; align-items: center; gap: 8px; margin-top: 8px; background: rgba(10,11,13,0.6); backdrop-filter: blur(4px); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
   .news-ticker-label { flex-shrink: 0; font-size: 13px; line-height: 1; }
@@ -726,13 +726,13 @@
             <div style="font-size:12px; color:var(--text-dim);">tracés effectués</div>
           </div>
         </div>
-        <div style="margin-top:10px; text-align:center; background:var(--surface); border:1px solid var(--line); border-left:3px solid var(--accent); border-radius:8px; padding:12px 14px;">
-          <div style="font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:22px; color:var(--text);">🌿 <span id="stat-km">--</span> km</div>
+        <div style="margin-top:8px; text-align:center; background:var(--surface); border:1px solid var(--line); border-left:3px solid var(--accent); border-radius:8px; padding:7px 10px;">
+          <div style="font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:18px; color:var(--text);">🌿 <span id="stat-km">--</span> km</div>
           <div style="font-size:12px; color:var(--text-dim);">Effectué dans le bocage</div>
         </div>
-        <div style="margin-top:10px; text-align:center; background:var(--surface); border:1px solid var(--line); border-left:3px solid var(--accent); border-radius:8px; padding:12px 14px;">
+        <div style="margin-top:8px; text-align:center; background:var(--surface); border:1px solid var(--line); border-left:3px solid var(--accent); border-radius:8px; padding:7px 10px;">
           <div id="visit-odo" class="visit-odo" role="img" aria-label="Compteur de visites"></div>
-          <div style="font-size:12px; color:var(--text-dim); margin-top:4px;">Visites</div>
+          <div style="font-size:12px; color:var(--text-dim); margin-top:2px;">Visites</div>
         </div>
 
         <div class="section-title member-only" style="margin-top:22px;">👥 Derniers participants</div>
@@ -2876,7 +2876,7 @@ function showVisitOdometer(n) {
     box.innerHTML = roll.repeat(digits.length);
   }
   box.setAttribute('aria-label', n + ' visites');
-  setTimeout(() => [...box.querySelectorAll('.vr')].forEach((r, i) => { r.style.transform = 'translateY(' + (-42 * Number(digits[i])) + 'px)'; }), 300);
+  setTimeout(() => [...box.querySelectorAll('.vr')].forEach((r, i) => { r.style.transform = 'translateY(' + (-32 * Number(digits[i])) + 'px)'; }), 300);
 }
 
 function watchSiteStats() {
