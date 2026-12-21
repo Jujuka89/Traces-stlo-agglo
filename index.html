@@ -2002,12 +2002,30 @@ function renderAdminRemarks() {
 
 /* ---------- PARCOURS EN PAUSE ----------
    Document Firestore config/pauses : { items: [{ id, motif, ms }] }. Lecture publique, écriture réservée à l'admin. */
-function isPaused(id) { return !!PAUSES[id]; }
+let VIRE_TRACES = new Set(); // parcours qui longent la Vire (cochés par l'admin)
+let crueActive = false;
+const CRUE_MSG = 'Parcours en pause (crue de la Vire)';
+function enCrue(id) { return !!(window.vttAlertes && window.vttAlertes.vire) && VIRE_TRACES.has(id); }
+function pauseInfo(id) { return PAUSES[id] || (enCrue(id) ? { motif: 'crue de la Vire', ms: 0 } : null); }
+function isPaused(id) { return !!pauseInfo(id); }
+function refreshPauses() {
+  try { renderTraceList(); } catch (e) {}
+  try { updatePauseUI(); } catch (e) {}
+  try { refreshPausedHomeTraces(); } catch (e) {}
+  try { renderAdminTraces(); } catch (e) {}
+}
+window.addEventListener('vtt-alertes', () => {
+  const crue = !!(window.vttAlertes && window.vttAlertes.vire);
+  if (crue === crueActive) return;
+  crueActive = crue;
+  refreshPauses();
+  if (crue && currentTraceId && enCrue(currentTraceId)) alert(CRUE_MSG);
+});
 function updatePauseUI() {
   const banner = document.getElementById('trace-pause-banner');
   const btn = document.getElementById('nav-start-btn');
   if (!banner || !btn) return;
-  const pz = currentTraceId ? PAUSES[currentTraceId] : null;
+  const pz = currentTraceId ? pauseInfo(currentTraceId) : null;
   banner.style.display = pz ? 'block' : 'none';
   if (pz) banner.innerHTML = '⏸ <strong>Parcours temporairement en pause.</strong> Le téléchargement du GPX, l\'impression de la fiche, la navigation, la validation et la proposition de départ sont désactivés' + (pz.motif ? ' : ' + escHtml(pz.motif) : '.');
   btn.disabled = !!pz;
@@ -2033,10 +2051,11 @@ function refreshPausedHomeTraces() {
   if (changed) { renderHomeTraces(); refreshHomeColors(); }
 }
 async function savePauses() {
-  await setDoc(doc(db, 'config', 'pauses'), { items: Object.entries(PAUSES).map(([id, v]) => ({ id, motif: v.motif || '', ms: v.ms || 0 })) });
+  await setDoc(doc(db, 'config', 'pauses'), { items: Object.entries(PAUSES).map(([id, v]) => ({ id, motif: v.motif || '', ms: v.ms || 0 })), vire: [...VIRE_TRACES] });
 }
 onSnapshot(doc(db, 'config', 'pauses'), (snap) => {
   PAUSES = {};
+  VIRE_TRACES = new Set((snap.exists() && snap.data().vire) || []);
   ((snap.exists() && snap.data().items) || []).forEach(x => { if (x && x.id) PAUSES[x.id] = { motif: x.motif || '', ms: x.ms || 0 }; });
   try { renderTraceList(); } catch (e) {}
   try { updatePauseUI(); } catch (e) {}
@@ -2070,7 +2089,8 @@ function renderAdminTraces() {
       '<div class="admin-actions">' + (pz
         ? '<button class="btn btn-green" data-admin="resumetrace" data-id="' + escHtml(t.id) + '">▶ Réactiver</button>'
         : '<button class="btn btn-grey" data-admin="pausetrace" data-id="' + escHtml(t.id) + '">⏸ Mettre en pause</button>') +
-      '<button class="btn btn-grey" data-admin="viewtrace" data-id="' + escHtml(t.id) + '">👁 Voir</button></div>' +
+      '<button class="btn btn-grey" data-admin="viewtrace" data-id="' + escHtml(t.id) + '">👁 Voir</button>' +
+      '<button class="btn ' + (VIRE_TRACES.has(t.id) ? 'btn-green' : 'btn-grey') + '" data-admin="viretrace" data-id="' + escHtml(t.id) + '">' + (VIRE_TRACES.has(t.id) ? '🌊 Longe la Vire ✓' : '🌊 Longe la Vire ?') + '</button></div>' +
     '</div>';
   }).join('') : '<div class="events-empty">Aucun parcours chargé.</div>';
 }
@@ -2145,6 +2165,9 @@ document.getElementById('admin-view').addEventListener('click', async (ev) => {
       if (motif !== null) { PAUSES[id] = { motif: motif.trim(), ms: Date.now() }; await savePauses(); }
     } else if (action === 'resumetrace') {
       if (confirm('Réactiver ce parcours ?')) { delete PAUSES[id]; await savePauses(); }
+    } else if (action === 'viretrace') {
+      if (VIRE_TRACES.has(id)) VIRE_TRACES.delete(id); else VIRE_TRACES.add(id);
+      await savePauses();
     } else if (action === 'viewtrace') {
       openTrace(id);
     } else if (action === 'delsig') {
@@ -3037,7 +3060,7 @@ function renderAdminOverview(force) {
       color: '#FF5A1F', weight: 2.5, fillColor: '#FF5A1F', fillOpacity: 0.22, lineJoin: 'round'
     }).addTo(adminOverviewLayer);
     poly.bindPopup('<b>' + escHtml(t.name) + '</b><br>' + escHtml(String(t.distance_km)) + ' km · ' + coords.length + ' points'
-      + '<br>' + (paused ? '⏸ En pause' + (PAUSES[t.id].motif ? ' : ' + escHtml(PAUSES[t.id].motif) : '') : '✅ Actif')
+      + '<br>' + (paused ? '⏸ En pause' + (pauseInfo(t.id).motif ? ' : ' + escHtml(pauseInfo(t.id).motif) : '') : '✅ Actif')
       + '<br><span style="opacity:.65; font-size:11px;">id : ' + escHtml(t.id) + '</span>');
     L.marker(traceLabelPoint(coords), {
       icon: L.divIcon({ className: 'trace-label', html: '<div class="trace-label-inner"><span class="tl-name">' + (paused ? '⏸ ' : '') + escHtml(t.name) + '</span><span class="tl-km">' + escHtml(String(t.distance_km)) + ' km</span></div>', iconSize: [0, 0] }),
@@ -4832,7 +4855,7 @@ document.addEventListener('visibilitychange', () => { if (nav && document.visibi
 function startNav() {
   const trace = TRACES[currentTraceId];
   if (!trace || nav) return;
-  if (isPaused(currentTraceId)) { alert('⏸ Ce parcours est temporairement en pause.' + (PAUSES[currentTraceId].motif ? '\n\n' + PAUSES[currentTraceId].motif : '')); return; }
+  if (isPaused(currentTraceId)) { alert('⏸ Ce parcours est temporairement en pause.' + (pauseInfo(currentTraceId).motif ? '\n\n' + pauseInfo(currentTraceId).motif : '')); return; }
   if (!('geolocation' in navigator)) { alert('La géolocalisation n\'est pas disponible sur cet appareil.'); return; }
   if (!window.isSecureContext) { alert('La navigation GPS nécessite une connexion sécurisée (https).'); return; }
   const coords = trace.coords;
@@ -5101,6 +5124,7 @@ function openTrace(id) {
   updatePauseUI();
   showApp();
   window.scrollTo(0, 0); // on arrive toujours en haut de la fiche
+  if (enCrue(id)) setTimeout(() => alert(CRUE_MSG), 100);
 }
 
 /* ---------- CARTE (détail) ---------- */
