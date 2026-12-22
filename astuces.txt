@@ -10,7 +10,3 @@
 * Activer le mode économie d'énergie du téléphone. Il ne coupe pas le GPS du navigateur.
 * Partir avec une batterie bien chargée, ou emporter une batterie externe pour les longues sorties.
 
-# 🏁 Pour rouler sereinement
-
-* Choisissez votre parcours suivant la saison, l'hiver privilégiez les petits tracés (plus durs car très gras).
-* Choisissez un parcours adapté à votre niveau.
