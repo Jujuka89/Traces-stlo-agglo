@@ -6632,7 +6632,7 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
 /* Pastilles rouges : éléments arrivés depuis le dernier clic dans le bloc (mémorisé sur cet appareil) */
 (function () {
   const sources = ['#admin-ptable-body tr[data-uid]', '#admin-pending > :not(.events-empty)', '#admin-photos .admin-photo',
-    '#admin-feed > :not(.events-empty)', '#admin-remarks > :not(.events-empty)', '#admin-sigs > :not(.events-empty)'];
+    '' /* fil d'activité : pas de pastille */, '#admin-remarks > :not(.events-empty)', '#admin-sigs > :not(.events-empty)'];
   const keyOf = (n) => n.dataset.uid || (n.querySelector('img') ? n.querySelector('img').src.slice(-80) : n.textContent.trim().slice(0, 160));
   // Pastille sur le lien « Admin » de l'accueil : somme de toutes les nouveautés
   const link = document.getElementById('nav-admin-link');
@@ -6648,6 +6648,7 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
     sum.style.display = n ? 'inline-block' : 'none';
   };
   sources.forEach((sel, i) => {
+    if (!sel) return;
     const box = document.querySelector(sel.split(' ')[0]);
     const panel = box && box.closest('.dash-p');
     if (!panel) return;
