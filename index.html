@@ -2687,7 +2687,7 @@ function watchNews() {
 function sigNewsItems() {
   if (!currentUser) return [];
   return TRACE_LIST.filter(t => t._valKnown && !t.validated && isTraceUnlocked(t.id)).flatMap(t =>
-    (t.dangers || []).map(m => SIG_ICO_HTML[m]
+    (t.dangers || []).filter(m => m === 'arbre' || m === 'ferme').map(m => SIG_ICO_HTML[m]
       ? { icon: SIG_ICO_HTML[m], title: SIG_MOTIFS[m].nom, body: t.name }
       : { title: SIG_MOTIFS[m].ico + ' ' + SIG_MOTIFS[m].nom, body: t.name }));
 }
@@ -2699,7 +2699,7 @@ function renderNews(items) {
   const track = document.getElementById('news-ticker-track');
   if (!box || !track) return;
   const al = (currentUser && window.vttAlertes) ? [window.vttAlertes.vire, window.vttAlertes.meteo].filter(Boolean) : [];
-  const clean = al.concat(sigNewsItems(), departNewsItems(), items).filter(n => (n.title || n.body));
+  const clean = al.concat(sigNewsItems()).filter(n => (n.title || n.body));
   if (!clean.length) { box.style.display = 'none'; track.innerHTML = ''; lastTickerKey = ''; return; }
   const one = clean.map(n => (n.icon ? n.icon + ' ' : '') + '<b>' + escHtml(n.title) + '</b>' + (n.body ? ' ' + escHtml(n.body) : '')).join(' &nbsp;•&nbsp; ');
   if (one === lastTickerKey) return; // rien de nouveau : on ne relance pas le défilement
