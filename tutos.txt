@@ -65,10 +65,9 @@ Astuce : Tu peux aussi ouvrir directement l'application Bryton Active, aller dan
 5. Attends quelques secondes : un message "Itinéraire envoyé avec succès" apparaît à l'écran.
 
 Étape 4 : Lancer le guidage sur le terrain
-
-1. Sur ton compteur Bryton, va dans le menu Itinéraire (ou Parcours / Suivi de trace selon ton modèle).
-2. Sélectionne le nom de ton parcours dans la liste.
-3. Appuie sur Voir ou Lecture / Démarrer pour lancer le suivi de la trace. Bonne sortie !
+* 1. Sur ton compteur Bryton, va dans le menu Itinéraire (ou Parcours / Suivi de trace selon ton modèle).
+* 2. Sélectionne le nom de ton parcours dans la liste.
+* 3. Appuie sur Voir ou Lecture / Démarrer pour lancer le suivi de la trace. Bonne sortie !
 
 💡 Alternative sans smartphone (par câble USB sur PC/Mac)
 
@@ -77,6 +76,30 @@ Si tu préfères passer par un ordinateur :
 2. Branche ton GPS Bryton à l'ordinateur avec son câble USB (il apparaît comme une clé USB).
 3. Copie-colle le fichier .gpx directement dans le dossier Bryton/Extra/Courses/ (ou ExtraFiles selon la génération du compteur).
 4. Débranche le GPS proprement : la trace est prête dans le menu Itinéraire.
+
+
+
+# Télécharger et importer une trace GPX dans un GPS Garmin Edge 1000 (GPS)
+
+Méthode 1 : 
+
+🚵 AVANT LA SORTIE
+Utiliser le site gamin connect : 
+* 1. Cliquez sur "Entrainement et planif.
+* 2. Cliquez sur "Parcours"
+* 3. Importer le parcours téléchargé sur le site.
+
+Méthode 2 : 
+
+🚵 AVANT LA SORTIE
+* 1. Téléchargez la trace souhaitée depuis le site au format GPX.
+2. Ouvrez un navigateur Internet (sur ordinateur ou téléphone) et connectez-vous à STRAVA.
+3. Rendez-vous dans l'onglet « Cartes ».
+4. Cliquez sur « Créer un itinéraire ».
+5. Cliquez sur la flèche d'importation GPX.
+6. Sélectionnez le fichier GPX téléchargé depuis notre site.
+7. Enregistrez votre itinéraire.
+
 
 
 
