@@ -2034,17 +2034,14 @@ window.addEventListener('vtt-alertes', () => {
 });
 function updatePauseUI() {
   const banner = document.getElementById('trace-pause-banner');
-  const btn = document.getElementById('nav-start-btn');
-  if (!banner || !btn) return;
+  if (!banner) return;
   const pz = currentTraceId ? pauseInfo(currentTraceId) : null;
   banner.style.display = pz ? 'block' : 'none';
-  if (pz) banner.innerHTML = '⏸ <strong>Parcours temporairement en pause.</strong> Le téléchargement du GPX, l\'impression de la fiche, la navigation, la validation et la proposition de départ sont désactivés' + (pz.motif ? ' : ' + escHtml(pz.motif) : '.');
-  btn.disabled = !!pz;
-  btn.style.opacity = pz ? '0.45' : '';
-  const gpx = document.getElementById('gpx-download');
-  if (gpx) { gpx.style.opacity = pz ? '0.45' : ''; gpx.style.pointerEvents = pz ? 'none' : ''; gpx.setAttribute('aria-disabled', pz ? 'true' : 'false'); }
+  if (pz) banner.innerHTML = '⏸ <strong>Parcours temporairement en pause.</strong> La validation, la proposition de départ et le roadbook sont désactivés. La navigation et le GPX restent accessibles après confirmation' + (pz.motif ? ' : ' + escHtml(pz.motif) : '.');
   const dep = document.getElementById('propose-depart-btn');
   if (dep) { dep.disabled = !!pz; dep.style.opacity = pz ? '0.45' : ''; dep.style.cursor = pz ? 'not-allowed' : ''; }
+  const rb = document.getElementById('roadbook-btn');
+  if (rb) { rb.disabled = !!pz; rb.style.opacity = pz ? '0.45' : ''; rb.style.cursor = pz ? 'not-allowed' : 'pointer'; }
 }
 // Recrée sur la carte d'accueil les tracés dont l'état « en pause » a changé (gris pointillé ↔ orange/vert)
 function refreshPausedHomeTraces() {
@@ -4894,7 +4891,6 @@ document.addEventListener('visibilitychange', () => { if (nav && document.visibi
 function startNav() {
   const trace = TRACES[currentTraceId];
   if (!trace || nav) return;
-  if (isPaused(currentTraceId)) { alert('⏸ Ce parcours est temporairement en pause.' + (pauseInfo(currentTraceId).motif ? '\n\n' + pauseInfo(currentTraceId).motif : '')); return; }
   if (!('geolocation' in navigator)) { alert('La géolocalisation n\'est pas disponible sur cet appareil.'); return; }
   if (!window.isSecureContext) { alert('La navigation GPS nécessite une connexion sécurisée (https).'); return; }
   const coords = trace.coords;
@@ -5105,7 +5101,29 @@ function stopNav() {
   document.body.style.overflow = '';
   setTimeout(() => { map.invalidateSize(); if (track) map.fitBounds(track.getBounds(), { padding: [20, 20] }); }, 60);
 }
-navEl('nav-start-btn').addEventListener('click', startNav);
+/* Parcours en pause : avertissement avec la raison, puis « Valider quand même » ou « Quitter » */
+function confirmPause(onConfirm) {
+  const pz = currentTraceId ? pauseInfo(currentTraceId) : null;
+  if (!pz) { onConfirm(); return; }
+  const box = document.createElement('div');
+  box.setAttribute('role', 'dialog');
+  box.setAttribute('aria-modal', 'true');
+  box.style.cssText = 'position:fixed; inset:0; z-index:100000; background:rgba(0,0,0,.7); display:flex; align-items:center; justify-content:center; padding:20px;';
+  box.innerHTML = '<div style="width:100%; max-width:360px; background:var(--surface); border:1px solid var(--accent); border-radius:14px; padding:18px; color:var(--text); text-align:center;">' +
+    '<div style="font-weight:700; font-size:17px;">⏸ Parcours en pause</div>' +
+    '<div style="margin:10px 0 16px; font-size:14px; line-height:1.5;">Raison : ' + escHtml(pz.motif || 'non précisée') + '</div>' +
+    '<button type="button" class="btn btn-primary" data-ok style="width:100%;">Valider quand même</button>' +
+    '<button type="button" class="btn btn-grey" data-quit style="width:100%; margin-top:8px;">Quitter</button></div>';
+  box.addEventListener('click', (e) => {
+    const ok = !!e.target.closest('[data-ok]');
+    if (!ok && e.target !== box && !e.target.closest('[data-quit]')) return;
+    box.remove();
+    if (ok) onConfirm();
+  });
+  document.body.appendChild(box);
+  box.querySelector('[data-quit]').focus();
+}
+navEl('nav-start-btn').addEventListener('click', () => confirmPause(startNav));
 navEl('nav-stop').addEventListener('click', stopNav);
 navEl('nav-eco').addEventListener('click', () => {
   if (!nav) return;
@@ -5476,7 +5494,7 @@ function buildRoadbookHTML(trace, opts) {
 /* Bouton « Roadbook » de la fiche d'un parcours : ouvre le roadbook (1 case par km) dans un nouvel onglet et lance l'impression */
 function openRoadbook() {
   const t = TRACES[currentTraceId];
-  if (!t || !t.coords) return;
+  if (!t || !t.coords || isPaused(currentTraceId)) return;
   const markers = [];
   Object.values(sigDocs || {}).forEach(x => {
     markers.push({ lat: x.lat, lon: x.lon, type: x.motif === 'ferme' ? 'ferme' : x.type, label: x.type === 'danger' ? (x.text || '') : '' });
@@ -5517,8 +5535,12 @@ departLevelSel.addEventListener('change', () => {
   const l = DEPART_LEVELS.find(x => x.n === Number(departLevelSel.value));
   document.getElementById('depart-level-detail').textContent = l ? l.detail : '';
 });
+let gpxPauseAccepted = false;
 document.getElementById('gpx-download').addEventListener('click', (e) => {
-  if (isPaused(currentTraceId)) { e.preventDefault(); alert('⏸ Ce parcours est temporairement en pause : le téléchargement du GPX est désactivé.'); }
+  if (gpxPauseAccepted || !isPaused(currentTraceId)) return;
+  e.preventDefault();
+  const link = e.currentTarget;
+  confirmPause(() => { gpxPauseAccepted = true; link.click(); gpxPauseAccepted = false; });
 });
 // Parkings proches de la trace (à moins de PARKING_MAX_DISTANCE_M), le plus proche du départ en premier et présélectionné
 let departParkings = [];
