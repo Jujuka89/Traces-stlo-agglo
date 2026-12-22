@@ -2037,7 +2037,7 @@ function updatePauseUI() {
   if (!banner) return;
   const pz = currentTraceId ? pauseInfo(currentTraceId) : null;
   banner.style.display = pz ? 'block' : 'none';
-  if (pz) banner.innerHTML = '⏸ <strong>Parcours temporairement en pause.</strong> La validation, la proposition de départ et le roadbook sont désactivés. La navigation et le GPX restent accessibles après confirmation' + (pz.motif ? ' : ' + escHtml(pz.motif) : '.');
+  if (pz) banner.innerHTML = '⏸ <strong>Parcours temporairement en pause.</strong>' + (pz.motif ? ' ' + escHtml(pz.motif) : '');
   const dep = document.getElementById('propose-depart-btn');
   if (dep) { dep.disabled = !!pz; dep.style.opacity = pz ? '0.45' : ''; dep.style.cursor = pz ? 'not-allowed' : ''; }
   const rb = document.getElementById('roadbook-btn');
