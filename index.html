@@ -471,6 +471,8 @@
 
   .visit-odo { display:flex; justify-content:center; gap:4px; }
   .visit-odo .vd { position:relative; width:24px; height:32px; overflow:hidden; border-radius:6px; background:#15171c; border:1px solid #3a3d46; }
+  .visit-odo .vd { transition:background-color .2s, border-color .2s; }
+  .visit-odo .vd.lit { background:#1f9d55; border-color:#4ade80; }
   .visit-odo .vd::after { content:''; position:absolute; left:0; right:0; top:50%; height:1px; background:rgba(0,0,0,.75); }
   .visit-odo .vr { transition:transform 1.8s cubic-bezier(.2,.8,.2,1); }
   .visit-odo .vr span { display:block; height:32px; line-height:32px; font-family:'Space Grotesk',sans-serif; font-size:18px; font-weight:700; color:#F4F4F2; }
@@ -2876,7 +2878,16 @@ function showVisitOdometer(n) {
     box.innerHTML = roll.repeat(digits.length);
   }
   box.setAttribute('aria-label', n + ' visites');
-  setTimeout(() => [...box.querySelectorAll('.vr')].forEach((r, i) => { r.style.transform = 'translateY(' + (-32 * Number(digits[i])) + 'px)'; }), 300);
+  setTimeout(() => [...box.querySelectorAll('.vr')].forEach((r, i) => { const y = 'translateY(' + (-32 * Number(digits[i])) + 'px)';
+    const previous = Number(r.dataset.digit || 0);
+    r.style.transform = y;
+    if (previous === Number(digits[i])) return; // ce chiffre ne défile pas
+    r.dataset.digit = digits[i];
+    const cell = r.parentElement; // la case passe au vert pendant 1 seconde
+    cell.classList.add('lit');
+    clearTimeout(cell.litTimer);
+    cell.litTimer = setTimeout(() => cell.classList.remove('lit'), 1000);
+  }), 300);
 }
 
 function watchSiteStats() {
