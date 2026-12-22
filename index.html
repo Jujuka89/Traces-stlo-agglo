@@ -2680,13 +2680,23 @@ function watchNews() {
   } catch (e) { /* pas grave, le bandeau reste masqué */ }
 }
 
+// Arbres et chemins fermés signalés sur les parcours débloqués et pas encore validés (en rouge)
+function sigNewsItems() {
+  if (!currentUser) return [];
+  return TRACE_LIST.filter(t => isTraceUnlocked(t.id) && !t.validated).flatMap(t => [
+    t.nbFerme ? { title: '❌ Chemin fermé', body: t.name } : null,
+    t.nbArbre ? { title: '⚠️ Arbre / souche', body: t.name } : null
+  ]).filter(Boolean);
+}
+setInterval(() => renderNews(newsShown), 5000); // suit les validations ; le défilement ne redémarre que si le texte change
+
 // Bandeau défilant sous les stats perso de la bannière
 function renderNews(items) {
   const box = document.getElementById('news-ticker');
   const track = document.getElementById('news-ticker-track');
   if (!box || !track) return;
   const al = (currentUser && window.vttAlertes) ? [window.vttAlertes.vire, window.vttAlertes.meteo].filter(Boolean) : [];
-  const clean = al.concat(departNewsItems(), items).filter(n => (n.title || n.body));
+  const clean = al.concat(sigNewsItems(), departNewsItems(), items).filter(n => (n.title || n.body));
   if (!clean.length) { box.style.display = 'none'; track.innerHTML = ''; lastTickerKey = ''; return; }
   const one = clean.map(n => '<b>' + escHtml(n.title) + '</b>' + (n.body ? ' ' + escHtml(n.body) : '')).join(' &nbsp;•&nbsp; ');
   if (one === lastTickerKey) return; // rien de nouveau : on ne relance pas le défilement
@@ -4030,7 +4040,7 @@ function watchAllSignalCounts() {
   unsubSigCounts = TRACE_LIST.map(t =>
     onSnapshot(query(collection(db, 'signalements'), where('traceId', '==', t.id)), (snap) => {
       const now = Date.now();
-      let c = 0, g = 0;
+      let c = 0, g = 0, arbre = 0, ferme = 0;
       snap.forEach(d => {
         const v = d.data();
         if (typeof v.lat !== 'number' || typeof v.lon !== 'number') return;
@@ -4039,8 +4049,11 @@ function watchAllSignalCounts() {
         const ms = v.date && v.date.seconds ? v.date.seconds * 1000 : 0;
         if (days && ms && now - ms >= days * 86400000) return;
         if (type === 'coeur') c++; else if (type === 'gras') g++;
+        else if (v.motif === 'arbre') arbre++; else if (v.motif === 'ferme') ferme++;
       });
       t.nbCoeur = c; t.nbGras = g;
+      t.nbArbre = arbre; t.nbFerme = ferme;
+      renderNews(newsShown);
       if (parcoursSortMode === 'coeur' || parcoursSortMode === 'gras') renderParcoursRanking();
     }, () => { /* lecture impossible (règles Firestore) : compteurs à zéro */ })
   );
