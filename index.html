@@ -1252,7 +1252,7 @@ import {
   GoogleAuthProvider, FacebookAuthProvider, signInWithPopup
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
-  getFirestore, doc, setDoc, getDoc, getDocFromServer, collection, collectionGroup, onSnapshot, serverTimestamp, increment, arrayUnion, arrayRemove, deleteDoc, updateDoc, deleteField, query, where
+  getFirestore, doc, setDoc, getDoc, getDocFromServer, collection, collectionGroup, onSnapshot, serverTimestamp, increment, arrayUnion, arrayRemove, deleteDoc, updateDoc, deleteField, query, where, orderBy, limit
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -1636,7 +1636,7 @@ document.getElementById('admin-export-btn').addEventListener('click', async () =
    données en cours, puis enregistrés un par un dans la collection Firestore « activite » (id stable = pas de doublon).
    Les 200 plus récents sont conservés : un événement reste dans le fil même si la personne est supprimée ensuite.
    Règle Firestore à ajouter : match /activite/{id} { allow read, write: if <admin>; } (comme « news »). */
-const FEED_MAX = 200;
+const FEED_MAX = 30;
 let storedFeed = {};
 let storedFeedLoaded = false;
 let unsubFeed = null;
@@ -1646,7 +1646,7 @@ const feedDeleted = new Set();
 
 function watchActivityFeed() {
   if (unsubFeed || !isAdmin()) return;
-  unsubFeed = onSnapshot(collection(db, 'activite'), (snap) => {
+  unsubFeed = onSnapshot(query(collection(db, 'activite'), orderBy('sec', 'desc'), limit(FEED_MAX)), (snap) => {
     storedFeed = {};
     snap.forEach(d => { storedFeed[d.id] = d.data(); });
     storedFeedLoaded = true; feedError = '';
@@ -1717,7 +1717,7 @@ function renderAdminFeed() {
   const items = Object.values(byKey).sort((a, b) => b.sec - a.sec);
   const shown = items.slice(0, FEED_MAX);
 
-  // 3) enregistrement des nouveaux événements, suppression de ceux au-delà de 50
+  // 3) enregistrement des nouveaux événements, suppression de ceux au-delà de FEED_MAX
   if (storedFeedLoaded && !feedError) {
     shown.forEach(it => {
       if (storedFeed[it.key] || feedWritten.has(it.key)) return;
