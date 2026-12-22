@@ -322,6 +322,9 @@
   #nav-controls button { pointer-events: auto; flex: 1; width: auto; padding: 14px 6px; font-size: 14px; box-shadow: 0 6px 18px rgba(0,0,0,0.45); }
   /* Verrouillage de l'écran : un calque bloque tous les appuis, déverrouillage par appui long */
   /* Repères (lieux favoris et signalements) : agrandis et gardés droits pendant la navigation, même quand la carte tourne */
+  /* Arbre avec le panneau attention posé dessus, légèrement à droite */
+  .ico-arbre { position:relative; display:inline-block; line-height:1; margin-right:.25em; }
+  .ico-arbre > span { position:absolute; right:-.3em; bottom:-.05em; font-size:.65em; line-height:1; }
   .poi-icon { transition: transform 0.6s linear; }
   /* Coup de cœur de l'organisation : cœur jaune plus gros que les cœurs rouges des participants, avec des étoiles qui scintillent */
   .coeur-bleu { position: relative; overflow: visible; }
@@ -972,7 +975,7 @@
       </div>
       <div id="nav-signal"><button id="nav-sig-heart" type="button" aria-label="Signaler un coup de cœur">❤️</button><button id="nav-sig-gras" type="button" aria-label="Signaler un passage très gras">💩</button><button id="nav-sig-danger" type="button" aria-label="Signaler un danger">⚠️</button></div>
       <div id="nav-toast"></div>
-      <div id="nav-danger-pick"><div class="ttl">⚠️ Quel danger ?</div><button type="button" data-motif="descente">🚵 Descente dangereuse</button><button type="button" data-motif="arbre">🌳⚠️ Arbre / souche</button><button type="button" data-motif="route">🚗 Route dangereuse</button><button type="button" data-motif="ferme">❌ Chemin fermé</button><button type="button" data-motif="autre">⚠️ Autre</button><button type="button" data-motif="cancel" class="cancel">Annuler</button></div>
+      <div id="nav-danger-pick"><div class="ttl">⚠️ Quel danger ?</div><button type="button" data-motif="descente">🚵 Descente dangereuse</button><button type="button" data-motif="arbre"><span class="ico-arbre">🌳<span>⚠️</span></span> Arbre / souche</button><button type="button" data-motif="route">🚗 Route dangereuse</button><button type="button" data-motif="ferme">❌ Chemin fermé</button><button type="button" data-motif="autre">⚠️ Autre</button><button type="button" data-motif="cancel" class="cancel">Annuler</button></div>
       <div id="nav-lock"><button id="nav-unlock" type="button"><div class="fill"></div><span>🔒 Écran verrouillé · maintenez pour déverrouiller</span></button></div>
     </div>
     <div id="sig-box" style="display:none; margin-top:10px; text-align:center;">
@@ -2685,7 +2688,7 @@ function sigNewsItems() {
   if (!currentUser) return [];
   return TRACE_LIST.filter(t => isTraceUnlocked(t.id) && !t.validated).flatMap(t => [
     t.nbFerme ? { title: '❌ Chemin fermé', body: t.name } : null,
-    t.nbArbre ? { title: '🌳⚠️ Arbre / souche', body: t.name } : null
+    t.nbArbre ? { icon: ARBRE_HTML, title: 'Arbre / souche', body: t.name } : null
   ]).filter(Boolean);
 }
 setInterval(() => renderNews(newsShown), 5000); // suit les validations ; le défilement ne redémarre que si le texte change
@@ -2698,7 +2701,7 @@ function renderNews(items) {
   const al = (currentUser && window.vttAlertes) ? [window.vttAlertes.vire, window.vttAlertes.meteo].filter(Boolean) : [];
   const clean = al.concat(sigNewsItems(), departNewsItems(), items).filter(n => (n.title || n.body));
   if (!clean.length) { box.style.display = 'none'; track.innerHTML = ''; lastTickerKey = ''; return; }
-  const one = clean.map(n => '<b>' + escHtml(n.title) + '</b>' + (n.body ? ' ' + escHtml(n.body) : '')).join(' &nbsp;•&nbsp; ');
+  const one = clean.map(n => (n.icon ? n.icon + ' ' : '') + '<b>' + escHtml(n.title) + '</b>' + (n.body ? ' ' + escHtml(n.body) : '')).join(' &nbsp;•&nbsp; ');
   if (one === lastTickerKey) return; // rien de nouveau : on ne relance pas le défilement
   lastTickerKey = one;
   // le contenu est doublé pour une boucle sans coupure (l'animation défile de 50 %)
@@ -3323,6 +3326,7 @@ function renderLieux(trace) {
    Collection Firestore « signalements » : { traceId, type: 'coeur'|'danger'|'gras', lat, lon, uid, nom, date }.
    Les dangers ne sont plus affichés au bout de SIG_DANGER_DAYS jours (les coups de cœur restent). */
 const SIG_DANGER_DAYS = 15;
+const ARBRE_HTML = '<span class="ico-arbre">🌳<span>⚠️</span></span>';
 const SIG_MAX_TRACE_M = 50; // il faut être à moins de 50 m du tracé pour signaler ; le repère est placé SUR la trace
 const SIG_DUP_M = 25; // même type déjà signalé à moins de 25 m : pas de doublon
 // Types de signalement : icône, texte affiché, durée d'affichage en jours (0 = permanent), message de confirmation
@@ -3424,7 +3428,7 @@ function sigReset(msg) {
 }
 function sigChoices(list) {
   const box = sigEl('sig-choices');
-  box.innerHTML = list.map(([type, motif, ico, nom]) => '<button type="button" class="btn btn-grey" data-type="' + type + '" data-motif="' + motif + '" style="cursor:pointer;">' + ico + ' ' + nom + '</button>').join('');
+  box.innerHTML = list.map(([type, motif, ico, nom]) => '<button type="button" class="btn btn-grey" data-type="' + type + '" data-motif="' + motif + '" style="cursor:pointer;">' + (motif === 'arbre' ? ARBRE_HTML : ico) + ' ' + nom + '</button>').join('');
   box.style.display = 'flex';
   sigEl('sig-open').textContent = 'Annuler';
 }
@@ -3497,7 +3501,7 @@ function renderSignalements() {
   // Signalements isolés : un picto chacun
   g.singles.forEach(x => {
     const ico = x.ico || (SIG_INFO[x.type] || SIG_INFO.coeur).ico;
-    const icon = L.divIcon({ className: '', html: '<div class="start-marker-inner poi-icon" style="font-size:' + (x.motif === 'arbre' ? 11 : 13) + 'px; width:' + (x.motif === 'arbre' ? 32 : 21) + 'px; height:21px; white-space:nowrap;">' + ico + '</div>', iconSize: [x.motif === 'arbre' ? 32 : 21, 21], iconAnchor: [x.motif === 'arbre' ? 16 : 11, 11] });
+    const icon = L.divIcon({ className: '', html: '<div class="start-marker-inner poi-icon" style="font-size:13px; width:21px; height:21px;">' + (x.motif === 'arbre' ? ARBRE_HTML : ico) + '</div>', iconSize: [21, 21], iconAnchor: [11, 11] });
     const dateStr = x.ms ? new Date(x.ms).toLocaleDateString('fr-FR') : '';
     const canDel = currentUser && (isAdmin() || x.uid === currentUser.uid);
     sigMarkers.push(L.marker([x.lat, x.lon], { icon, zIndexOffset: 500 }).addTo(map).bindPopup(
