@@ -2639,7 +2639,7 @@ function departNewsItems() {
   if (!currentUser) return [];
   const now = Date.now();
   return publicEvents
-    .filter(e => e.niveau && departVisible(e) && !departExpired(e))
+    .filter(e => e.niveau && departVisible(e) && !departExpired(e) && TRACE_LIST.some(t => t.id === departTraceId(e) && t._valKnown && !t.validated && isTraceUnlocked(t.id)))
     .map(e => ({ ...e, _pub: (e.datePublication && e.datePublication.seconds) ? e.datePublication.seconds * 1000 : now }))
     .filter(e => now - e._pub <= 7 * 86400000)
     .sort((a, b) => b._pub - a._pub)
@@ -2699,7 +2699,7 @@ function renderNews(items) {
   const track = document.getElementById('news-ticker-track');
   if (!box || !track) return;
   const al = (currentUser && window.vttAlertes) ? [window.vttAlertes.vire, window.vttAlertes.meteo].filter(Boolean) : [];
-  const clean = al.concat(sigNewsItems()).filter(n => (n.title || n.body));
+  const clean = al.concat(sigNewsItems(), departNewsItems()).filter(n => (n.title || n.body));
   if (!clean.length) { box.style.display = 'none'; track.innerHTML = ''; lastTickerKey = ''; return; }
   const one = clean.map(n => (n.icon ? n.icon + ' ' : '') + '<b>' + escHtml(n.title) + '</b>' + (n.body ? ' ' + escHtml(n.body) : '')).join(' &nbsp;•&nbsp; ');
   if (one === lastTickerKey) return; // rien de nouveau : on ne relance pas le défilement
