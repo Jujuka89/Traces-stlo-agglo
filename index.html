@@ -972,7 +972,7 @@
       </div>
       <div id="nav-signal"><button id="nav-sig-heart" type="button" aria-label="Signaler un coup de cœur">❤️</button><button id="nav-sig-gras" type="button" aria-label="Signaler un passage très gras">💩</button><button id="nav-sig-danger" type="button" aria-label="Signaler un danger">⚠️</button></div>
       <div id="nav-toast"></div>
-      <div id="nav-danger-pick"><div class="ttl">⚠️ Quel danger ?</div><button type="button" data-motif="descente">🚵 Descente dangereuse</button><button type="button" data-motif="arbre">🌳 Arbre / souche</button><button type="button" data-motif="route">🚗 Route dangereuse</button><button type="button" data-motif="ferme">❌ Chemin fermé</button><button type="button" data-motif="autre">⚠️ Autre</button><button type="button" data-motif="cancel" class="cancel">Annuler</button></div>
+      <div id="nav-danger-pick"><div class="ttl">⚠️ Quel danger ?</div><button type="button" data-motif="descente">🚵 Descente dangereuse</button><button type="button" data-motif="arbre">🌳⚠️ Arbre / souche</button><button type="button" data-motif="route">🚗 Route dangereuse</button><button type="button" data-motif="ferme">❌ Chemin fermé</button><button type="button" data-motif="autre">⚠️ Autre</button><button type="button" data-motif="cancel" class="cancel">Annuler</button></div>
       <div id="nav-lock"><button id="nav-unlock" type="button"><div class="fill"></div><span>🔒 Écran verrouillé · maintenez pour déverrouiller</span></button></div>
     </div>
     <div id="sig-box" style="display:none; margin-top:10px; text-align:center;">
@@ -2685,7 +2685,7 @@ function sigNewsItems() {
   if (!currentUser) return [];
   return TRACE_LIST.filter(t => isTraceUnlocked(t.id) && !t.validated).flatMap(t => [
     t.nbFerme ? { title: '❌ Chemin fermé', body: t.name } : null,
-    t.nbArbre ? { title: '⚠️ Arbre / souche', body: t.name } : null
+    t.nbArbre ? { title: '🌳⚠️ Arbre / souche', body: t.name } : null
   ]).filter(Boolean);
 }
 setInterval(() => renderNews(newsShown), 5000); // suit les validations ; le défilement ne redémarre que si le texte change
@@ -3334,7 +3334,7 @@ const SIG_INFO = {
 // Motifs proposés après un ⚠️ (stockés dans le champ « motif » du signalement de type danger)
 const SIG_MOTIFS = {
   descente: { ico: '🚵', nom: 'Descente dangereuse', text: 'Descente technique : soyez prudent' },
-  arbre:    { ico: '⚠️', nom: 'Arbre / souche',      text: 'Obstacle sur le chemin' },
+  arbre:    { ico: '🌳⚠️', nom: 'Arbre / souche',      text: 'Obstacle sur le chemin' },
   route:    { ico: '🚗', nom: 'Route dangereuse',    text: 'Route ou traversée : soyez prudent' },
   ferme:    { ico: '❌', nom: 'Chemin fermé',        text: 'Passage impossible : prévoyez un détour' },
   autre:    { ico: '⚠️', nom: 'Danger signalé',      text: 'Soyez prudent' }
@@ -3497,7 +3497,7 @@ function renderSignalements() {
   // Signalements isolés : un picto chacun
   g.singles.forEach(x => {
     const ico = x.ico || (SIG_INFO[x.type] || SIG_INFO.coeur).ico;
-    const icon = L.divIcon({ className: '', html: '<div class="start-marker-inner poi-icon" style="font-size:13px; width:21px; height:21px;">' + ico + '</div>', iconSize: [21, 21], iconAnchor: [11, 11] });
+    const icon = L.divIcon({ className: '', html: '<div class="start-marker-inner poi-icon" style="font-size:' + (x.motif === 'arbre' ? 11 : 13) + 'px; width:' + (x.motif === 'arbre' ? 32 : 21) + 'px; height:21px; white-space:nowrap;">' + ico + '</div>', iconSize: [x.motif === 'arbre' ? 32 : 21, 21], iconAnchor: [x.motif === 'arbre' ? 16 : 11, 11] });
     const dateStr = x.ms ? new Date(x.ms).toLocaleDateString('fr-FR') : '';
     const canDel = currentUser && (isAdmin() || x.uid === currentUser.uid);
     sigMarkers.push(L.marker([x.lat, x.lon], { icon, zIndexOffset: 500 }).addTo(map).bindPopup(
