@@ -3505,7 +3505,7 @@ function renderSignalements() {
   // Signalements isolés : un picto chacun
   g.singles.forEach(x => {
     const ico = x.ico || (SIG_INFO[x.type] || SIG_INFO.coeur).ico;
-    const icon = L.divIcon({ className: '', html: '<div class="start-marker-inner poi-icon" style="font-size:13px; width:21px; height:21px;">' + (x.motif === 'arbre' ? ARBRE_HTML : ico) + '</div>', iconSize: [21, 21], iconAnchor: [11, 11] });
+    const icon = L.divIcon({ className: '', html: '<div class="start-marker-inner poi-icon" style="font-size:' + (x.type === 'danger' ? 18 : 13) + 'px; width:' + (x.type === 'danger' ? 28 : 21) + 'px; height:' + (x.type === 'danger' ? 28 : 21) + 'px;">' + (x.motif === 'arbre' ? ARBRE_HTML : ico) + '</div>', iconSize: x.type === 'danger' ? [28, 28] : [21, 21], iconAnchor: x.type === 'danger' ? [14, 14] : [11, 11] });
     const dateStr = x.ms ? new Date(x.ms).toLocaleDateString('fr-FR') : '';
     const canDel = currentUser && (isAdmin() || x.uid === currentUser.uid);
     sigMarkers.push(L.marker([x.lat, x.lon], { icon, zIndexOffset: 500 }).addTo(map).bindPopup(
@@ -3519,9 +3519,9 @@ function renderSignalements() {
     const n = c.items.length;
     const [lat, lon] = navPointAt(g.coords, g.cum, (c.start + c.end) / 2);
     const icon = L.divIcon({ className: '', html:
-      '<div class="start-marker-inner poi-icon" style="position:relative; font-size:15px; width:26px; height:26px;">' + info.ico +
+      '<div class="start-marker-inner poi-icon" style="position:relative; font-size:' + ((c.type === 'danger' || c.type === 'ferme') ? 20 : 15) + 'px; width:' + ((c.type === 'danger' || c.type === 'ferme') ? 32 : 26) + 'px; height:' + ((c.type === 'danger' || c.type === 'ferme') ? 32 : 26) + 'px;">' + info.ico +
         '<span style="position:absolute; top:-7px; right:-9px; min-width:17px; height:17px; padding:0 4px; box-sizing:border-box; border-radius:9px; background:' + st.color + '; color:#fff; font:700 11px/14px system-ui,sans-serif; text-align:center; border:1.5px solid #fff; box-shadow:0 1px 3px rgba(0,0,0,.4);">' + n + '</span>' +
-      '</div>', iconSize: [26, 26], iconAnchor: [13, 13] });
+      '</div>', iconSize: (c.type === 'danger' || c.type === 'ferme') ? [32, 32] : [26, 26], iconAnchor: (c.type === 'danger' || c.type === 'ferme') ? [16, 16] : [13, 13] });
     const dist = Math.round(c.end - c.start);
     let html = '<b>' + info.ico + ' ' + info.nom + ' ×' + n + '</b><br>' + n + ' participants l\'ont signalé sur ce passage (' + dist + ' m)';
     c.items.forEach(it => {
