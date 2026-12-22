@@ -3447,7 +3447,7 @@ sigEl('sig-choices').addEventListener('click', (e) => {
   sigEl('sig-msg').textContent = '👉 Touchez sur la carte l\'endroit du parcours à signaler.';
 });
 async function sigMapClick(e) {
-  if (!sigPick || nav || !currentUser || sigPickTrace !== currentTraceId) return;
+  if (!sigPick || nav || !currentUser || sigPickTrace !== currentTraceId || !TRACES[currentTraceId].validated) return;
   const coords = TRACES[currentTraceId].coords, cum = navBuildCum(coords);
   const loc = navLocate(coords, cum, e.latlng.lat, e.latlng.lng, 0, coords.length - 2);
   // tolérance au doigt : 50 m, ou 25 pixels quand la carte est dézoomée
@@ -3463,10 +3463,10 @@ async function sigMapClick(e) {
   try { await setDoc(doc(collection(db, 'signalements')), data); sigReset('✅ Signalement enregistré, merci !'); }
   catch (err) { sigReset('Échec de l\'envoi' + (err.code ? ' (' + err.code + ')' : '')); }
 }
-// Le bouton n'apparaît qu'une fois le parcours validé (toujours pour l'admin)
+// Le bouton n'apparaît qu'une fois le parcours validé (trace en vert), y compris pour l'admin
 setInterval(() => {
   const t = currentTraceId && TRACES[currentTraceId];
-  const ok = !!(currentUser && t && !nav && (t.validated || isAdmin()));
+  const ok = !!(currentUser && t && !nav && t.validated);
   sigEl('sig-box').style.display = ok ? 'block' : 'none';
   if (sigPickTrace && sigPickTrace !== currentTraceId) { sigPickTrace = null; sigReset(); }
 }, 700);
