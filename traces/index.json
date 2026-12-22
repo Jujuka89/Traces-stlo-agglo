@@ -6,6 +6,12 @@
     "distance_km": 29.26
   },
   {
+    "id": "airel",
+    "name": "Airel",
+    "subtitle": "",
+    "distance_km": 24.85
+  },
+  {
     "id": "amigny",
     "name": "Amigny",
     "subtitle": "",
@@ -136,6 +142,12 @@
     "name": "Lamberville",
     "subtitle": "",
     "distance_km": 25.74
+  },
+  {
+    "id": "la_meauffe",
+    "name": "La Meauffe",
+    "subtitle": "",
+    "distance_km": 28.04
   },
   {
     "id": "le_d_zert",
