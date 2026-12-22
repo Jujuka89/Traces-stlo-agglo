@@ -975,7 +975,7 @@
       </div>
       <div id="nav-signal"><button id="nav-sig-heart" type="button" aria-label="Signaler un coup de cœur">❤️</button><button id="nav-sig-gras" type="button" aria-label="Signaler un passage très gras">💩</button><button id="nav-sig-danger" type="button" aria-label="Signaler un danger">⚠️</button></div>
       <div id="nav-toast"></div>
-      <div id="nav-danger-pick"><div class="ttl">⚠️ Quel danger ?</div><button type="button" data-motif="descente">🚵 Descente dangereuse</button><button type="button" data-motif="arbre"><span class="ico-arbre">🌳<span>⚠️</span></span> Arbre / souche</button><button type="button" data-motif="route">🚗 Route dangereuse</button><button type="button" data-motif="ferme">❌ Chemin fermé</button><button type="button" data-motif="autre">⚠️ Autre</button><button type="button" data-motif="cancel" class="cancel">Annuler</button></div>
+      <div id="nav-danger-pick"><div class="ttl">⚠️ Quel danger ?</div><button type="button" data-motif="descente">🚵 Descente dangereuse</button><button type="button" data-motif="arbre"><span class="ico-arbre">🌳<span>⚠️</span></span> Arbre couché</button><button type="button" data-motif="route">🚗 Route dangereuse</button><button type="button" data-motif="ferme">❌ Chemin fermé</button><button type="button" data-motif="autre">⚠️ Autre</button><button type="button" data-motif="cancel" class="cancel">Annuler</button></div>
       <div id="nav-lock"><button id="nav-unlock" type="button"><div class="fill"></div><span>🔒 Écran verrouillé · maintenez pour déverrouiller</span></button></div>
     </div>
     <div id="sig-box" style="display:none; margin-top:10px; text-align:center;">
@@ -2688,7 +2688,7 @@ function sigNewsItems() {
   if (!currentUser) return [];
   return TRACE_LIST.filter(t => t.validated).flatMap(t => [
     t.nbFerme ? { title: '❌ Chemin fermé', body: t.name } : null,
-    t.nbArbre ? { icon: ARBRE_HTML, title: 'Arbre / souche', body: t.name } : null
+    t.nbArbre ? { icon: ARBRE_HTML, title: 'Arbre couché', body: t.name } : null
   ]).filter(Boolean);
 }
 setInterval(() => renderNews(newsShown), 5000); // suit les validations ; le défilement ne redémarre que si le texte change
@@ -3338,7 +3338,7 @@ const SIG_INFO = {
 // Motifs proposés après un ⚠️ (stockés dans le champ « motif » du signalement de type danger)
 const SIG_MOTIFS = {
   descente: { ico: '🚵', nom: 'Descente dangereuse', text: 'Descente technique : soyez prudent' },
-  arbre:    { ico: '🌳⚠️', nom: 'Arbre / souche',      text: 'Obstacle sur le chemin' },
+  arbre:    { ico: '🌳⚠️', nom: 'Arbre couché',      text: 'Obstacle sur le chemin' },
   route:    { ico: '🚗', nom: 'Route dangereuse',    text: 'Route ou traversée : soyez prudent' },
   ferme:    { ico: '❌', nom: 'Chemin fermé',        text: 'Passage impossible : prévoyez un détour' },
   autre:    { ico: '⚠️', nom: 'Danger signalé',      text: 'Soyez prudent' }
