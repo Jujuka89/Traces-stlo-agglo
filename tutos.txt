@@ -4,7 +4,7 @@
 Si le bouton reste orange et que la trace ne ce télécharge pas, essayer avec le navigateur chrome (pas de navigateur via facebook)
 
 
-# Télécharger et importer une trace GPX dans STRAVA
+# Télécharger et importer une trace GPX dans STRAVA (Téléphone)
 L'importation d'une trace GPX n'est pas possible directement depuis l'application STRAVA.
 
 🚵 AVANT LA SORTIE
@@ -32,6 +32,51 @@ Bonne balade à tous et bon VTT ! 🚵
 
 
 
+
+# Télécharger et importer une trace GPX dans un GPS Bryton (GPS)
+La méthode la plus simple consiste à passer par ton smartphone avec l'application Bryton Active (en Bluetooth).
+
+Prérequis avant de commencer :
+
+* Avoir téléchargé l'application Bryton Active sur ton téléphone.
+* Avoir déjà appairé (connecté) ton compteur GPS Bryton à l'application en Bluetooth.
+
+Étape 1 : Télécharger le fichier GPX depuis Ride to Saint-Lô (sur ton téléphone)
+
+1. Ouvre le navigateur internet de ton smartphone et rends-toi sur le site Ride to Saint-Lô.
+2. Choisis la commune et le parcours que tu souhaites réaliser.
+3. Clique sur le bouton permettant de télécharger la trace GPX.
+4. Le fichier (se terminant par .gpx) s'enregistre dans le dossier Téléchargements (ou Fichiers) de ton téléphone.
+
+Étape 2 : Importer la trace dans l'application Bryton Active
+
+1. Ouvre l'application Fichiers (sur iPhone) ou Mes Fichiers / Téléchargements (sur Android) sur ton téléphone et retrouve le fichier .gpx téléchargé.
+2. Appuie dessus pour l'ouvrir (ou clique sur l'icône Partager / les trois petits points) et choisis "Ouvrir avec Bryton Active".
+3. L'application Bryton Active s'ouvre : donne un nom clair au parcours (ex : Rando Condé-sur-Vire) puis clique sur Sauvegarder.
+4. Ton tracé est maintenant enregistré dans ton application (onglet Parcours > Ma route).
+Astuce : Tu peux aussi ouvrir directement l'application Bryton Active, aller dans l'onglet Parcours (ou Ma route), appuyer sur le bouton + en bas/haut, et sélectionner Importer GPX/FIT pour aller chercher ton fichier.
+
+Étape 3 : Envoyer le parcours vers ton GPS Bryton
+
+1. Allume ton compteur Bryton et assure-toi que le Bluetooth de ton téléphone est bien activé.
+2. Dans l'application Bryton Active, va dans l'onglet Parcours > Ma route et ouvre le tracé que tu viens de sauvegarder.
+3. Appuie sur les trois petits points (...) en haut à droite de l'écran.
+4. Sélectionne "Télécharger sur l'appareil" (ou Envoyer vers l'appareil).
+5. Attends quelques secondes : un message "Itinéraire envoyé avec succès" apparaît à l'écran.
+
+Étape 4 : Lancer le guidage sur le terrain
+
+1. Sur ton compteur Bryton, va dans le menu Itinéraire (ou Parcours / Suivi de trace selon ton modèle).
+2. Sélectionne le nom de ton parcours dans la liste.
+3. Appuie sur Voir ou Lecture / Démarrer pour lancer le suivi de la trace. Bonne sortie !
+
+💡 Alternative sans smartphone (par câble USB sur PC/Mac)
+
+Si tu préfères passer par un ordinateur :
+1. Télécharge le fichier .gpx depuis le site Ride to Saint-Lô sur ton PC.
+2. Branche ton GPS Bryton à l'ordinateur avec son câble USB (il apparaît comme une clé USB).
+3. Copie-colle le fichier .gpx directement dans le dossier Bryton/Extra/Courses/ (ou ExtraFiles selon la génération du compteur).
+4. Débranche le GPS proprement : la trace est prête dans le menu Itinéraire.
 
 
 
