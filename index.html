@@ -3475,12 +3475,50 @@ setInterval(() => {
   sigEl('sig-box').style.display = ok ? 'block' : 'none';
   if (sigPickTrace && sigPickTrace !== currentTraceId) { sigPickTrace = null; sigReset(); }
 }, 700);
+/* Parcours qui se chevauchent : un signalement compte sur TOUS les tracés passant à moins de SIG_SHARED_M de son repère.
+   Une seule écoute de la collection, partagée entre la fiche et les compteurs. */
+const SIG_SHARED_M = 30;
+const sigSubs = new Set(), sigCums = {}, sigNear = new Map();
+let sigAll = null, sigAllUnsub = null;
+function sigIsOnTrace(d, traceId) {
+  const v = d.data();
+  if (v.traceId === traceId) return true;
+  const coords = TRACES[traceId] && TRACES[traceId].coords;
+  if (!coords || coords.length < 2 || typeof v.lat !== 'number' || typeof v.lon !== 'number') return false;
+  const key = d.id + '|' + traceId;
+  if (!sigNear.has(key)) {
+    const cum = sigCums[traceId] || (sigCums[traceId] = navBuildCum(coords));
+    sigNear.set(key, navLocate(coords, cum, v.lat, v.lon, 0, coords.length - 2).d <= SIG_SHARED_M);
+  }
+  return sigNear.get(key);
+}
+function sigNotify(sub) {
+  if (sigSubs.has(sub) && sigAll) sub.cb(sigAll.filter(d => sigIsOnTrace(d, sub.traceId)));
+}
+function onTraceSigs(traceId, cb, onError) {
+  const sub = { traceId, cb, onError };
+  sigSubs.add(sub);
+  if (!sigAllUnsub) {
+    sigAllUnsub = onSnapshot(collection(db, 'signalements'), (snap) => {
+      sigAll = snap.docs;
+      sigSubs.forEach(sigNotify);
+    }, (e) => {
+      const subs = [...sigSubs];
+      sigSubs.clear(); sigAll = null; sigAllUnsub = null;
+      subs.forEach(x => x.onError && x.onError(e));
+    });
+  } else queueMicrotask(() => sigNotify(sub));
+  return () => {
+    sigSubs.delete(sub);
+    if (!sigSubs.size && sigAllUnsub) { sigAllUnsub(); sigAllUnsub = null; sigAll = null; }
+  };
+}
 function watchSignalements(traceId) {
   if (unsubSignalements) { unsubSignalements(); unsubSignalements = null; }
   sigDocs = {};
   renderSignalements();
   if (!currentUser) return;
-  unsubSignalements = onSnapshot(query(collection(db, 'signalements'), where('traceId', '==', traceId)), (snap) => {
+  unsubSignalements = onTraceSigs(traceId, (snap) => {
     const ids = new Set();
     snap.forEach(d => {
       const v = d.data();
@@ -4047,7 +4085,7 @@ function watchAllSignalCounts() {
   unsubSigCounts = [];
   if (!currentUser) return;
   unsubSigCounts = TRACE_LIST.map(t =>
-    onSnapshot(query(collection(db, 'signalements'), where('traceId', '==', t.id)), (snap) => {
+    onTraceSigs(t.id, (snap) => {
       const now = Date.now();
       let c = 0, g = 0, dangers = new Set();
       snap.forEach(d => {
