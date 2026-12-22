@@ -3446,8 +3446,12 @@ sigEl('sig-choices').addEventListener('click', (e) => {
   sigEl('sig-choices').style.display = 'none';
   sigEl('sig-msg').textContent = '👉 Touchez sur la carte l\'endroit du parcours à signaler.';
 });
+// Le statut « validé » est dans TRACE_LIST (TRACES ne contient que le tracé)
+function sigValidated() {
+  return isValidatedForCurrentTrace || TRACE_LIST.some(t => t.id === currentTraceId && t.validated);
+}
 async function sigMapClick(e) {
-  if (!sigPick || nav || !currentUser || sigPickTrace !== currentTraceId || !TRACES[currentTraceId].validated) return;
+  if (!sigPick || nav || !currentUser || sigPickTrace !== currentTraceId || !sigValidated()) return;
   const coords = TRACES[currentTraceId].coords, cum = navBuildCum(coords);
   const loc = navLocate(coords, cum, e.latlng.lat, e.latlng.lng, 0, coords.length - 2);
   // tolérance au doigt : 50 m, ou 25 pixels quand la carte est dézoomée
@@ -3466,7 +3470,7 @@ async function sigMapClick(e) {
 // Le bouton n'apparaît qu'une fois le parcours validé (trace en vert), y compris pour l'admin
 setInterval(() => {
   const t = currentTraceId && TRACES[currentTraceId];
-  const ok = !!(currentUser && t && !nav && t.validated);
+  const ok = !!(currentUser && t && !nav && sigValidated());
   sigEl('sig-box').style.display = ok ? 'block' : 'none';
   if (sigPickTrace && sigPickTrace !== currentTraceId) { sigPickTrace = null; sigReset(); }
 }, 700);
