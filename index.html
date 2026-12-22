@@ -1169,6 +1169,7 @@
       </div>
       <div class="msg" id="feedback-status"></div>
     </div>
+    <div id="feedback-history" style="margin-top:14px;"></div>
     <button class="btn btn-grey" id="feedback-close-login" type="button" style="display:none; width:100%;">Fermer</button>
   </div>
 </div>
@@ -2003,6 +2004,8 @@ function watchAdminRemarks() {
     document.getElementById('admin-remarks').innerHTML = '<div class="events-empty" style="color:#FF6B6B;">Lecture impossible (' + escHtml(e.code || e.message) + '). Vérifiez vos règles Firestore.</div>';
   });
 }
+const replyDrafts = {}; // réponses en cours de saisie, conservées quand la liste se réaffiche
+document.getElementById('admin-view').addEventListener('input', (e) => { const id = e.target.dataset.reply; if (id) replyDrafts[id] = e.target.value; });
 function renderAdminRemarks() {
   const box = document.getElementById('admin-remarks');
   if (!box) return;
@@ -2015,7 +2018,8 @@ function renderAdminRemarks() {
     return '<div class="admin-card">' +
       '<div class="event-meta" style="margin-bottom:8px;">' + escHtml(meta) + '</div>' +
       '<div class="event-desc" style="white-space:pre-wrap; color:var(--text);">' + escHtml(r.message || '') + '</div>' +
-      '<div class="admin-actions"><button class="btn btn-danger" data-admin="delremark" data-id="' + escHtml(r._id) + '">🗑 Supprimer</button></div>' +
+      '<textarea data-reply="' + escHtml(r._id) + '" maxlength="1000" placeholder="Votre réponse…" style="width:100%; box-sizing:border-box; min-height:70px; margin-top:10px; padding:10px 12px; border:1px solid var(--line); border-radius:8px; background:var(--surface-2); color:var(--text); font:inherit; font-size:14px;">' + escHtml(replyDrafts[r._id] ?? r.reponse ?? '') + '</textarea>' +
+      '<div class="admin-actions"><button class="btn btn-primary" data-admin="replyremark" data-id="' + escHtml(r._id) + '">' + (r.reponse ? '✏️ Modifier la réponse' : '↩️ Répondre') + '</button><button class="btn btn-danger" data-admin="delremark" data-id="' + escHtml(r._id) + '">🗑 Supprimer</button></div>' +
     '</div>';
   }).join('') : '<div class="events-empty">Aucune remarque pour le moment.</div>';
 }
@@ -2236,6 +2240,14 @@ document.getElementById('admin-view').addEventListener('click', async (ev) => {
       openTrace(id);
     } else if (action === 'delsig') {
       if (confirm('Supprimer ce signalement ?')) await deleteDoc(doc(db, 'signalements', id));
+    } else if (action === 'replyremark') {
+      const reponse = (replyDrafts[id] ?? adminRemarks[id]?.reponse ?? '').trim();
+      if (!reponse) alert('Écrivez votre réponse avant de l\'envoyer.');
+      else {
+        await updateDoc(doc(db, 'remarques', id), { reponse: reponse.slice(0, 1000), reponseDate: serverTimestamp() });
+        delete replyDrafts[id];
+        alert('Réponse enregistrée.');
+      }
     } else if (action === 'delremark') {
       if (confirm('Supprimer cette remarque ?')) await deleteDoc(doc(db, 'remarques', id));
     } else if (action === 'delphoto') {
@@ -6088,6 +6100,31 @@ const feedbackModal = document.getElementById('feedback-modal');
 const feedbackText = document.getElementById('feedback-text');
 const feedbackStatus = document.getElementById('feedback-status');
 
+let myRemarks = [];
+let unsubMyRemarks = null;
+const lastReply = () => Math.max(0, ...myRemarks.map(r => r.reponseDate?.seconds || 0));
+function seenReply() { try { return Number(localStorage.getItem('reponseVue_' + currentUser?.uid)) || 0; } catch (e) { return 0; } }
+function renderMyRemarks() {
+  const open = feedbackModal.style.display === 'flex';
+  if (open && currentUser && lastReply()) { try { localStorage.setItem('reponseVue_' + currentUser.uid, lastReply()); } catch (e) {} }
+  document.getElementById('feedback-btn').textContent = lastReply() > seenReply() ? '🔴 Vous avez une réponse' : '💬 Envoyez-nous vos remarques';
+  const list = [...myRemarks].sort((a, b) => (b.date?.seconds || 0) - (a.date?.seconds || 0));
+  document.getElementById('feedback-history').innerHTML = list.map(r =>
+    '<div style="border-top:1px solid var(--line); padding:12px 0; font-size:14px; white-space:pre-wrap;">' +
+      '<div style="color:var(--text-dim);">Vous : ' + escHtml(r.message || '') + '</div>' +
+      (r.reponse ? '<div style="color:var(--text); margin-top:8px; border-left:3px solid var(--accent); padding-left:10px;"><strong>Réponse :</strong> ' + escHtml(r.reponse) + '</div>' : '') +
+    '</div>').join('');
+}
+function watchMyRemarks(user) {
+  if (unsubMyRemarks) { unsubMyRemarks(); unsubMyRemarks = null; }
+  myRemarks = [];
+  renderMyRemarks();
+  if (!user) return;
+  unsubMyRemarks = onSnapshot(query(collection(db, 'remarques'), where('uid', '==', user.uid)), (snap) => {
+    myRemarks = snap.docs.map(d => d.data());
+    renderMyRemarks();
+  }, (e) => console.error(e));
+}
 function openFeedback() {
   feedbackStatus.textContent = '';
   const logged = !!currentUser;
@@ -6095,6 +6132,7 @@ function openFeedback() {
   document.getElementById('feedback-form').style.display = logged ? 'block' : 'none';
   document.getElementById('feedback-close-login').style.display = logged ? 'none' : 'block';
   feedbackModal.style.display = 'flex';
+  renderMyRemarks();
   if (logged) feedbackText.focus();
 }
 function closeFeedback() { feedbackModal.style.display = 'none'; }
@@ -6126,7 +6164,6 @@ document.getElementById('feedback-send').addEventListener('click', async () => {
     feedbackStatus.className = 'msg ok'; feedbackStatus.textContent = 'Merci ! Votre remarque a bien été envoyée.';
     feedbackText.value = '';
     document.getElementById('feedback-count').textContent = '0 / 1000';
-    setTimeout(closeFeedback, 1500);
   } catch (e) {
     feedbackStatus.className = 'msg err'; feedbackStatus.textContent = 'Envoi impossible : ' + (e.code || e.message);
   } finally {
@@ -6187,6 +6224,7 @@ onAuthStateChanged(auth, async (user) => {
     return;
   }
   gateView.classList.remove('verify-mode');
+  watchMyRemarks(user);
   // Premier accès via Google / Facebook : compte tout juste créé (date de création = date de connexion)
   const socialNew = !!(user && socialPending && !justSignedUp && user.metadata && user.metadata.creationTime === user.metadata.lastSignInTime);
   if (socialNew) justSignedUp = true;
