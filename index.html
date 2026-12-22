@@ -2683,13 +2683,13 @@ function watchNews() {
   } catch (e) { /* pas grave, le bandeau reste masqué */ }
 }
 
-// Arbres et chemins fermés signalés sur les parcours validés par le participant (en vert)
+// Dangers signalés sur les parcours débloqués et pas encore validés (en rouge) ; plus rien une fois en vert
 function sigNewsItems() {
   if (!currentUser) return [];
-  return TRACE_LIST.filter(t => t.validated).flatMap(t => [
-    t.nbFerme ? { title: '❌ Chemin fermé', body: t.name } : null,
-    t.nbArbre ? { icon: ARBRE_HTML, title: 'Arbre couché', body: t.name } : null
-  ]).filter(Boolean);
+  return TRACE_LIST.filter(t => t._valKnown && !t.validated && isTraceUnlocked(t.id)).flatMap(t =>
+    (t.dangers || []).map(m => SIG_ICO_HTML[m]
+      ? { icon: SIG_ICO_HTML[m], title: SIG_MOTIFS[m].nom, body: t.name }
+      : { title: SIG_MOTIFS[m].ico + ' ' + SIG_MOTIFS[m].nom, body: t.name }));
 }
 setInterval(() => renderNews(newsShown), 5000); // suit les validations ; le défilement ne redémarre que si le texte change
 
@@ -4049,7 +4049,7 @@ function watchAllSignalCounts() {
   unsubSigCounts = TRACE_LIST.map(t =>
     onSnapshot(query(collection(db, 'signalements'), where('traceId', '==', t.id)), (snap) => {
       const now = Date.now();
-      let c = 0, g = 0, arbre = 0, ferme = 0;
+      let c = 0, g = 0, dangers = new Set();
       snap.forEach(d => {
         const v = d.data();
         if (typeof v.lat !== 'number' || typeof v.lon !== 'number') return;
@@ -4058,10 +4058,10 @@ function watchAllSignalCounts() {
         const ms = v.date && v.date.seconds ? v.date.seconds * 1000 : 0;
         if (days && ms && now - ms >= days * 86400000) return;
         if (type === 'coeur') c++; else if (type === 'gras') g++;
-        else if (v.motif === 'arbre') arbre++; else if (v.motif === 'ferme') ferme++;
+        else if (type === 'danger') dangers.add(SIG_MOTIFS[v.motif] ? v.motif : 'autre');
       });
       t.nbCoeur = c; t.nbGras = g;
-      t.nbArbre = arbre; t.nbFerme = ferme;
+      t.dangers = [...dangers];
       renderNews(newsShown);
       if (parcoursSortMode === 'coeur' || parcoursSortMode === 'gras') renderParcoursRanking();
     }, () => { /* lecture impossible (règles Firestore) : compteurs à zéro */ })
