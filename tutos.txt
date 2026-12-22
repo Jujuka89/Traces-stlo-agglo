@@ -10,7 +10,7 @@ Ouvrez la fiche du parcours.
 # Télécharger et importer une trace GPX dans STRAVA
 *L'importation d'une trace GPX n'est pas possible directement depuis l'application STRAVA.*
 
-### 🚵 AVANT LA SORTIE
+🚵 AVANT LA SORTIE
 
 1. Téléchargez la trace souhaitée depuis le site [ride-to-saint-lo.fr](https://ride-to-saint-lo.fr/) au format GPX.
 2. Ouvrez un navigateur Internet (sur ordinateur ou téléphone) et connectez-vous à STRAVA.
