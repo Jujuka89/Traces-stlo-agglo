@@ -2683,10 +2683,10 @@ function watchNews() {
   } catch (e) { /* pas grave, le bandeau reste masqué */ }
 }
 
-// Arbres et chemins fermés signalés sur les parcours débloqués et pas encore validés (en rouge)
+// Arbres et chemins fermés signalés sur les parcours validés par le participant (en vert)
 function sigNewsItems() {
   if (!currentUser) return [];
-  return TRACE_LIST.filter(t => isTraceUnlocked(t.id) && !t.validated).flatMap(t => [
+  return TRACE_LIST.filter(t => t.validated).flatMap(t => [
     t.nbFerme ? { title: '❌ Chemin fermé', body: t.name } : null,
     t.nbArbre ? { icon: ARBRE_HTML, title: 'Arbre / souche', body: t.name } : null
   ]).filter(Boolean);
