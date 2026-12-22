@@ -2878,16 +2878,21 @@ function showVisitOdometer(n) {
     box.innerHTML = roll.repeat(digits.length);
   }
   box.setAttribute('aria-label', n + ' visites');
-  setTimeout(() => [...box.querySelectorAll('.vr')].forEach((r, i) => { const y = 'translateY(' + (-32 * Number(digits[i])) + 'px)';
-    const previous = Number(r.dataset.digit || 0);
-    r.style.transform = y;
-    if (previous === Number(digits[i])) return; // ce chiffre ne défile pas
-    r.dataset.digit = digits[i];
+  // À l'ouverture (et pendant les 3 secondes qui suivent), les chiffres s'affichent directement : ni défilement ni vert
+  if (!box.dataset.openedAt) box.dataset.openedAt = Date.now();
+  const opening = Date.now() - Number(box.dataset.openedAt) < 3000;
+  box.querySelectorAll('.vr').forEach((r, i) => {
+    const digit = Number(digits[i]);
+    const changed = r.dataset.digit !== undefined && Number(r.dataset.digit) !== digit;
+    r.dataset.digit = digit;
+    r.style.transition = opening ? 'none' : '';
+    r.style.transform = 'translateY(' + (-32 * digit) + 'px)';
+    if (opening || !changed) return;
     const cell = r.parentElement; // la case passe au vert pendant 1 seconde
     cell.classList.add('lit');
     clearTimeout(cell.litTimer);
     cell.litTimer = setTimeout(() => cell.classList.remove('lit'), 1000);
-  }), 300);
+  });
 }
 
 function watchSiteStats() {
