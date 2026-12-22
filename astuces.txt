@@ -1,7 +1,7 @@
 # 🚴 Pas de GPS ?
 
 * Inscrivez-vous dans les départs collectifs pour rouler en groupe.
-* Vous pouvez aussi imprimer la fiche de navigation (carte, profil d'altitude et road-book) depuis la fiche d'un parcours.
+* Vous pouvez aussi imprimer le Road-book papier depuis la fiche d'un parcours.
 
 # 🏁 Pour utiliser la navigation depuis le site :
 
@@ -14,4 +14,3 @@
 
 * Choisissez votre parcours suivant la saison, l'hiver privilégiez les petits tracés (plus durs car très gras).
 * Choisissez un parcours adapté à votre niveau.
-* Pour le parcours conseillé, choisissez le plus facile si vous débuté.
