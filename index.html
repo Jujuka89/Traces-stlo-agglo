@@ -2019,6 +2019,52 @@ const CRUE_MSG = 'Parcours en pause (crue de la Vire)';
 function enCrue(id) { return !!(window.vttAlertes && window.vttAlertes.vire) && VIRE_TRACES.has(id); }
 function pauseInfo(id) { return PAUSES[id] || (enCrue(id) ? { motif: 'crue de la Vire', ms: 0 } : null); }
 function isPaused(id) { return !!pauseInfo(id); }
+/* ---------- POPUP : parcours accessibles (en rouge) mis en pause ou de nouveau ouverts ----------
+   Un seul popup regroupe la liste. Les pauses signalées sont mémorisées sur l'appareil pour annoncer la réouverture. */
+let pausesLoaded = false;
+let pauseNoticeUid = null, pauseNoticeSince = 0;
+const pauseNoticeShown = new Set(); // pauses déjà annoncées depuis l'ouverture de la page
+function checkPauseNotices() {
+  if (!currentUser || !pausesLoaded || document.getElementById('pause-notice')) return;
+  const uid = currentUser.uid;
+  if (uid !== pauseNoticeUid) { pauseNoticeUid = uid; pauseNoticeSince = 0; pauseNoticeShown.clear(); }
+  const mine = TRACE_LIST.filter(t => isTraceUnlocked(t.id));
+  if (!mine.length || mine.some(t => !t._valKnown)) return;
+  if (!pauseNoticeSince) pauseNoticeSince = Date.now();
+  // Hauteur de la Vire : on l'attend quelques secondes pour tout regrouper dans le même popup
+  const vireKnown = !!(window.vttAlertes && 'vire' in window.vttAlertes);
+  if (!vireKnown && Date.now() - pauseNoticeSince < 6000) return;
+  const key = 'pausesVues_' + uid;
+  let seen = [];
+  try { seen = JSON.parse(localStorage.getItem(key)) || []; } catch (e) {}
+  const red = mine.filter(t => !t.validated);
+  const paused = red.filter(t => isPaused(t.id) && !pauseNoticeShown.has(t.id));
+  const reopened = red.filter(t => seen.includes(t.id) && !isPaused(t.id) && (vireKnown || !VIRE_TRACES.has(t.id)));
+  if (!paused.length && !reopened.length) return;
+  const block = (title, color, list, reason) => !list.length ? '' :
+    '<div style="font-weight:700; font-size:16px; color:' + color + '; margin:4px 0 8px;">' + title + '</div>' +
+    list.map(t => '<div style="border:1px solid var(--line); border-left:4px solid ' + color + '; border-radius:8px; padding:8px 10px; margin-bottom:8px;"><strong>' + escHtml(t.name) + '</strong>' +
+      (reason ? '<div style="font-size:13px; color:var(--text-dim); margin-top:2px;">Raison : ' + escHtml(pauseInfo(t.id).motif || 'non précisée') + '</div>' : '') + '</div>').join('');
+  const box = document.createElement('div');
+  box.id = 'pause-notice';
+  box.setAttribute('role', 'dialog');
+  box.setAttribute('aria-modal', 'true');
+  box.style.cssText = 'position:fixed; inset:0; z-index:99999; background:rgba(0,0,0,.7); display:flex; align-items:center; justify-content:center; padding:20px;';
+  box.innerHTML = '<div style="width:100%; max-width:380px; max-height:85vh; overflow-y:auto; background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:18px; color:var(--text);">' +
+    block('⏸ Parcours en pause', 'var(--accent)', paused, true) +
+    block('✅ De nouveau accessible', '#3DDC84', reopened, false) +
+    '<button type="button" class="btn btn-primary" style="width:100%; margin-top:8px;">OK</button></div>';
+  box.querySelector('button').addEventListener('click', () => {
+    paused.forEach(t => pauseNoticeShown.add(t.id));
+    reopened.forEach(t => pauseNoticeShown.delete(t.id));
+    const next = new Set(seen.concat(paused.map(t => t.id)));
+    reopened.forEach(t => next.delete(t.id));
+    try { localStorage.setItem(key, JSON.stringify([...next])); } catch (e) {}
+    box.remove();
+  });
+  document.body.appendChild(box);
+}
+setInterval(checkPauseNotices, 1500);
 function refreshPauses() {
   try { renderTraceList(); } catch (e) {}
   try { updatePauseUI(); } catch (e) {}
@@ -2063,6 +2109,7 @@ async function savePauses() {
 }
 onSnapshot(doc(db, 'config', 'pauses'), (snap) => {
   PAUSES = {};
+  pausesLoaded = true;
   VIRE_TRACES = new Set((snap.exists() && snap.data().vire) || []);
   ((snap.exists() && snap.data().items) || []).forEach(x => { if (x && x.id) PAUSES[x.id] = { motif: x.motif || '', ms: x.ms || 0 }; });
   try { renderTraceList(); } catch (e) {}
@@ -3946,6 +3993,7 @@ function watchAllParticipantCounts() {
   unsubHomeCounts = TRACE_LIST.map(t =>
     onSnapshot(collection(db, 'traces', t.id, 'validations'), (snap) => {
       t.participants = snap.size;
+      t._valKnown = true;
       t.validated = currentUser ? snap.docs.some(d => d.id === currentUser.uid) : false;
       renderEvents(); renderTraceDeparts();
       updateTraceLabel(t); // ✓ devant le nom si validé
@@ -5965,6 +6013,7 @@ async function enterVisitorMode() {
     unlockedTraces = [];
     TRACE_LIST.forEach(t => {
       t.validated = false;
+      t._valKnown = false;
       if (t._polygon && homeMap) homeMap.removeLayer(t._polygon); // efface les tracés d'une session précédente
       t._polygon = null;
       if (t._label && homeMap) homeMap.removeLayer(t._label);
