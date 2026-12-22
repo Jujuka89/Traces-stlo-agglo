@@ -3563,7 +3563,7 @@ function buildTraceLabelIcon(t) {
   return L.divIcon({
     className: 'trace-label',
     html: '<div class="trace-label-inner"><span class="tl-name">' + (t.validated ? '✓ ' : '') + escHtml(t.name) + '</span>' +
-          '<span class="tl-km">' + escHtml(t.distance_km) + ' km</span></div>',
+          '<span class="tl-km">' + Math.round(Number(t.distance_km)) + ' km</span></div>',
     iconSize: [0, 0]
   });
 }
