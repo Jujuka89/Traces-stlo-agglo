@@ -1,12 +1,20 @@
+# Télécharger une trace GPX
+*Ouvrez la fiche du parcours.
+*Cliquez sur le bouton "Télécharger le GPX"
+Si le bouton reste orange et que la trace ne ce télécharge pas, essayer avec le navigateur chrome (pas de navigateur via facebook)
+
+# Importer une trace GPX dans STRAVA (en cours)
+Ouvrez la fiche du parcours.
+[photo: tutos/etape1.jpg]
+
+
+
+
+
+
 # Signaler un coup de coeur, un danger, de la boue
 * Depuis le GPS intégré au site en appuyant sur les boutons à l'endroit voulu (50m maximum).
 * Après la validation d'un parcours, un bouton "Signaler" apparait sous la carte de la fiche du parcours.
-
-
-
-# Importer une trace GPX (en cours)
-Ouvrez la fiche du parcours.
-[photo: tutos/etape1.jpg]
 
 
 
