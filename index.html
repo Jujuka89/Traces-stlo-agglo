@@ -975,6 +975,11 @@
       <div id="nav-danger-pick"><div class="ttl">⚠️ Quel danger ?</div><button type="button" data-motif="descente">🚵 Descente dangereuse</button><button type="button" data-motif="arbre">🌳 Arbre / souche</button><button type="button" data-motif="route">🚗 Route dangereuse</button><button type="button" data-motif="ferme">❌ Chemin fermé</button><button type="button" data-motif="autre">⚠️ Autre</button><button type="button" data-motif="cancel" class="cancel">Annuler</button></div>
       <div id="nav-lock"><button id="nav-unlock" type="button"><div class="fill"></div><span>🔒 Écran verrouillé · maintenez pour déverrouiller</span></button></div>
     </div>
+    <div id="sig-box" style="display:none; margin-top:10px; text-align:center;">
+      <button class="btn btn-outline" id="sig-open" type="button" style="width:100%; cursor:pointer;">📍 Signaler</button>
+      <div id="sig-choices" style="display:none; flex-wrap:wrap; gap:8px; margin-top:8px; justify-content:center;"></div>
+      <div id="sig-msg" style="font-size:13px; color:var(--text-dim); margin-top:6px;"></div>
+    </div>
 
     <div class="stats-grid" id="stats-grid" style="margin-top:20px;"></div>
 
@@ -3307,14 +3312,14 @@ function renderLieux(trace) {
 /* ---------- SIGNALEMENTS DES PARTICIPANTS (❤️ coup de cœur / ⚠️ danger) ----------
    Collection Firestore « signalements » : { traceId, type: 'coeur'|'danger'|'gras', lat, lon, uid, nom, date }.
    Les dangers ne sont plus affichés au bout de SIG_DANGER_DAYS jours (les coups de cœur restent). */
-const SIG_DANGER_DAYS = 30;
+const SIG_DANGER_DAYS = 15;
 const SIG_MAX_TRACE_M = 50; // il faut être à moins de 50 m du tracé pour signaler ; le repère est placé SUR la trace
 const SIG_DUP_M = 25; // même type déjà signalé à moins de 25 m : pas de doublon
 // Types de signalement : icône, texte affiché, durée d'affichage en jours (0 = permanent), message de confirmation
 const SIG_INFO = {
   coeur:  { ico: '❤️', nom: 'Coup de cœur',       text: 'Un participant a aimé cet endroit', days: 0,  toast: '❤️ Enregistré' },
   danger: { ico: '⚠️', nom: 'Danger signalé',     text: 'Soyez prudent',                     days: SIG_DANGER_DAYS, toast: '⚠️ Danger signalé' },
-  gras:   { ico: '💩', nom: 'Passage très gras',  text: 'Ça glisse : prudence',              days: 14, toast: '💩 Gras signalé' }
+  gras:   { ico: '💩', nom: 'Passage très gras',  text: 'Ça glisse : prudence',              days: 15, toast: '💩 Gras signalé' }
 };
 // Motifs proposés après un ⚠️ (stockés dans le champ « motif » du signalement de type danger)
 const SIG_MOTIFS = {
@@ -3398,6 +3403,59 @@ function sigActive() {
   const now = Date.now();
   return Object.values(sigDocs).filter(x => { const d = (SIG_INFO[x.type] || SIG_INFO.coeur).days; return !d || !x.ms || now - x.ms < d * 86400000; });
 }
+/* Signalement depuis la fiche (parcours validé) : on choisit le type, puis on touche l'endroit sur la carte */
+let sigPick = null, sigPickTrace = null;
+const sigEl = (id) => document.getElementById(id);
+function sigReset(msg) {
+  sigPick = null;
+  sigEl('sig-choices').style.display = 'none';
+  sigEl('sig-open').textContent = '📍 Signaler';
+  sigEl('sig-msg').textContent = msg || '';
+}
+function sigChoices(list) {
+  const box = sigEl('sig-choices');
+  box.innerHTML = list.map(([type, motif, ico, nom]) => '<button type="button" class="btn btn-grey" data-type="' + type + '" data-motif="' + motif + '" style="cursor:pointer;">' + ico + ' ' + nom + '</button>').join('');
+  box.style.display = 'flex';
+  sigEl('sig-open').textContent = 'Annuler';
+}
+sigEl('sig-open').addEventListener('click', () => {
+  if (sigEl('sig-open').textContent === 'Annuler') { sigReset(); return; }
+  sigEl('sig-msg').textContent = '';
+  sigChoices([['coeur', '', '❤️', 'Coup de cœur'], ['gras', '', '💩', 'Passage gras'], ['danger', '', '⚠️', 'Obstacle / danger']]);
+});
+sigEl('sig-choices').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const { type, motif } = b.dataset;
+  if (type === 'danger' && !motif) { sigChoices(Object.entries(SIG_MOTIFS).map(([k, m]) => ['danger', k, m.ico, m.nom])); return; }
+  sigPick = { type, motif }; sigPickTrace = currentTraceId;
+  sigEl('sig-choices').style.display = 'none';
+  sigEl('sig-msg').textContent = '👉 Touchez sur la carte l\'endroit du parcours à signaler.';
+});
+async function sigMapClick(e) {
+  if (!sigPick || nav || !currentUser || sigPickTrace !== currentTraceId) return;
+  const coords = TRACES[currentTraceId].coords, cum = navBuildCum(coords);
+  const loc = navLocate(coords, cum, e.latlng.lat, e.latlng.lng, 0, coords.length - 2);
+  // tolérance au doigt : 50 m, ou 25 pixels quand la carte est dézoomée
+  const px = map.distance(map.containerPointToLatLng([0, 0]), map.containerPointToLatLng([25, 0]));
+  if (loc.d > Math.max(SIG_MAX_TRACE_M, px)) { sigEl('sig-msg').textContent = 'Touchez plus près du tracé.'; return; }
+  const [lat, lon] = navPointAt(coords, cum, loc.along);
+  const { type, motif } = sigPick;
+  const kind = sigKind({ type, motif });
+  if (sigActive().some(x => sigKind(x) === kind && haversineMeters(lat, lon, x.lat, x.lon) <= SIG_DUP_M)) { sigReset('Déjà signalé à cet endroit.'); return; }
+  const data = { traceId: currentTraceId, type, lat, lon, uid: currentUser.uid, nom: currentUser.displayName || currentUser.email || 'Anonyme', date: serverTimestamp() };
+  if (motif) data.motif = motif;
+  sigReset('Envoi…');
+  try { await setDoc(doc(collection(db, 'signalements')), data); sigReset('✅ Signalement enregistré, merci !'); }
+  catch (err) { sigReset('Échec de l\'envoi' + (err.code ? ' (' + err.code + ')' : '')); }
+}
+// Le bouton n'apparaît qu'une fois le parcours validé (toujours pour l'admin)
+setInterval(() => {
+  const t = currentTraceId && TRACES[currentTraceId];
+  const ok = !!(currentUser && t && !nav && (t.validated || isAdmin()));
+  sigEl('sig-box').style.display = ok ? 'block' : 'none';
+  if (sigPickTrace && sigPickTrace !== currentTraceId) { sigPickTrace = null; sigReset(); }
+}, 700);
 function watchSignalements(traceId) {
   if (unsubSignalements) { unsubSignalements(); unsubSignalements = null; }
   sigDocs = {};
@@ -5235,6 +5293,7 @@ function openTrace(id) {
 function initOrUpdateMap(trace) {
   if (!map) {
     map = L.map('map');
+    map.on('click', sigMapClick);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
