@@ -3,35 +3,32 @@
 * Cliquez sur le bouton "Télécharger le GPX"
 Si le bouton reste orange et que la trace ne ce télécharge pas, essayer avec le navigateur chrome (pas de navigateur via facebook)
 
-# Importer une trace GPX dans STRAVA (en cours)
-Ouvrez la fiche du parcours.
-[photo: tutos/etape1.jpg]
 
 # Télécharger et importer une trace GPX dans STRAVA
-*L'importation d'une trace GPX n'est pas possible directement depuis l'application STRAVA.*
+L'importation d'une trace GPX n'est pas possible directement depuis l'application STRAVA.
 
 🚵 AVANT LA SORTIE
 
-1. Téléchargez la trace souhaitée depuis le site [ride-to-saint-lo.fr](https://ride-to-saint-lo.fr/) au format GPX.
+1. Téléchargez la trace souhaitée depuis le site au format GPX.
 2. Ouvrez un navigateur Internet (sur ordinateur ou téléphone) et connectez-vous à STRAVA.
-3. Rendez-vous dans l'onglet **« Cartes »**.
-4. Cliquez sur **« Créer un itinéraire »**.
+3. Rendez-vous dans l'onglet « Cartes ».
+4. Cliquez sur « Créer un itinéraire ».
 5. Cliquez sur la flèche d'importation GPX.
 6. Sélectionnez le fichier GPX téléchargé depuis notre site.
 7. Enregistrez votre itinéraire.
 
-**C'est fait !** Votre itinéraire est désormais disponible dans STRAVA, dans la rubrique **« Vos itinéraires »**.
+C'est fait ! Votre itinéraire est désormais disponible dans STRAVA, dans la rubrique « Vos itinéraires ».
 
-### 📍 AU MOMENT DE VOTRE SORTIE
+📍 AU MOMENT DE VOTRE SORTIE
 
 1. Ouvrez l'application STRAVA sur votre téléphone.
-2. Rendez-vous dans la rubrique **« Vos itinéraires »**.
+2. Rendez-vous dans la rubrique « Vos itinéraires ».
 3. Sélectionnez l'itinéraire que vous souhaitez suivre.
 4. Lancez la navigation et profitez de votre sortie !
 
-**Bonne balade à tous et bon VTT ! 🚵**
+Bonne balade à tous et bon VTT ! 🚵
 
-
+[photo: tutos/etape1.jpg]
 
 
 
