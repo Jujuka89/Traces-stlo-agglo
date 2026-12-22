@@ -1,1 +1,10 @@
+# Importer une trace GPX
 
+Ouvrez la fiche du parcours.
+
+[photo: tutos/etape1.jpg]
+
+# Créer son compte
+
+* Touchez « Se connecter ».
+* Saisissez votre e-mail.
