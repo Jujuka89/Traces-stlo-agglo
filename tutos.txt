@@ -1,6 +1,6 @@
 # Télécharger une trace GPX
-*Ouvrez la fiche du parcours.
-*Cliquez sur le bouton "Télécharger le GPX"
+* Ouvrez la fiche du parcours.
+* Cliquez sur le bouton "Télécharger le GPX"
 Si le bouton reste orange et que la trace ne ce télécharge pas, essayer avec le navigateur chrome (pas de navigateur via facebook)
 
 # Importer une trace GPX dans STRAVA (en cours)
