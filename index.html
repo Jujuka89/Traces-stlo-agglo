@@ -2146,8 +2146,8 @@ function renderAdminTraces() {
   const now = Date.now();
   const nbFerme = (id) => Object.values(adminSigs).filter(x => x.traceId === id && x.type === 'danger' && x.motif === 'ferme'
     && (!x.date?.seconds || now - x.date.seconds * 1000 < SIG_INFO.danger.days * 86400000)).length;
-  const nbSig = (id, type) => Object.values(adminSigs).filter(x => x.traceId === id && x.type === type
-    && (!SIG_INFO[type].days || !x.date?.seconds || now - x.date.seconds * 1000 < SIG_INFO[type].days * 86400000)).length;
+  const nbSig = (id, type) => sigUnique(Object.values(adminSigs).filter(x => x.traceId === id && x.type === type
+    && (!SIG_INFO[type].days || !x.date?.seconds || now - x.date.seconds * 1000 < SIG_INFO[type].days * 86400000))).length;
   box.innerHTML = list.length ? list.map(t => {
     const pz = PAUSES[t.id];
     const meta = [t.distance_km + ' km', '👥 ' + t.participants,
@@ -3432,9 +3432,22 @@ function renderSigStretches(g) {
     sigLines.push(L.polyline(pts, { color: st.color, weight: 7, opacity: 0.9, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(map));
   });
 }
+// Une même personne qui signale plusieurs fois la même chose à moins de 100 m ne compte que pour 1
+const SIG_SAME_SPOT_M = 100;
+function sigSameVote(a, b) {
+  const motif = x => x.type === 'danger' ? (x.motif || 'autre') : '';
+  return !!a.uid && a.uid === b.uid && a.type === b.type && motif(a) === motif(b)
+    && haversineMeters(a.lat, a.lon, b.lat, b.lon) <= SIG_SAME_SPOT_M;
+}
+function sigUnique(list) {
+  const kept = [];
+  // du plus récent au plus ancien : on garde le dernier signalement de chacun
+  [...list].sort((a, b) => (b.ms || 0) - (a.ms || 0)).forEach(x => { if (!kept.some(k => sigSameVote(k, x))) kept.push(x); });
+  return kept;
+}
 function sigActive() {
   const now = Date.now();
-  return Object.values(sigDocs).filter(x => { const d = (SIG_INFO[x.type] || SIG_INFO.coeur).days; return !d || !x.ms || now - x.ms < d * 86400000; });
+  return sigUnique(Object.values(sigDocs).filter(x => { const d = (SIG_INFO[x.type] || SIG_INFO.coeur).days; return !d || !x.ms || now - x.ms < d * 86400000; }));
 }
 /* Signalement depuis la fiche (parcours validé) : on choisit le type, puis on touche l'endroit sur la carte */
 let sigPick = null, sigPickTrace = null;
@@ -3580,7 +3593,7 @@ function renderSignalements() {
         '<span style="position:absolute; top:-7px; right:-9px; min-width:17px; height:17px; padding:0 4px; box-sizing:border-box; border-radius:9px; background:' + st.color + '; color:#fff; font:700 11px/14px system-ui,sans-serif; text-align:center; border:1.5px solid #fff; box-shadow:0 1px 3px rgba(0,0,0,.4);">' + n + '</span>' +
       '</div>', iconSize: (c.type === 'danger' || c.type === 'ferme') ? [32, 32] : [26, 26], iconAnchor: (c.type === 'danger' || c.type === 'ferme') ? [16, 16] : [13, 13] });
     const dist = Math.round(c.end - c.start);
-    let html = '<b>' + info.ico + ' ' + info.nom + ' ×' + n + '</b><br>' + n + ' participants l\'ont signalé sur ce passage (' + dist + ' m)';
+    let html = '<b>' + info.ico + ' ' + info.nom + ' ×' + n + '</b><br>' + n + ' signalements sur ce passage (' + dist + ' m)';
     c.items.forEach(it => {
       const x = it.x;
       if (currentUser && (isAdmin() || x.uid === currentUser.uid)) {
@@ -3595,7 +3608,9 @@ document.addEventListener('click', async (e) => {
   const b = e.target.closest && e.target.closest('[data-sig-del]');
   if (!b) return;
   if (!confirm('Supprimer ce signalement ?')) return;
-  try { await deleteDoc(doc(db, 'signalements', b.dataset.sigDel)); if (map) map.closePopup(); }
+  const target = sigDocs[b.dataset.sigDel];
+  const ids = new Set([b.dataset.sigDel, ...(target ? Object.values(sigDocs).filter(x => sigSameVote(target, x)).map(x => x.id) : [])]);
+  try { await Promise.all([...ids].map(id => deleteDoc(doc(db, 'signalements', id)))); if (map) map.closePopup(); }
   catch (err) { alert('Suppression impossible (' + (err.code || err.message) + ').'); }
 });
 let navToastTimer = null;
@@ -4106,6 +4121,7 @@ function watchAllSignalCounts() {
     onTraceSigs(t.id, (snap) => {
       const now = Date.now();
       let c = 0, g = 0, dangers = new Set();
+      const actifs = [];
       snap.forEach(d => {
         const v = d.data();
         if (typeof v.lat !== 'number' || typeof v.lon !== 'number') return;
@@ -4113,8 +4129,11 @@ function watchAllSignalCounts() {
         const days = SIG_INFO[type].days;
         const ms = v.date && v.date.seconds ? v.date.seconds * 1000 : 0;
         if (days && ms && now - ms >= days * 86400000) return;
-        if (type === 'coeur') c++; else if (type === 'gras') g++;
-        else if (type === 'danger') dangers.add(SIG_MOTIFS[v.motif] ? v.motif : 'autre');
+        actifs.push({ type, uid: v.uid || '', lat: v.lat, lon: v.lon, ms, motif: SIG_MOTIFS[v.motif] ? v.motif : '' });
+      });
+      sigUnique(actifs).forEach(x => {
+        if (x.type === 'coeur') c++; else if (x.type === 'gras') g++;
+        else if (x.type === 'danger') dangers.add(x.motif || 'autre');
       });
       t.nbCoeur = c; t.nbGras = g;
       t.dangers = [...dangers];
