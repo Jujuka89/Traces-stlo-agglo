@@ -3432,8 +3432,8 @@ function renderSigStretches(g) {
     sigLines.push(L.polyline(pts, { color: st.color, weight: 7, opacity: 0.9, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(map));
   });
 }
-// Une même personne qui signale plusieurs fois la même chose à moins de 100 m ne compte que pour 1
-const SIG_SAME_SPOT_M = 100;
+// Une même personne qui signale plusieurs fois la même chose à moins de 500 m ne compte que pour 1
+const SIG_SAME_SPOT_M = 500;
 function sigSameVote(a, b) {
   const motif = x => x.type === 'danger' ? (x.motif || 'autre') : '';
   return !!a.uid && a.uid === b.uid && a.type === b.type && motif(a) === motif(b)
