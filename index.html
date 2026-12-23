@@ -840,6 +840,11 @@
   <div class="content">
     <div class="page-title" style="margin-top:20px;">FAQ / Tutoriels</div>
     <section class="tuto-page">
+      <h2>🧭 Aide pas à pas</h2>
+      <div id="guide-box" style="background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:14px;"></div>
+    </section>
+
+    <section class="tuto-page">
       <h2>📘 Tutos</h2>
       <div id="tutos-list"></div>
     </section>
@@ -4557,6 +4562,76 @@ async function showTutos() {
   } catch (e) { console.error(e); list.textContent = 'Impossible de charger les tutos. Réessayez plus tard.'; }
 }
 document.getElementById('tips-btn').addEventListener('click', showTutos);
+
+/* ---------- AIDE PAS À PAS (FAQ / Tutoriels) : on suit les boutons jusqu'à la solution ---------- */
+function guideStep(title, choices, back) {
+  const box = document.getElementById('guide-box');
+  box.innerHTML = '';
+  const q = document.createElement('div');
+  q.style.cssText = 'color:var(--text); font-weight:600; margin-bottom:10px; white-space:pre-line;';
+  q.textContent = title;
+  box.appendChild(q);
+  const list = document.createElement('div');
+  list.style.cssText = 'display:flex; flex-direction:column; gap:8px; max-height:340px; overflow-y:auto;';
+  choices.forEach(([label, action]) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'btn btn-outline';
+    b.style.cssText = 'width:100%; text-align:left; cursor:pointer; flex-shrink:0;';
+    b.textContent = label;
+    b.addEventListener('click', action);
+    list.appendChild(b);
+  });
+  box.appendChild(list);
+  if (back) {
+    const r = document.createElement('button');
+    r.type = 'button'; r.className = 'btn btn-grey';
+    r.style.cssText = 'margin-top:12px; cursor:pointer;';
+    r.textContent = '← Retour';
+    r.addEventListener('click', back);
+    box.appendChild(r);
+  }
+}
+function guideHome() {
+  guideStep('Que souhaitez-vous faire ?', [
+    ['✅ Valider un parcours', guideValidate],
+    ['👤 Voir mes parcours validés et mes points', () => { if (currentUser) openParticipant(currentUser.uid); }],
+    ['💬 Poser une question à l\'organisateur', openFeedback]
+  ]);
+}
+function guideValidate() {
+  guideStep('Comment voulez-vous valider ?', [
+    ['📷 Avec une photo', () => guideTraces('photo')],
+    ['🛰️ Avec ma trace GPX', () => guideTraces('gpx')]
+  ], guideHome);
+}
+function guideTraces(mode) {
+  const ids = Object.keys(TRACES).filter(id => isTraceUnlocked(id) && !isPaused(id))
+    .sort((a, b) => TRACES[a].name.localeCompare(TRACES[b].name, 'fr'));
+  guideStep(ids.length ? 'Quel parcours avez-vous fait ?' : 'Aucun parcours n\'est disponible pour le moment.',
+    ids.map(id => [TRACES[id].name, () => guideFile(mode, id)]), guideValidate);
+}
+function guideFile(mode, id) {
+  const entries = participantsIndex[currentUser?.uid]?.entries || [];
+  const done = entries.find(e => e.traceId === id);
+  const name = TRACES[id].name;
+  const already = done && (mode === 'photo' ? done.photo : done.viaGpx);
+  if (already) {
+    guideStep(name + '\n✓ Vous avez déjà validé ce parcours avec ' + (mode === 'photo' ? 'une photo.' : 'une trace GPX.'),
+      [['Voir la fiche du parcours', () => openTrace(id)]], () => guideTraces(mode));
+    return;
+  }
+  const finish = done ? 'le bouton « Ajouter ' + (mode === 'photo' ? 'ma photo' : 'ma trace GPX') + ' »' : 'le bouton « J\'ai validé mon parcours »';
+  guideStep(name + '\nChoisissez votre ' + (mode === 'photo' ? 'photo' : 'fichier GPX') + ', puis touchez ' + finish + ' sur la fiche.',
+    [[mode === 'photo' ? '📷 Choisir ma photo' : '🛰️ Choisir mon fichier GPX', () => {
+      openTrace(id);
+      if (currentTraceId !== id) return; // parcours non accessible
+      const input = document.getElementById(mode === 'photo' ? 'photo-input' : 'gpx-input');
+      input.addEventListener('change', () => validateBtn.scrollIntoView({ behavior: 'smooth', block: 'center' }), { once: true });
+      input.scrollIntoView({ block: 'center' });
+      input.click(); // ouvre directement le répertoire du téléphone
+    }]], () => guideTraces(mode));
+}
+document.getElementById('tips-btn').addEventListener('click', guideHome);
 document.getElementById('nav-admin-link').addEventListener('click', (e) => { e.preventDefault(); showAdmin(); });
 
 /* ---------- PROPOSER UN ÉVÉNEMENT ---------- */
