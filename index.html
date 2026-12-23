@@ -337,6 +337,9 @@
   .ico-arbre { position:relative; display:inline-block; line-height:1; margin-right:.25em; }
   .ico-arbre > span { position:absolute; right:-.3em; bottom:-.05em; font-size:.65em; line-height:1; }
   .poi-icon { transition: transform 0.6s linear; }
+  /* Points de passage : chiffres toujours droits à l'écran, même quand la carte tourne */
+  .check-icon { transition: transform 0.6s linear; }
+  #map-wrap.nav-active .check-icon { transform: rotate(var(--nav-rot, 0deg)) scale(1.2); }
   /* Coup de cœur de l'organisation : cœur jaune plus gros que les cœurs rouges des participants, avec des étoiles qui scintillent */
   .coeur-bleu { position: relative; overflow: visible; }
   .coeur-bleu .cb-heart { filter: drop-shadow(0 0 4px rgba(255,200,40,1)); }
@@ -5226,7 +5229,7 @@ function navChecksInit() {
 function navChecksShow() {
   const n = nav.checks.filter(c => c.done).length;
   nav.checks.forEach((c, i) => c.marker.setIcon(L.divIcon({ className: '', iconSize: [24, 24], iconAnchor: [12, 12],
-    html: '<div style="width:24px; height:24px; box-sizing:border-box; border-radius:50%; border:2px solid #fff; color:#fff; font-weight:700; font-size:13px; line-height:20px; text-align:center; background:' + (c.done ? '#1E9E5A' : '#555') + ';">' + (c.done ? '✓' : i + 1) + '</div>' })));
+    html: '<div class="check-icon" style="width:24px; height:24px; box-sizing:border-box; border-radius:50%; border:2px solid #fff; color:#fff; font-weight:700; font-size:13px; line-height:20px; text-align:center; background:' + (c.done ? '#1E9E5A' : '#555') + ';">' + (c.done ? '✓' : i + 1) + '</div>' })));
   navEl('nav-checks').textContent = n + '/' + CHECK_COUNT;
   navEl('nav-validate').style.display = (currentUser && n === CHECK_COUNT && !savedProof.gpx) ? 'block' : 'none';
 }
