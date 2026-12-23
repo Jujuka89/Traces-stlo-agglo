@@ -3584,12 +3584,16 @@ function renderSignalements() {
   });
   // Tronçons : un seul picto au milieu du tronçon, posé sur la trace, avec le nombre de signalements
   g.clusters.forEach(c => {
-    const info = sigKindInfo(c.type);
+    let info = sigKindInfo(c.type);
+    // même danger sur tout le tronçon (ex. que des arbres couchés) : on garde son logo, sinon danger général
+    const motifs = new Set(c.items.map(it => it.x.motif || ''));
+    const motif = motifs.size === 1 ? [...motifs][0] : '';
+    if (c.type === 'danger' && motif) info = sigLabel('danger', motif);
     const st = SIG_STRETCH_STYLE[c.type];
     const n = new Set(c.items.map(it => it.x.uid || it.x.id)).size; // une seule voix par personne
     const [lat, lon] = navPointAt(g.coords, g.cum, (c.start + c.end) / 2);
     const icon = L.divIcon({ className: '', html:
-      '<div class="start-marker-inner poi-icon" style="position:relative; font-size:' + ((c.type === 'danger' || c.type === 'ferme') ? 20 : 15) + 'px; width:' + ((c.type === 'danger' || c.type === 'ferme') ? 32 : 26) + 'px; height:' + ((c.type === 'danger' || c.type === 'ferme') ? 32 : 26) + 'px;">' + info.ico +
+      '<div class="start-marker-inner poi-icon" style="position:relative; font-size:' + ((c.type === 'danger' || c.type === 'ferme') ? 20 : 15) + 'px; width:' + ((c.type === 'danger' || c.type === 'ferme') ? 32 : 26) + 'px; height:' + ((c.type === 'danger' || c.type === 'ferme') ? 32 : 26) + 'px;">' + ((c.type === 'danger' && SIG_ICO_HTML[motif]) || info.ico) +
         '<span style="position:absolute; top:-7px; right:-9px; min-width:17px; height:17px; padding:0 4px; box-sizing:border-box; border-radius:9px; background:' + st.color + '; color:#fff; font:700 11px/14px system-ui,sans-serif; text-align:center; border:1.5px solid #fff; box-shadow:0 1px 3px rgba(0,0,0,.4);">' + n + '</span>' +
       '</div>', iconSize: (c.type === 'danger' || c.type === 'ferme') ? [32, 32] : [26, 26], iconAnchor: (c.type === 'danger' || c.type === 'ferme') ? [16, 16] : [13, 13] });
     const dist = Math.round(c.end - c.start);
