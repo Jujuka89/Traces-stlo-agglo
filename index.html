@@ -327,7 +327,7 @@
   #nav-turn-sub { font-size: 12px; color: var(--text-dim); margin-top: 2px; }
   #nav-turn.off { border-color: #FF6B6B; background: rgba(90,20,20,0.92); }
   #nav-turn.done { border-color: #3DDC84; }
-  .nav-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; text-align: center; }
+  .nav-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; text-align: center; }
   .nav-stats b { display: block; font-family: "Space Grotesk", sans-serif; font-size: 17px; }
   .nav-stats span { font-size: 10.5px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.4px; }
   #nav-controls button { pointer-events: auto; flex: 1; width: auto; padding: 14px 6px; font-size: 14px; box-shadow: 0 6px 18px rgba(0,0,0,0.45); }
@@ -1003,7 +1003,9 @@
           <div><b id="nav-remaining">--</b><span>Restant</span></div>
           <div><b id="nav-done">--</b><span>Parcouru</span></div>
           <div><b id="nav-pct">--</b><span>Avancement</span></div>
+          <div><b id="nav-checks">0/5</b><span>Passages</span></div>
         </div>
+        <button class="btn btn-primary" id="nav-validate" type="button" style="display:none; width:100%; margin-top:8px; pointer-events:auto;">✅ Valider mon parcours</button>
       </div>
       <button class="btn" id="nav-recenter" type="button">🎯 Recentrer</button>
       <div id="nav-controls">
@@ -5206,6 +5208,55 @@ async function navKeepAwake() {
 }
 document.addEventListener('visibilitychange', () => { if (nav && document.visibilityState === 'visible') navKeepAwake(); });
 
+/* ---------- VALIDATION PAR LE GPS DU TÉLÉPHONE : 5 points de passage répartis sur le tracé ---------- */
+const CHECK_COUNT = 5, CHECK_RADIUS_M = 50;
+const checkKey = () => 'passages_' + (currentUser?.uid || '') + '_' + currentTraceId;
+function navChecksInit() {
+  let done = [];
+  try { // passages gardés 12 h : un rechargement de la page ne fait pas tout perdre
+    const saved = JSON.parse(localStorage.getItem(checkKey()) || 'null');
+    if (saved && Date.now() - saved.t < 12 * 3600000) done = saved.done;
+  } catch (e) { /* facultatif */ }
+  nav.checks = Array.from({ length: CHECK_COUNT }, (_, i) => {
+    const ll = navPointAt(nav.coords, nav.cum, nav.total * (2 * i + 1) / (2 * CHECK_COUNT));
+    return { ll, done: done.includes(i), marker: L.marker(ll, { interactive: false }).addTo(map) };
+  });
+  navChecksShow();
+}
+function navChecksShow() {
+  const n = nav.checks.filter(c => c.done).length;
+  nav.checks.forEach((c, i) => c.marker.setIcon(L.divIcon({ className: '', iconSize: [24, 24], iconAnchor: [12, 12],
+    html: '<div style="width:24px; height:24px; box-sizing:border-box; border-radius:50%; border:2px solid #fff; color:#fff; font-weight:700; font-size:13px; line-height:20px; text-align:center; background:' + (c.done ? '#1E9E5A' : '#555') + ';">' + (c.done ? '✓' : i + 1) + '</div>' })));
+  navEl('nav-checks').textContent = n + '/' + CHECK_COUNT;
+  navEl('nav-validate').style.display = (currentUser && n === CHECK_COUNT && !savedProof.gpx) ? 'block' : 'none';
+}
+function navChecksUpdate(lat, lon, acc) {
+  if (acc > 60) return; // position trop imprécise
+  let changed = false;
+  nav.checks.forEach(c => {
+    if (!c.done && haversineMeters(lat, lon, c.ll[0], c.ll[1]) <= CHECK_RADIUS_M) { c.done = true; changed = true; }
+  });
+  if (!changed) return;
+  if (navigator.vibrate) navigator.vibrate(200);
+  try { localStorage.setItem(checkKey(), JSON.stringify({ t: Date.now(), done: nav.checks.map((c, i) => c.done ? i : -1).filter(i => i >= 0) })); } catch (e) { /* facultatif */ }
+  navChecksShow();
+}
+document.getElementById('nav-validate').addEventListener('click', async () => {
+  if (!nav || !currentUser) return;
+  const traceId = currentTraceId, key = checkKey();
+  stopNav();
+  if (isValidatedForCurrentTrace) { // déjà validé avec une photo : on ajoute la preuve GPS sans changer la date
+    try {
+      await updateDoc(doc(db, 'traces', traceId, 'validations', currentUser.uid), { viaGpx: true });
+      showProofState(savedProof.photo, true);
+      updateValidateButtonState();
+      validateMsg.className = 'msg ok'; validateMsg.textContent = 'Passage GPS ajouté ✓';
+    } catch (e) { validateMsg.className = 'msg err'; validateMsg.textContent = 'Erreur : ' + (e.code || e.message); return; }
+  } else await performValidation('gps');
+  if (isValidatedForCurrentTrace) { try { localStorage.removeItem(key); } catch (e) { /* facultatif */ } }
+  validateMsg.scrollIntoView({ block: 'center' });
+});
+
 function startNav() {
   const trace = TRACES[currentTraceId];
   if (!trace || nav) return;
@@ -5214,6 +5265,7 @@ function startNav() {
   const coords = trace.coords;
   nav = { trace, coords, cum: navBuildCum(coords), eco: navEcoLoad(), lastProc: 0, idx: null, follow: true, first: true, offRoute: false, arrived: false, lastPos: null, rot: null, wake: null };
   nav.total = nav.cum[nav.cum.length - 1];
+  navChecksInit();
   nav.lieux = lieuxForTrace(trace); nav.lieuIn = new Set(); nav.lieuSeen = new Set();
   renderSignalements();
   loadLieux().then(() => { if (nav && nav.trace === trace) nav.lieux = lieuxForTrace(trace); });
@@ -5337,6 +5389,7 @@ function navOnPos(pos) {
     nav.marker = L.marker(ll, { icon: nav.meIcon, zIndexOffset: 1000, interactive: false }).addTo(map);
     nav.circle = L.circle(ll, { radius: acc, weight: 1, color: '#2F8CFF', fillOpacity: 0.1, interactive: false }).addTo(map);
   } else { nav.marker.setLatLng(ll); nav.circle.setLatLng(ll).setRadius(acc); }
+  navChecksUpdate(lat, lon, acc);
   // Cap : celui du GPS s'il roule, sinon direction du déplacement entre deux positions
   let hdg = null;
   if (typeof pos.coords.heading === 'number' && !isNaN(pos.coords.heading) && (pos.coords.speed || 0) > 0.8) hdg = pos.coords.heading;
@@ -5413,6 +5466,7 @@ function stopNav() {
   navEl('map').style.transform = '';
   navEl('map').style.removeProperty('--nav-rot');
   if (nav.marker) { map.removeLayer(nav.marker); map.removeLayer(nav.circle); }
+  nav.checks.forEach(c => map.removeLayer(c.marker));
   try { if (nav.wake) nav.wake.release(); } catch (e) { /* ignore */ }
   nav = null;
   navWrap.classList.remove('nav-active');
@@ -6641,7 +6695,7 @@ async function performValidation(source, durationSeconds) {
     const alreadyHad = prevEntries.some(e => e.traceId === currentTraceId);
     const payload = { nom: currentUser.displayName || currentUser.email, date: serverTimestamp() };
     if (photoDataUrl) payload.photo = photoDataUrl;
-    if (source === 'gpx') payload.viaGpx = true;
+    if (source === 'gpx' || source === 'gps') payload.viaGpx = true;
     if (source === 'honneur') payload.surHonneur = true;
     if (durationSeconds) payload.dureeSecondes = durationSeconds;
     await setDoc(doc(db, 'traces', currentTraceId, 'validations', currentUser.uid), payload, { merge: true });
@@ -6654,19 +6708,20 @@ async function performValidation(source, durationSeconds) {
     validateBtn.textContent = 'Parcours validé ✓';
     validateBtn.disabled = true;
     validateMsg.className = 'msg ok';
-    validateMsg.textContent = source === 'gpx'
+    validateMsg.textContent = source === 'gps' ? 'Parcours validé grâce au GPS de votre téléphone !'
+      : source === 'gpx'
       ? 'Validé automatiquement via votre trace GPX !' + (photoDataUrl ? '' : ' Vous pourrez ajouter ce qui manque (photo ou trace GPX) plus tard depuis la fiche de ce parcours.')
       : (source === 'honneur'
           ? 'Validation enregistrée sur l\'honneur ! Vous pourrez ajouter ce qui manque (photo ou trace GPX) plus tard depuis la fiche de ce parcours.'
           : 'Validation enregistrée !');
     isValidatedForCurrentTrace = true;
     showHonorBox(false);
-    showProofState(photoDataUrl, source === 'gpx');
+    showProofState(photoDataUrl, source === 'gpx' || source === 'gps');
     updateValidateButtonState();
     unlockNearbyTraces(currentTraceId);
     if (!alreadyHad) {
       // Nouveaux badges obtenus grâce à cette validation
-      const newEntry = { traceId: currentTraceId, photo: photoDataUrl || null, viaGpx: source === 'gpx' };
+      const newEntry = { traceId: currentTraceId, photo: photoDataUrl || null, viaGpx: source === 'gpx' || source === 'gps' };
       const beforeIds = badgeUnlockedIds(statsFromEntries(prevEntries));
       const afterIds = badgeUnlockedIds(statsFromEntries(prevEntries.concat([newEntry])));
       const fresh = buildBadgeDefs().filter(d => afterIds.has(d.id) && !beforeIds.has(d.id));
