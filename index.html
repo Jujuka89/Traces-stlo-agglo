@@ -422,7 +422,7 @@
     display: flex; align-items: center; gap: 12px; flex-wrap: wrap; background: var(--surface);
     border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px; margin-bottom: 10px;
   }
-  .leaderboard-row:nth-child(1) { border-color: var(--accent); background: linear-gradient(135deg, var(--accent-soft), var(--surface)); }
+  .leaderboard-row.is-me { border-color: var(--accent); background: linear-gradient(135deg, var(--accent-soft), var(--surface)); }
   .leaderboard-rank { font-family: "Space Grotesk", sans-serif; font-weight: 700; font-size: 18px; color: var(--accent); width: 30px; text-align: center; flex-shrink: 0; }
   .leaderboard-name { flex: 1; min-width: 90px; font-weight: 600; color: var(--text); }
   .leaderboard-count { font-family: "Space Grotesk", sans-serif; font-weight: 700; color: var(--text); white-space: nowrap; }
@@ -2636,7 +2636,7 @@ function renderLeaderboard() {
   sorted.forEach((r, i) => {
     const rankLabel = medals[i] || (i + 1);
     const row = document.createElement('div');
-    row.className = 'leaderboard-row';
+    row.className = 'leaderboard-row' + (currentUser && r.uid === currentUser.uid ? ' is-me' : ''); // ma ligne mise en évidence
     const primaryHtml = (leaderboardSortMode === 'points')
       ? '<div class="leaderboard-count">' + r.points + ' pts</div><div class="leaderboard-dist">' + r.count + ' parcours</div>'
       : '<div class="leaderboard-count">' + r.count + ' parcours</div><div class="leaderboard-dist">' + r.totalDist.toFixed(1) + ' km</div>';
@@ -6282,7 +6282,7 @@ onAuthStateChanged(auth, async (user) => {
     return;
   }
   gateView.classList.remove('verify-mode');
-  watchMyRemarks(user);
+  watchMyRemarks(user); if (lastLeaderboardData.length) renderLeaderboard(); // met à jour ma ligne du classement
   // Premier accès via Google / Facebook : compte tout juste créé (date de création = date de connexion)
   const socialNew = !!(user && socialPending && !justSignedUp && user.metadata && user.metadata.creationTime === user.metadata.lastSignInTime);
   if (socialNew) justSignedUp = true;
