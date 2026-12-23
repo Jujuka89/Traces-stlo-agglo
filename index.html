@@ -4604,13 +4604,14 @@ function guideHome() {
 function guideValidate() {
   guideStep('Comment voulez-vous valider ?', [
     ['📷 Avec une photo', () => guideTraces('photo')],
-    ['🛰️ Avec ma trace GPX', () => guideTraces('gpx')]
+    ['🛰️ Avec ma trace GPX', () => guideTraces('gpx')],
+    ['📱 Avec le GPS de mon téléphone', () => guideTraces('gps')]
   ], guideHome);
 }
 function guideTraces(mode) {
   const ids = Object.keys(TRACES).filter(id => isTraceUnlocked(id) && !isPaused(id))
     .sort((a, b) => TRACES[a].name.localeCompare(TRACES[b].name, 'fr'));
-  guideStep(ids.length ? 'Quel parcours avez-vous fait ?' : 'Aucun parcours n\'est disponible pour le moment.',
+  guideStep(ids.length ? (mode === 'gps' ? 'Quel parcours allez-vous faire ?' : 'Quel parcours avez-vous fait ?') : 'Aucun parcours n\'est disponible pour le moment.',
     ids.map(id => [TRACES[id].name, () => guideFile(mode, id)]), guideValidate);
 }
 function guideFile(mode, id) {
@@ -4618,8 +4619,16 @@ function guideFile(mode, id) {
   const done = entries.find(e => e.traceId === id);
   const name = TRACES[id].name;
   const already = done && (mode === 'photo' ? done.photo : done.viaGpx);
+  if (mode === 'gps' && !already) {
+    guideStep(name + '\n\n1. Lancez la navigation et autorisez la localisation.\n2. Passez sur les 5 pastilles : elles deviennent vertes.\n3. À 5/5, touchez « Valider mon parcours ».\n\n⚠️ Gardez le site affiché et l\'écran allumé. Le bouton « 🔒 Verrouiller » évite les appuis involontaires.',
+      [['🧭 Lancer la navigation', () => {
+        openTrace(id);
+        if (currentTraceId === id) confirmPause(startNav);
+      }]], () => guideTraces(mode));
+    return;
+  }
   if (already) {
-    guideStep(name + '\n✓ Vous avez déjà validé ce parcours avec ' + (mode === 'photo' ? 'une photo.' : 'une trace GPX.'),
+    guideStep(name + '\n✓ Vous avez déjà validé ce parcours avec ' + (mode === 'photo' ? 'une photo.' : 'une trace GPX ou le GPS.'),
       [['Voir la fiche du parcours', () => openTrace(id)]], () => guideTraces(mode));
     return;
   }
