@@ -79,15 +79,27 @@ Si tu préfères passer par un ordinateur :
 
 
 
-# Télécharger et importer une trace GPX dans un GPS Garmin Edge 1000 (GPS)
+# Télécharger et importer une trace GPX dans un GPS GARMIN Edge 1000 (GPS)
+
 Méthode 1 : 
 🚵 AVANT LA SORTIE
-Utiliser le site gamin connect : 
+Depuis le téléphone : 
+* 1. Télécharger le parcours depuis ride-to-saint-lo.
+* 2. L'ouvrir avec l'application Garmin connect.
+* 3. Dans l'application Garmin, cliquez sur "Plus"
+* 4. Cliquez sur "Entrainement et planif.
+* 5. Cliquez sur "Parcours".
+* 6. Sélectionner le parcours.
+* 7. Cliquez sur la montre en bas à droite pour l'envoyer au GPS.
+
+Méthode 2 : 
+🚵 AVANT LA SORTIE
+Depuis un ordinateur, utiliser le site gamin connect : 
 * 1. Cliquez sur "Entrainement et planif.
 * 2. Cliquez sur "Parcours"
 * 3. Importer le parcours téléchargé sur le site.
 
-Méthode 2 : 
+Méthode 3 : 
 🚵 AVANT LA SORTIE
 * 1. Téléchargez la trace souhaitée depuis le site au format GPX.
 * 2. Ouvrez un navigateur Internet (sur ordinateur ou téléphone) et connectez vous à STRAVA.
