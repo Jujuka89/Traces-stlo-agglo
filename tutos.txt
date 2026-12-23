@@ -117,3 +117,28 @@ Synchroniser garmin connect dans STRAVA et le parcours est automatiquement trans
 * Partir avec une batterie bien chargée, ou emporter une batterie externe pour les longues sorties.
 
 
+# Valider un parcours avec une photo
+Directement  depuis le téléphone ou depuis un ordinateur
+* 1. Cliquez sur le parcours que vous venez d'effectuer
+* 2. Descendez la page jusqu'à la rubrique "Valider mon parcours"
+* 3. Cliquez sur le second bouton "Photo selfie" et "J'ai validé mon parcours"
+
+# Valider un parcours avec STRAVA
+Depuis un ordinateur UNIQUEMENT
+* 1. Connectez vous à STRAVA.
+* 2. Cliquez sur la sortie que vous venez de publier sur STRAVA.
+* 3. Cliquez sur les 3 petits points dans le menu de gauche (actions)
+* 4. Cliquez sur "exporter en GPX" 
+* 5. Le fichier ce télécharge.
+* 6. Dans ride-to-saint-lo : Cliquez sur le parcours que vous venez d'effectuer
+* 7. Descendez la page jusqu'à la rubrique "Valider mon parcours"
+* 8. Cliquez sur le premier bouton "Votre trace GPX" et "J'ai validé mon parcours"
+
+
+
+
+
+
+
+
+
