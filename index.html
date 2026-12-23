@@ -3060,8 +3060,8 @@ function parkingNearTraces(p) {
 /* ---------- LIEUX FAVORIS ----------
    Ajoutés depuis la page admin (Firestore config/lieux) : repères sur la carte du parcours + alerte pendant la navigation GPS.
    Un lieu : { id, parcours ('*' = tous les parcours à moins de 100 m, ou id d'un parcours), type, nom, lat, lon, text }. */
-const LIEU_TYPES = { coeur: '💛', vue: '🌄', eau: '💧', danger: '⚠️', gras: '💩', ravito: '🥐', photo: '📸', parking: '🅿️', autre: '📍' };
-const LIEU_LABELS = { coeur: 'Coup de cœur', vue: 'Point de vue', eau: 'Point d\'eau', danger: 'Danger', gras: 'Passage gras', ravito: 'Ravitaillement', photo: 'Spot photo', parking: 'Parking', autre: '' };
+const LIEU_TYPES = { coeur: '💛', vue: '🌄', eau: '💧', danger: '⚠️', descente: '🚵⚠️', route: '🚗⚠️', gras: '💩', ravito: '🥐', photo: '📸', parking: '🅿️', autre: '📍' };
+const LIEU_LABELS = { coeur: 'Coup de cœur', vue: 'Point de vue', eau: 'Point d\'eau', danger: 'Danger', descente: 'Descente dangereuse', route: 'Route dangereuse', gras: 'Passage gras', ravito: 'Ravitaillement', photo: 'Spot photo', parking: 'Parking', autre: '' };
 const LIEU_ALERT_M = 200;     // distance à partir de laquelle le lieu est annoncé en navigation
 const LIEU_NEAR_TRACE_M = 150; // un lieu n'apparaît que sur les parcours dont la trace passe à moins de 150 m
 let LIEUX = [];
@@ -3279,7 +3279,7 @@ function renderAdminLieux() {
   adminLieuxLayer.clearLayers();
   const mkIcon = (ico) => L.divIcon({ className: '', html: '<div class="start-marker-inner" style="font-size:15px; width:24px; height:24px;">' + ico + '</div>', iconSize: [24, 24], iconAnchor: [12, 12] });
   LIEUX.forEach(l => {
-    const m = L.marker([l.lat, l.lon], { icon: mkIcon(LIEU_TYPES[l.type]), draggable: true, zIndexOffset: 500 }).addTo(adminLieuxLayer);
+    const m = L.marker([l.lat, l.lon], { icon: mkIcon(SIG_ICO_HTML[l.type] || LIEU_TYPES[l.type]), draggable: true, zIndexOffset: 500 }).addTo(adminLieuxLayer);
     m.bindPopup('<b>' + escHtml(l.nom) + '</b>' + (l.text ? '<div style="font-size:12px; margin-top:3px;">' + escHtml(l.text) + '</div>' : '') +
       '<div style="margin-top:8px; display:flex; gap:6px;"><button type="button" data-lieu-act="edit" data-lieu-id="' + escHtml(l.id) + '">✏️ Modifier</button><button type="button" data-lieu-act="del" data-lieu-id="' + escHtml(l.id) + '">🗑 Supprimer</button></div>');
     m.on('dragend', () => { const ll = m.getLatLng(); l.lat = +ll.lat.toFixed(6); l.lon = +ll.lng.toFixed(6); saveLieux(); });
@@ -3301,14 +3301,14 @@ function renderAdminLieux() {
   // Liste repliée par catégorie ; les catégories ouvertes le restent quand la liste est redessinée
   const groups = {};
   const push = (type, html) => { (groups[type] = groups[type] || []).push(html); };
-  LIEUX.forEach(l => { const type = LIEU_TYPES[l.type] ? l.type : 'autre'; push(type, row(LIEU_TYPES[type], l.nom, nearLabel(l), l.lat + ',' + l.lon, 'data-lieu-del="' + escHtml(l.id) + '"')); });
+  LIEUX.forEach(l => { const type = LIEU_TYPES[l.type] ? l.type : 'autre'; push(type, row(SIG_ICO_HTML[type] || LIEU_TYPES[type], l.nom, nearLabel(l), l.lat + ',' + l.lon, 'data-lieu-del="' + escHtml(l.id) + '"')); });
   parkingsCfg.slice().sort((a, b) => a.num - b.num).forEach(pk => {
     const near = parkingNearTraces(pk);
     const state = near.length ? '<span style="color:#3DDC84;">✅ visible sur : ' + escHtml(near.join(', ')) + '</span>' : '<span style="color:#FFB020;">⚠️ à plus de ' + PARKING_MAX_DISTANCE_M + ' m de tout parcours : invisible</span>';
     push('parking', row('🅿️', parkingTitle(pk), state, pk.lat + ',' + pk.lon, 'data-pk-del="' + escHtml(pk.id) + '"'));
   });
   const html = Object.keys(LIEU_TYPES).filter(k => groups[k]).map(k =>
-    '<details class="admin-fold" data-cat="' + k + '"' + (openLieuCats.has(k) ? ' open' : '') + '><summary>' + LIEU_TYPES[k] + ' ' + (LIEU_LABELS[k] || 'Autre') + ' (' + groups[k].length + ')</summary>' + groups[k].join('') + '</details>').join('');
+    '<details class="admin-fold" data-cat="' + k + '"' + (openLieuCats.has(k) ? ' open' : '') + '><summary>' + (SIG_ICO_HTML[k] || LIEU_TYPES[k]) + ' ' + (LIEU_LABELS[k] || 'Autre') + ' (' + groups[k].length + ')</summary>' + groups[k].join('') + '</details>').join('');
   document.getElementById('admin-lieux-list').innerHTML = html || '<div class="events-empty">Aucun lieu pour le moment.</div>';
 }
 const openLieuCats = new Set();
@@ -3334,9 +3334,11 @@ function renderLieux(trace) {
   lieuxForTrace(trace).forEach(l => {
     const icon = l.type === 'coeur'
       ? L.divIcon({ className: '', html: '<div class="start-marker-inner poi-icon coeur-bleu" style="font-size:13px; width:21px; height:21px;"><span class="cb-heart">💛</span><span class="cb-star cb-s1">✦</span><span class="cb-star cb-s2">✦</span><span class="cb-star cb-s3">✦</span></div>', iconSize: [21, 21], iconAnchor: [11, 11] })
+      : SIG_ICO_HTML[l.type]
+      ? L.divIcon({ className: '', html: '<div class="start-marker-inner poi-icon" style="font-size:18px; width:28px; height:28px;">' + SIG_ICO_HTML[l.type] + '</div>', iconSize: [28, 28], iconAnchor: [14, 14] })
       : L.divIcon({ className: '', html: '<div class="start-marker-inner poi-icon" style="font-size:12px; width:19px; height:19px;">' + LIEU_TYPES[l.type] + '</div>', iconSize: [19, 19], iconAnchor: [10, 10] });
     lieuxMarkers.push(L.marker([l.lat, l.lon], l.type === 'coeur' ? { icon, zIndexOffset: 800 } : { icon }).addTo(map)
-      .bindPopup('<b>' + LIEU_TYPES[l.type] + ' ' + escHtml(l.nom) + '</b>' + (LIEU_LABELS[l.type] ? '<br><i>' + LIEU_LABELS[l.type] + '</i>' : '') + (l.text ? '<br>' + escHtml(l.text) : '')));
+      .bindPopup('<b>' + (SIG_ICO_HTML[l.type] || LIEU_TYPES[l.type]) + ' ' + escHtml(l.nom) + '</b>' + (LIEU_LABELS[l.type] ? '<br><i>' + LIEU_LABELS[l.type] + '</i>' : '') + (l.text ? '<br>' + escHtml(l.text) : '')));
   });
 }
 
