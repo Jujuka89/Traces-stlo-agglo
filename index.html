@@ -4593,9 +4593,7 @@ function guideStep(title, choices, back) {
 }
 function guideHome() {
   guideStep('Que souhaitez-vous faire ?', [
-    ['✅ Valider un parcours', guideValidate],
-    ['👤 Voir mes parcours validés et mes points', () => { if (currentUser) openParticipant(currentUser.uid); }],
-    ['💬 Poser une question à l\'organisateur', openFeedback]
+    ['✅ Valider un parcours', guideValidate]
   ]);
 }
 function guideValidate() {
