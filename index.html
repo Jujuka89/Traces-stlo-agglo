@@ -4014,7 +4014,7 @@ function renderTopParticipant() {
   const me = idx === -1 ? null : sorted[idx];
 
   elCount.textContent = me ? me.count : 0;
-  document.getElementById('hero-points').textContent = (me ? me.points : 0) + ' pts';
+  document.getElementById('hero-points').textContent = me ? me.points : 0;
   document.getElementById('hero-rank').textContent = me ? (idx + 1) + (idx === 0 ? 'er' : 'e') : '--';
   document.getElementById('hero-rank-label').textContent = me ? 'Classement · sur ' + sorted.length : 'Pas encore classé(e)';
 }
