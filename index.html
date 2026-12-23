@@ -3394,7 +3394,7 @@ function sigSubPath(coords, cum, a0, a1) {
 function sigGroups() {
   const act = sigActive();
   const trace = currentTraceId && TRACES[currentTraceId];
-  if (!trace || !trace.coords || trace.coords.length < 2) return { clusters: [], singles: act, coords: null, cum: null };
+  if (!trace || !trace.coords || trace.coords.length < 2) return { clusters: [], singles: sigUnique(act), coords: null, cum: null };
   const coords = trace.coords;
   if (sigCumCache.id !== currentTraceId) sigCumCache = { id: currentTraceId, cum: navBuildCum(coords) };
   const cum = sigCumCache.cum;
@@ -3418,7 +3418,7 @@ function sigGroups() {
     });
     close();
   });
-  return { clusters, singles, coords, cum };
+  return { clusters, singles: sigUnique(singles), coords, cum };
 }
 function renderSigStretches(g) {
   sigLines.forEach(l => { if (map) map.removeLayer(l); });
@@ -3447,7 +3447,7 @@ function sigUnique(list) {
 }
 function sigActive() {
   const now = Date.now();
-  return sigUnique(Object.values(sigDocs).filter(x => { const d = (SIG_INFO[x.type] || SIG_INFO.coeur).days; return !d || !x.ms || now - x.ms < d * 86400000; }));
+  return Object.values(sigDocs).filter(x => { const d = (SIG_INFO[x.type] || SIG_INFO.coeur).days; return !d || !x.ms || now - x.ms < d * 86400000; });
 }
 /* Signalement depuis la fiche (parcours validé) : on choisit le type, puis on touche l'endroit sur la carte */
 let sigPick = null, sigPickTrace = null;
@@ -3586,19 +3586,21 @@ function renderSignalements() {
   g.clusters.forEach(c => {
     const info = sigKindInfo(c.type);
     const st = SIG_STRETCH_STYLE[c.type];
-    const n = c.items.length;
+    const n = new Set(c.items.map(it => it.x.uid || it.x.id)).size; // une seule voix par personne
     const [lat, lon] = navPointAt(g.coords, g.cum, (c.start + c.end) / 2);
     const icon = L.divIcon({ className: '', html:
       '<div class="start-marker-inner poi-icon" style="position:relative; font-size:' + ((c.type === 'danger' || c.type === 'ferme') ? 20 : 15) + 'px; width:' + ((c.type === 'danger' || c.type === 'ferme') ? 32 : 26) + 'px; height:' + ((c.type === 'danger' || c.type === 'ferme') ? 32 : 26) + 'px;">' + info.ico +
         '<span style="position:absolute; top:-7px; right:-9px; min-width:17px; height:17px; padding:0 4px; box-sizing:border-box; border-radius:9px; background:' + st.color + '; color:#fff; font:700 11px/14px system-ui,sans-serif; text-align:center; border:1.5px solid #fff; box-shadow:0 1px 3px rgba(0,0,0,.4);">' + n + '</span>' +
       '</div>', iconSize: (c.type === 'danger' || c.type === 'ferme') ? [32, 32] : [26, 26], iconAnchor: (c.type === 'danger' || c.type === 'ferme') ? [16, 16] : [13, 13] });
     const dist = Math.round(c.end - c.start);
-    let html = '<b>' + info.ico + ' ' + info.nom + ' ×' + n + '</b><br>' + n + ' signalements sur ce passage (' + dist + ' m)';
-    c.items.forEach(it => {
-      const x = it.x;
+    let html = '<b>' + info.ico + ' ' + info.nom + ' ×' + n + '</b><br>' + n + (n > 1 ? ' participants l\'ont signalé' : ' participant l\'a signalé') + ' sur ce passage (' + dist + ' m)';
+    // un seul bouton par personne : il supprime tous ses signalements du tronçon
+    [...new Set(c.items.map(it => it.x.uid || it.x.id))].forEach(who => {
+      const siens = c.items.map(it => it.x).filter(x => (x.uid || x.id) === who);
+      const x = siens[0];
       if (currentUser && (isAdmin() || x.uid === currentUser.uid)) {
         const d = x.ms ? new Date(x.ms).toLocaleDateString('fr-FR') : '';
-        html += delBtn(x.id, '🗑 Supprimer' + (x.uid === currentUser.uid ? ' le mien' : '') + (d ? ' (' + d + ')' : ''));
+        html += delBtn(siens.map(y => y.id).join(','), '🗑 Supprimer' + (x.uid === currentUser.uid ? ' le mien' : '') + (d ? ' (' + d + ')' : ''));
       }
     });
     sigMarkers.push(L.marker([lat, lon], { icon, zIndexOffset: 600 }).addTo(map).bindPopup(html));
@@ -3608,8 +3610,12 @@ document.addEventListener('click', async (e) => {
   const b = e.target.closest && e.target.closest('[data-sig-del]');
   if (!b) return;
   if (!confirm('Supprimer ce signalement ?')) return;
-  const target = sigDocs[b.dataset.sigDel];
-  const ids = new Set([b.dataset.sigDel, ...(target ? Object.values(sigDocs).filter(x => sigSameVote(target, x)).map(x => x.id) : [])]);
+  const ids = new Set();
+  b.dataset.sigDel.split(',').forEach(id => {
+    ids.add(id);
+    const target = sigDocs[id];
+    if (target) Object.values(sigDocs).filter(x => sigSameVote(target, x)).forEach(x => ids.add(x.id));
+  });
   try { await Promise.all([...ids].map(id => deleteDoc(doc(db, 'signalements', id)))); if (map) map.closePopup(); }
   catch (err) { alert('Suppression impossible (' + (err.code || err.message) + ').'); }
 });
