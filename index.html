@@ -2681,7 +2681,7 @@ function departNewsItems() {
       const d = new Date(e.date + 'T00:00:00');
       const jour = isNaN(d) ? '' : d.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }).replace('.', '');
       const nom = String(e.titre || '').replace(/^Départ\s*:\s*/, '');
-      return { title: '🚴 Nouveau départ proposé', body: nom + ' · ' + jour + (e.heure ? ' à ' + e.heure : '') + ' · niveau ' + e.niveau + '/5' };
+      return { title: '🚴 Départ proposé', body: nom + ' · ' + jour + (e.heure ? ' à ' + e.heure : '') + ' · niveau ' + e.niveau + '/5' };
     });
 }
 
