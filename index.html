@@ -2190,6 +2190,7 @@ function watchAdminSigs() {
     snap.forEach(d => { adminSigs[d.id] = { ...d.data(), _id: d.id }; });
     renderAdminSigs();
     renderAdminFeed();
+    renderAdminMapSigs();
   }, (e) => {
     document.getElementById('admin-sigs').innerHTML = '<div class="events-empty" style="color:#FF6B6B;">Lecture impossible (' + escHtml(e.code || e.message) + '). Vérifiez vos règles Firestore.</div>';
   });
@@ -3167,6 +3168,7 @@ function renderAdminOverview(force) {
     });
   }
   setTimeout(() => adminOverviewMap && adminOverviewMap.invalidateSize(), 80);
+  renderAdminMapSigs();
   if (!force && sig === adminOverviewSig) return; // rien n'a changé : on ne redessine pas
   adminOverviewSig = sig;
 
@@ -3187,9 +3189,8 @@ function renderAdminOverview(force) {
     } : {
       color: '#FF5A1F', weight: 2.5, fillColor: '#FF5A1F', fillOpacity: 0.22, lineJoin: 'round'
     }).addTo(adminOverviewLayer);
-    poly.bindPopup('<b>' + escHtml(t.name) + '</b><br>' + escHtml(String(t.distance_km)) + ' km · ' + coords.length + ' points'
-      + '<br>' + (paused ? '⏸ En pause' + (pauseInfo(t.id).motif ? ' : ' + escHtml(pauseInfo(t.id).motif) : '') : '✅ Actif')
-      + '<br><span style="opacity:.65; font-size:11px;">id : ' + escHtml(t.id) + '</span>');
+    poly.bindTooltip(escHtml(t.name) + (paused ? ' · ⏸ en pause' : ''), { sticky: true, direction: 'top', className: 'trace-tooltip' });
+    poly.on('click', () => openTrace(t.id));
     L.marker(traceLabelPoint(coords), {
       icon: L.divIcon({ className: 'trace-label', html: '<div class="trace-label-inner"><span class="tl-name">' + (paused ? '⏸ ' : '') + escHtml(t.name) + '</span><span class="tl-km">' + escHtml(String(t.distance_km)) + ' km</span></div>', iconSize: [0, 0] }),
       interactive: false, keyboard: false, pane: 'labelPane'
@@ -3204,6 +3205,27 @@ function renderAdminOverview(force) {
   document.getElementById('admin-overview-check').innerHTML = problems.length
     ? '<span style="color:#FFB020;">⚠️ ' + problems.length + ' point' + (problems.length > 1 ? 's' : '') + ' à vérifier :</span><br>' + problems.map(x => '• ' + escHtml(x)).join('<br>')
     : '<span style="color:#3DDC84;">✅ ' + TRACE_LIST.length + ' parcours chargés, aucun problème détecté.</span>';
+}
+// Cœurs et signalements des participants, posés sur la carte de la page Administration
+let adminSigLayer = null;
+function renderAdminMapSigs() {
+  if (!adminOverviewMap) return;
+  if (!adminSigLayer) adminSigLayer = L.layerGroup().addTo(adminOverviewMap);
+  adminSigLayer.clearLayers();
+  const now = Date.now();
+  const actifs = Object.values(adminSigs).map(x => ({ ...x, ms: (x.date?.seconds || 0) * 1000 })).filter(x => {
+    const d = (SIG_INFO[x.type] || SIG_INFO.coeur).days;
+    return typeof x.lat === 'number' && (!d || !x.ms || now - x.ms < d * 86400000);
+  });
+  [...new Set(actifs.map(x => x.traceId))].forEach(traceId => {
+    sigUnique(actifs.filter(x => x.traceId === traceId)).forEach(x => {
+      const info = sigLabel(x.type, x.motif);
+      const ico = (x.type === 'danger' && SIG_ICO_HTML[x.motif]) || info.ico;
+      L.marker([x.lat, x.lon], { icon: L.divIcon({ className: '', html: '<div class="start-marker-inner" style="font-size:16px; width:26px; height:26px;">' + ico + '</div>', iconSize: [26, 26], iconAnchor: [13, 13] }) })
+        .bindPopup('<b>' + ico + ' ' + escHtml(info.nom) + '</b><br>' + escHtml(TRACES[traceId]?.name || traceId) + '<br>' + escHtml(x.nom || '') + (x.ms ? ' · ' + new Date(x.ms).toLocaleDateString('fr-FR') : ''))
+        .addTo(adminSigLayer);
+    });
+  });
 }
 function lieuParcoursLabel(id) {
   if (!id || id === '*') return 'tous les parcours proches';
@@ -5529,7 +5551,7 @@ function openTrace(id) {
   stopNav();
   const trace = TRACES[id];
   if (!trace) return;
-  if (!isTraceUnlocked(id)) {
+  if (!isTraceUnlocked(id) && !isAdmin()) {
     if (!currentUser) {
       alert('🔒 Inscrivez-vous pour participer au challenge et accéder aux parcours.');
       return; // le visiteur reste sur la page où il était
