@@ -1129,6 +1129,7 @@
       <input type="range" min="0" max="20" value="10" id="vote-appr" style="width:100%; accent-color:#FF5A1F;">
       <div id="vote-appr-label" style="font-size:12px; color:var(--accent); font-weight:600; margin-top:4px;"></div>
     </div>
+    <div id="vote-hint" style="font-size:12px; color:var(--text-dim); margin-bottom:10px; text-align:center;"></div>
     <button class="btn btn-primary" id="submit-vote" style="width:100%;">Valider mon vote</button>
     <div class="msg" id="vote-status"></div>
   </div>
@@ -6666,13 +6667,21 @@ function updateVoteLabels() {
   document.getElementById('vote-appr-label').textContent = labelForValue(apprVal, APPRECIATION_LABELS);
 }
 
+const voteMoved = new Set(); // curseurs que la personne a réellement bougés
+function updateVoteButton() {
+  const d = voteMoved.has('vote-diff'), a = voteMoved.has('vote-appr');
+  document.getElementById('submit-vote').disabled = !(d && a);
+  document.getElementById('vote-hint').textContent = d && a ? '' : !d && !a ? '👆 Bougez les 2 curseurs pour valider votre vote.'
+    : '👆 Bougez aussi le curseur « ' + (d ? 'Appréciation' : 'Difficulté') + ' ».';
+}
+['vote-diff', 'vote-appr'].forEach(id => document.getElementById(id).addEventListener('input', () => { voteMoved.add(id); updateVoteButton(); }));
 function openVoteModal() {
   document.getElementById('vote-diff').value = 10;
   document.getElementById('vote-appr').value = 10;
   document.getElementById('vote-diff-val').textContent = '10';
   document.getElementById('vote-appr-val').textContent = '10';
   document.getElementById('vote-status').textContent = '';
-  document.getElementById('submit-vote').disabled = false; // réactivé à chaque ouverture (désactivé après un vote précédent)
+  voteMoved.clear(); updateVoteButton(); // bloqué tant que les 2 curseurs n'ont pas été bougés
   updateVoteLabels();
   voteModal.style.display = 'flex';
 }
