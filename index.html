@@ -3018,7 +3018,7 @@ document.getElementById('birth-save').addEventListener('click', async () => {
 
 // Maillots des leaders, inspirés du Tour de France (indépendants du tri choisi)
 const JERSEYS = [
-  { nom: 'Maillot jaune', titre: 'Points', fond: '#ffe100', cle: 'points', val: r => r.points + ' pts' },
+  { nom: 'Maillot jaune', titre: 'Leader', fond: '#ffe100', cle: 'points', val: r => r.points + ' pts' },
   { nom: 'Maillot vert', titre: 'Kilomètres', fond: '#009a44', cle: 'totalDist', val: r => r.totalDist.toFixed(1) + ' km' },
   { nom: 'Maillot à pois', titre: 'Dénivelé', fond: 'url(#pois)', cle: 'totalGain', val: r => '+' + Math.round(r.totalGain) + ' m' },
   { nom: 'Maillot blanc', titre: 'Meilleur jeune', fond: '#ffffff', cle: 'points', jeune: true, val: r => r.points + ' pts' }
