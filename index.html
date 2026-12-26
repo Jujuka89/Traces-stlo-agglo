@@ -842,6 +842,14 @@
     <div class="page-sub">Vos statistiques personnelles — visibles par vous uniquement.</div>
 
     <div class="stats-grid" id="participant-stats"></div>
+    <div class="stat-card" id="participant-birth" style="display:none; margin-top:12px; text-align:left;">
+      <label class="stat-label" for="birth-input">Date de naissance</label>
+      <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:6px;">
+        <input type="date" id="birth-input" min="1920-01-01" style="flex:1; min-width:150px; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:var(--surface-2); color:var(--text); font-size:14px;">
+        <button type="button" class="btn btn-primary" id="birth-save" style="width:auto; padding:8px 14px;">Enregistrer</button>
+      </div>
+      <div id="birth-msg" role="status" style="font-size:13px; color:var(--text-dim); margin-top:6px;"></div>
+    </div>
     <div class="stat-card" id="participant-level-estimate" style="display:none; margin-top:12px; text-align:left;"></div>
 
     <div id="friends-box" style="display:none; margin-bottom:18px;">
@@ -2653,6 +2661,7 @@ function renderTodayGains() {
 setInterval(renderTodayGains, 60000); // remise à zéro à minuit
 
 function watchLeaderboard() {
+  watchJeunes();
   if (unsubLeaderboard) unsubLeaderboard();
   unsubLeaderboard = onSnapshot(collectionGroup(db, 'validations'), (snap) => {
     const counts = {};
@@ -2951,12 +2960,68 @@ function watchFriends(user) {
   }, (e) => console.error(e));
 }
 
+/* ---------- MEILLEUR JEUNE : 25 ans au plus au 1er janvier de l'année de course ----------
+   La date de naissance reste dans « users » ; seule l'éligibilité est partagée, dans la collection « jeunes ». */
+const AGE_MAX_JEUNE = 25;
+const anneeCourse = () => Number(String(seasonState.startDate || SEASON_START_DEFAULT).slice(0, 4));
+const ageAu1erJanvier = date => anneeCourse() - Number(date.slice(0, 4)) - (date.slice(5) === '01-01' ? 0 : 1);
+let jeunes = {}; // uid → { saison }
+let unsubJeunes = null;
+let naissanceChargee = null; // évite d'écraser la saisie à chaque rafraîchissement du profil
+const estJeune = uid => jeunes[uid]?.saison === anneeCourse();
+function watchJeunes() {
+  if (unsubJeunes) unsubJeunes();
+  unsubJeunes = onSnapshot(collection(db, 'jeunes'), snap => {
+    jeunes = {};
+    snap.forEach(d => { jeunes[d.id] = d.data(); });
+    if (lastLeaderboardData.length) renderLeaderboard();
+  }, e => console.warn('Meilleur jeune indisponible (règles Firestore ?)', e));
+}
+function messageNaissance(date) {
+  return ageAu1erJanvier(date) <= AGE_MAX_JEUNE
+    ? '✅ Vous concourez pour le maillot blanc en ' + anneeCourse() + '.'
+    : 'Maillot blanc réservé aux ' + AGE_MAX_JEUNE + ' ans et moins au 1er janvier ' + anneeCourse() + '.';
+}
+async function partagerEligibilite(date) {
+  const ref = doc(db, 'jeunes', currentUser.uid);
+  if (ageAu1erJanvier(date) <= AGE_MAX_JEUNE) await setDoc(ref, { saison: anneeCourse() });
+  else await deleteDoc(ref);
+}
+async function renderBirth(uid) {
+  const box = document.getElementById('participant-birth');
+  if (!currentUser || uid !== currentUser.uid) { box.style.display = 'none'; return; }
+  box.style.display = 'block';
+  if (naissanceChargee === uid) return;
+  naissanceChargee = uid;
+  const input = document.getElementById('birth-input'), msg = document.getElementById('birth-msg');
+  input.value = ''; input.max = new Date().toISOString().slice(0, 10);
+  msg.textContent = 'Visible par vous seul. Sert au classement du meilleur jeune.';
+  try {
+    const snap = await getDoc(doc(db, 'users', uid));
+    const date = snap.exists() ? snap.data().dateNaissance : '';
+    if (!date || currentUser?.uid !== uid) return;
+    input.value = date; msg.textContent = messageNaissance(date);
+    await partagerEligibilite(date); // remet à jour d'une saison à l'autre
+  } catch (e) { naissanceChargee = null; console.warn('Date de naissance indisponible', e); }
+}
+document.getElementById('birth-save').addEventListener('click', async () => {
+  const input = document.getElementById('birth-input'), msg = document.getElementById('birth-msg');
+  const date = input.value;
+  if (!currentUser) return;
+  if (!date || date < input.min || date > input.max) { msg.textContent = 'Saisissez une date de naissance valide.'; return; }
+  try {
+    await setDoc(doc(db, 'users', currentUser.uid), { dateNaissance: date }, { merge: true });
+    await partagerEligibilite(date);
+    msg.textContent = messageNaissance(date);
+  } catch (e) { msg.textContent = '⚠️ Enregistrement impossible (' + (e.code || e.message) + ').'; }
+});
+
 // Maillots des leaders, inspirés du Tour de France (indépendants du tri choisi)
 const JERSEYS = [
   { nom: 'Maillot jaune', fond: '#ffe100', cle: 'points', val: r => r.points + ' pts' },
   { nom: 'Maillot vert', fond: '#009a44', cle: 'totalDist', val: r => r.totalDist.toFixed(1) + ' km' },
   { nom: 'Maillot à pois', fond: 'url(#pois)', cle: 'totalGain', val: r => '+' + Math.round(r.totalGain) + ' m' },
-  { nom: 'Maillot blanc', fond: '#ffffff', cle: 'count', val: r => r.count + ' parcours' }
+  { nom: 'Maillot blanc', fond: '#ffffff', cle: 'points', jeune: true, val: r => r.points + ' pts' }
 ];
 function jerseySvg(fond) {
   const corps = 'M24 7 C18 8 12 11 9 15 L2 33 L13 38 L18 27 C19 40 19 52 17 66 Q36 70 55 66 C53 52 53 40 54 27 L59 38 L70 33 L63 15 C60 11 54 8 48 7 Q36 15 24 7 Z';
@@ -2971,7 +3036,7 @@ function renderJerseys() {
   const box = document.getElementById('leaderboard-jerseys');
   if (!lastLeaderboardData.length) { box.innerHTML = ''; return; }
   box.innerHTML = JERSEYS.map(j => {
-    const r = [...lastLeaderboardData].sort((a, b) => (b[j.cle] - a[j.cle]) || (b.totalDist - a.totalDist))[0];
+    const r = lastLeaderboardData.filter(x => !j.jeune || estJeune(x.uid)).sort((a, b) => (b[j.cle] - a[j.cle]) || (b.totalDist - a.totalDist))[0];
     const porteur = r && r[j.cle] > 0;
     return '<div class="jersey-card">' + jerseySvg(j.fond) +
       '<div style="font-weight:700; font-size:13px;">' + j.nom + '</div>' +
@@ -4972,6 +5037,7 @@ function openParticipant(uid) {
 
   renderParticipantBadges(p.entries);
   renderLevelEstimate(uid, p.entries);
+  renderBirth(uid);
 
   const galleryTitle = document.getElementById('participant-gallery-title');
   const galleryEl = document.getElementById('participant-gallery');
