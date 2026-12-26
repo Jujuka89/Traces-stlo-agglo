@@ -737,6 +737,7 @@
         <div class="section-title" style="margin-top:26px;">🌦️ Météo à Saint-Lô</div>
         <div class="chart-card" style="margin-bottom:20px;">
           <div id="vigilance-banner" role="status" hidden></div>
+          <div id="rain-hour" style="display:none; margin-bottom:14px;"></div>
           <div id="weather-box">
             <div style="color:var(--text-dim); font-size:13px;">Chargement…</div>
           </div>
@@ -2895,7 +2896,32 @@ function weatherLabel(code) {
   return map[code] || 'Conditions variables';
 }
 
+/* Pluie dans l'heure : 4 tranches de 15 minutes */
+async function loadRainHour() {
+  const el = document.getElementById('rain-hour');
+  try {
+    const res = await fetch('https://api.open-meteo.com/v1/forecast?latitude=49.1147&longitude=-1.0904'
+      + '&minutely_15=precipitation&forecast_minutely_15=6&timeformat=unixtime');
+    const m = (await res.json()).minutely_15;
+    // chaque valeur est le cumul des 15 minutes qui précèdent l'heure indiquée
+    const steps = m.time.map((t, i) => ({ t: t * 1000, mm: m.precipitation[i] })).filter(x => x.t > Date.now()).slice(0, 4);
+    if (steps.length < 4 || steps.some(x => typeof x.mm !== 'number')) throw new Error('données incomplètes');
+    const level = mm => mm <= 0 ? 0 : mm < 0.6 ? 1 : mm < 2 ? 2 : 3;
+    const colors = ['var(--surface-2)', '#8EC9F5', '#3C8DE0', '#1B4FB8'];
+    const max = Math.max(...steps.map(x => level(x.mm)));
+    const first = steps.findIndex(x => x.mm > 0);
+    const txt = !max ? 'Pas de pluie prévue' : 'Pluie ' + ['', 'faible', 'modérée', 'forte'][max] + (first ? ' dans ' + (first * 15) + ' min environ' : ' en ce moment');
+    el.innerHTML = '<div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:4px; font-size:13px; margin-bottom:6px;"><strong>☔ Pluie dans l\'heure</strong><span style="color:var(--text-dim);">' + txt + '</span></div>'
+      + '<div role="img" aria-label="' + txt + '" style="display:flex; gap:2px; height:14px; border-radius:7px; overflow:hidden; border:1px solid var(--line);">'
+      + steps.map(x => '<div style="flex:1; background:' + colors[level(x.mm)] + ';"></div>').join('') + '</div>'
+      + '<div style="display:flex; justify-content:space-between; font-size:10.5px; color:var(--text-dim); margin-top:3px;"><span>maintenant</span><span>15</span><span>30</span><span>45</span><span>60 min</span></div>';
+    el.style.display = 'block';
+  } catch (e) { el.style.display = 'none'; } // pas de jauge plutôt qu'une fausse information
+}
+setInterval(() => { if (document.getElementById('rain-hour').style.display === 'block') loadRainHour(); }, 5 * 60000);
+
 async function loadWeather() {
+  loadRainHour();
   const box = document.getElementById('weather-box');
   if (!box) return;
   try {
