@@ -7334,8 +7334,8 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
 })();
 </script>
 <style>
-#vigilance-banner{margin-bottom:12px;border-radius:8px;padding:8px 14px;text-align:center;font-size:14px;line-height:1.5;color:#111;}
-#vigilance-banner a{color:#111;text-decoration:underline;}
+#vigilance-banner{margin-bottom:12px;border-radius:8px;padding:8px 14px;text-align:center;font-size:14px;line-height:1.5;}
+#vigilance-banner a{color:inherit;text-decoration:underline;}
 </style>
 <script>
 /* Vigilance Météo-France (Manche), MeteoAlarm via un Worker Cloudflare */
@@ -7346,7 +7346,7 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
     var box = document.getElementById('vigilance-banner');
     box.textContent = 'Vigilance météo indisponible ou pas à jour — ';
     var a = document.createElement('a'); a.href = 'https://vigilance.meteofrance.fr/fr/manche'; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'voir sur Météo-France';
-    box.appendChild(a); box.style.background = '#d9d9d9'; box.hidden = false;
+    box.appendChild(a); box.style.color = 'var(--text-dim)'; box.hidden = false;
     window.vttAlertes = window.vttAlertes || {}; window.vttAlertes.meteo = null; window.dispatchEvent(new Event('vtt-alertes'));
   }
   function charger(){
@@ -7361,12 +7361,12 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
       });
       if(!max){ box.hidden = true; window.vttAlertes = window.vttAlertes || {}; window.vttAlertes.meteo = null; window.dispatchEvent(new Event('vtt-alertes')); return; }
       var txt = Object.keys(par).map(function(n){
-        var quand = par[n].t <= now ? 'en cours' : 'à partir du ' + new Date(par[n].t).toLocaleString('fr-FR',{weekday:'long',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Paris'});
-        return n + ' (' + COULEURS[par[n].c][0] + ', ' + quand + ')';
+        var quand = par[n].t <= now ? '' : ' (à partir du ' + new Date(par[n].t).toLocaleString('fr-FR',{weekday:'long',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Paris'}) + ')';
+        return (par[n].c < max ? COULEURS[par[n].c][2] + ' ' : '') + n + quand;
       }).join(' · ');
       box.textContent = COULEURS[max][2] + ' Vigilance Météo-France dans la Manche : ' + txt + ' — ';
       var a = document.createElement('a'); a.href = 'https://vigilance.meteofrance.fr/fr/manche'; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'détails';
-      box.appendChild(a); box.style.background = COULEURS[max][1]; box.hidden = false;
+      box.appendChild(a); box.style.color = COULEURS[max][1]; box.hidden = false;
       window.vttAlertes = window.vttAlertes || {}; window.vttAlertes.meteo = { title: COULEURS[max][2] + ' Vigilance météo', body: txt }; window.dispatchEvent(new Event('vtt-alertes'));
     }).catch(function(e){ console.warn('Vigilance indisponible', e); indispo(); });
   }
