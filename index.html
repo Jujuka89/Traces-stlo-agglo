@@ -2806,7 +2806,10 @@ function renderLeaderboard() {
       '<div class="leaderboard-name">' + escHtml(r.nom) + evolutionBadge(evolution, r.uid) + '</div>' +
       primaryHtml;
     const friendBtn = friendButton(r);
-    if (friendBtn) row.appendChild(friendBtn);
+    if (friendBtn) { // juste derrière le nom, en plus petit
+      Object.assign(friendBtn.style, { marginLeft: '6px', padding: '2px 6px', fontSize: '10px', verticalAlign: 'middle', display: 'inline-block' });
+      row.querySelector('.leaderboard-name').appendChild(friendBtn);
+    }
     list.appendChild(row);
   });
 }
