@@ -1410,6 +1410,10 @@ function levelBadge(n) {
   if (!(n >= 1 && n <= 5)) return '';
   return '<div title="Niveau ' + n + ' sur 5" style="position:absolute; top:8px; right:8px; width:26px; height:26px; border-radius:50%; background:' + DEPART_LEVEL_COLORS[n] + '; color:' + (n === 3 ? '#1b1b1b' : '#fff') + '; font-family:\'Space Grotesk\',sans-serif; font-weight:700; font-size:14px; line-height:26px; text-align:center; box-shadow:0 1px 4px rgba(0,0,0,0.4);">' + n + '</div>';
 }
+// Même pastille, placée dans une ligne de texte (profil, amis)
+function levelDot(n) {
+  return levelBadge(n).replace('position:absolute; top:8px; right:8px;', 'display:inline-block; vertical-align:middle; margin:0 4px;');
+}
 function departParticipantCount(e) {
   const uids = new Set(participations.filter(x => x.eventId === e._id).map(x => x.uid));
   if (e.proposeParUid) uids.add(e.proposeParUid);
@@ -2752,7 +2756,7 @@ const amisAcceptes = () => myFriends.filter(f => f.statut === 'accepte');
 // nom de l'ami suivi de son niveau estimé (même calcul que sur son profil), s'il y en a un
 const friendNameNiveau = f => {
   const est = estimateLevel(participantsIndex[friendOf(f)]?.entries);
-  return friendName(f) + (est ? ' (🚵 ' + est.n + '/5)' : '');
+  return escHtml(friendName(f)) + (est ? ' ' + levelDot(est.n) : ''); // renvoie du HTML
 };
 const amiAFait = (uid, traceId) => (participantsIndex[uid]?.entries || []).some(e => e.traceId === traceId);
 function departsAmisAVenir() {
@@ -2818,7 +2822,7 @@ function renderDepartsAmis() {
   if (choix.length) {
     idees.innerHTML = '<div class="section-title">🤝 ' + (choix.length > 1 ? 'Traces' : 'Trace') + ' en commun</div>' + choix.map(x =>
       '<div class="event-card" style="margin-bottom:6px;"><div class="event-body"><div class="event-title">' + escHtml(x.t.name) + '</div>' +
-      '<div class="event-meta">Pas encore faite par vous ni par ' + x.avec.map(f => escHtml(friendNameNiveau(f))).join(', ') + '</div>' +
+      '<div class="event-meta">Pas encore faite par vous ni par ' + x.avec.map(friendNameNiveau).join(', ') + '</div>' +
       '<button type="button" class="btn btn-primary" data-proposer="' + escHtml(x.t.id) + '" style="width:auto; padding:6px 12px; font-size:13px;">👥 Proposer entre amis</button></div></div>').join('');
   }
   else if (amis.length) { // rien à proposer : dire pourquoi, ami par ami
@@ -2883,8 +2887,10 @@ function renderFriends() {
     [smallButton('✅ Accepter', true, () => acceptFriend(f)), smallButton('Refuser', false, () => removeFriend(f))]));
   myFriends.filter(f => f.statut === 'accepte').sort((a, b) => friendName(a).localeCompare(friendName(b), 'fr')).forEach(f => {
     const stats = lastLeaderboardData.find(r => r.uid === friendOf(f));
-    line(friendNameNiveau(f) + (stats ? ' · ' + stats.points + ' pts · ' + stats.count + ' parcours' : ''),
+    const infos = stats ? ' · ' + stats.points + ' pts · ' + stats.count + ' parcours' : '';
+    line(friendName(f) + infos,
       [smallButton('Retirer', false, async () => { if (await confirmRemoveFriend(friendName(f))) await removeFriend(f); })]);
+    list.lastElementChild.firstElementChild.innerHTML = friendNameNiveau(f) + escHtml(infos);
   });
   if (!list.children.length) list.innerHTML = '<div style="font-size:13px; color:var(--text-dim);">Pas encore d\'amis. Touchez +👥 dans le classement.</div>';
   renderDepartsAmis();
@@ -4836,7 +4842,7 @@ function renderLevelEstimate(uid, entries) {
   }
   const l = DEPART_LEVELS.find(x => x.n === est.n);
   box.innerHTML = '<div class="stat-label">Niveau estimé · visible par vous et vos amis</div>' +
-    '<div class="stat-value" style="margin-top:4px;">🚵 ' + est.n + '/5 · ' + escHtml(l ? l.name : '') + '</div>' +
+    '<div class="stat-value" style="margin-top:4px;">🚵 ' + levelDot(est.n) + ' ' + escHtml(l ? l.name : '') + '</div>' +
     '<div style="font-size:13px; color:var(--text-dim); margin-top:6px;">Estimation indicative d\'après vos ' + est.count + ' dernière' + (est.count > 1 ? 's' : '') + ' sortie' + (est.count > 1 ? 's' : '') + ' avec durée (distance et dénivelé rapportés au temps).</div>';
 }
 
