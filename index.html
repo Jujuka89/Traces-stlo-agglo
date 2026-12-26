@@ -3039,8 +3039,7 @@ function renderJerseys() {
     const r = lastLeaderboardData.filter(x => !j.jeune || estJeune(x.uid)).sort((a, b) => (b[j.cle] - a[j.cle]) || (b.totalDist - a.totalDist))[0];
     const porteur = r && r[j.cle] > 0;
     return '<div class="jersey-card">' + jerseySvg(j.fond) +
-      '<div style="font-weight:700; font-size:13px;">' + j.nom + '</div>' +
-      '<div style="font-size:12px; color:var(--text-dim);">' + j.titre + '</div>' +
+      '<div style="font-weight:700; font-size:13px;">' + j.titre + '</div>' +
       '<div style="margin-top:6px; font-weight:600; font-size:14px;">' + (porteur ? escHtml(r.nom) : '—') + '</div>' +
       (porteur ? '<div style="font-size:12px; color:var(--text-dim);">' + j.val(r) + '</div>' : '') + '</div>';
   }).join('');
