@@ -806,6 +806,7 @@
       <option value="points">⭐ Points</option>
       <option value="count">🏁 Parcours effectués</option>
       <option value="km">📏 Kilomètres effectués</option>
+      <option value="gain">⛰️ Dénivelé cumulé</option>
     </select>
     <div id="leaderboard-points-legend" style="display:none; font-size:12px; color:var(--text-dim); margin:-4px 0 16px;">
       20 pts par parcours validé · +2 pts si photo envoyée · +5 pts si trace GPX envoyée
@@ -2587,7 +2588,9 @@ let leaderboardSortMode = 'points';
 const EVOLUTION_MS = 20 * 3600000;
 let rankHistory = []; // { uid, t (ms), pts, count, dist }
 setInterval(() => { if (lastLeaderboardData.length) renderLeaderboard(); }, 10 * 60000); // les flèches s'effacent toutes seules
-const rankCompare = (a, b) => leaderboardSortMode === 'km'
+const rankCompare = (a, b) => leaderboardSortMode === 'gain'
+  ? (b.totalGain - a.totalGain) || (b.totalDist - a.totalDist)
+  : leaderboardSortMode === 'km'
   ? (b.totalDist - a.totalDist) || (b.points - a.points)
   : leaderboardSortMode === 'points'
   ? (b.points - a.points) || (b.totalDist - a.totalDist)
@@ -2595,8 +2598,8 @@ const rankCompare = (a, b) => leaderboardSortMode === 'km'
 function ranksWhere(keep) {
   const c = {};
   rankHistory.filter(e => keep(e.t)).forEach(e => {
-    const r = c[e.uid] || (c[e.uid] = { uid: e.uid, points: 0, count: 0, totalDist: 0 });
-    r.points += e.pts; r.count += e.count; r.totalDist += e.dist;
+    const r = c[e.uid] || (c[e.uid] = { uid: e.uid, points: 0, count: 0, totalDist: 0, totalGain: 0 });
+    r.points += e.pts; r.count += e.count; r.totalDist += e.dist; r.totalGain += e.gain || 0;
   });
   return new Map(Object.values(c).sort(rankCompare).map((r, i) => [r.uid, i + 1]));
 }
@@ -2642,11 +2645,11 @@ function watchLeaderboard() {
       const data = docSnap.data();
       const nom = data.nom || 'Anonyme';
 
-      if (!counts[uid]) counts[uid] = { uid, nom, count: 0, totalDist: 0, points: 0 };
+      if (!counts[uid]) counts[uid] = { uid, nom, count: 0, totalDist: 0, totalGain: 0, points: 0 };
       counts[uid].count++;
       if (data.nom) counts[uid].nom = nom;
       const trace = TRACES[traceId];
-      if (trace) counts[uid].totalDist += trace.stats.distance_km;
+      if (trace) { counts[uid].totalDist += trace.stats.distance_km; counts[uid].totalGain += trace.stats.gain_m || 0; }
 
       let pts = POINTS_PARCOURS; // parcours validé
       if (data.photo) pts += POINTS_PHOTO;   // photo envoyée
@@ -2658,7 +2661,7 @@ function watchLeaderboard() {
       const t = data.date?.seconds ? data.date.seconds * 1000 : pending;
       const ajout = data.ajoutLe?.seconds ? data.ajoutLe.seconds * 1000 : pending;
       const plus = data.ajoutPts || 0; // preuve ajoutée après coup
-      history.push({ uid, t, pts: pts - plus, count: 1, dist: trace ? trace.stats.distance_km : 0 });
+      history.push({ uid, t, pts: pts - plus, count: 1, dist: trace ? trace.stats.distance_km : 0, gain: trace ? trace.stats.gain_m || 0 : 0 });
       if (plus) history.push({ uid, t: ajout, pts: plus, count: 0, dist: 0 });
 
       if (!index[uid]) index[uid] = { nom, entries: [] };
@@ -2945,7 +2948,9 @@ function renderLeaderboard() {
     const rankLabel = medals[i] || (i + 1);
     const row = document.createElement('div');
     row.className = 'leaderboard-row' + (currentUser && r.uid === currentUser.uid ? ' is-me' : ''); // ma ligne mise en évidence
-    const primaryHtml = (leaderboardSortMode === 'points')
+    const primaryHtml = (leaderboardSortMode === 'gain')
+      ? '<div class="leaderboard-count">+' + Math.round(r.totalGain) + ' m</div>'
+      : (leaderboardSortMode === 'points')
       ? '<div class="leaderboard-count">' + r.points + ' pts</div>'
       : (leaderboardSortMode === 'km')
       ? '<div class="leaderboard-count">' + r.totalDist.toFixed(1) + ' km</div>'
