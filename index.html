@@ -2777,12 +2777,14 @@ function renderDepartsAmis() {
   idees.innerHTML = ''; liste.innerHTML = '';
   if (!currentUser) return;
   const amis = amisAcceptes();
-  // traces débloquées que je n'ai pas faites, classées selon le nombre d'amis qui ne les ont pas faites non plus
+  // traces débloquées que ni moi ni au moins un ami n'avons faites : les 3 mieux notées
   const choix = TRACE_LIST.filter(t => t._valKnown && !t.validated && isTraceUnlocked(t.id) && !isPaused(t.id))
     .map(t => ({ t, avec: amis.filter(f => !amiAFait(friendOf(f), t.id)) }))
-    .filter(x => x.avec.length).sort((a, b) => b.avec.length - a.avec.length).slice(0, 3);
+    .filter(x => x.avec.length)
+    .sort((a, b) => ((b.t.avgAppreciation ?? -1) - (a.t.avgAppreciation ?? -1)) || (b.avec.length - a.avec.length)) // la mieux notée d'abord
+    .slice(0, 3);
   if (choix.length) {
-    idees.innerHTML = '<div class="section-title">🤝 Traces en commun</div>' + choix.map(x =>
+    idees.innerHTML = '<div class="section-title">🤝 ' + (choix.length > 1 ? 'Traces' : 'Trace') + ' en commun</div>' + choix.map(x =>
       '<div class="event-card" style="margin-bottom:6px;"><div class="event-body"><div class="event-title">' + escHtml(x.t.name) + '</div>' +
       '<div class="event-meta">Pas encore faite par vous ni par ' + x.avec.map(f => escHtml(friendName(f))).join(', ') + '</div>' +
       '<button type="button" class="btn btn-primary" data-proposer="' + escHtml(x.t.id) + '" style="width:auto; padding:6px 12px; font-size:13px;">👥 Proposer entre amis</button></div></div>').join('');
@@ -4561,6 +4563,7 @@ function watchAllRatings() {
       t.voteCount = s ? s.count : 0;
     });
     renderTraceList();
+    renderDepartsAmis(); // les notes changent l'ordre des traces en commun
     renderAdminFeed();
   }, (e) => { /* pas grave si ça échoue, l'étoile reste à -- */ });
 }
