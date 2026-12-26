@@ -2735,10 +2735,10 @@ const removeFriend = f => deleteDoc(doc(db, 'amis', f.id));
 function friendButton(r) {
   if (!currentUser || r.uid === currentUser.uid) return null;
   const f = myFriends.find(x => x.uids.includes(r.uid));
-  if (!f) return smallButton('🤝', false, () => askFriend(r.uid, r.nom));
+  if (!f) return smallButton('🤝', false, async () => { if (confirm('Envoyer une demande d’ami à ' + r.nom + ' ?')) await askFriend(r.uid, r.nom); });
   if (f.statut === 'accepte') { const tag = document.createElement('span'); tag.textContent = '👥'; tag.title = 'Ami'; tag.style.cssText = 'font-size:12px; color:var(--text-dim);'; return tag; }
   if (f.vers === currentUser.uid) return smallButton('✅', true, () => acceptFriend(f));
-  return smallButton('⏳', false, () => removeFriend(f)); // toucher pour annuler
+  return smallButton('⏳', false, async () => { if (confirm('Annuler votre demande d’ami à ' + r.nom + ' ?')) await removeFriend(f); }); // toucher pour annuler
 }
 
 function renderFriends() {
