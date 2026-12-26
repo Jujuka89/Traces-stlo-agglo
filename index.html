@@ -752,11 +752,11 @@
         </div>
         <div class="leaderboard-row" style="justify-content:space-around; text-align:center; margin-bottom:0; background:var(--surface); border:1px solid var(--line); border-left:3px solid var(--accent); border-radius:8px; padding:12px 14px;">
           <div>
-            <div style="font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:22px; color:var(--text);">🚵 <span id="stat-participants">--</span></div>
+            <div style="font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:22px; color:var(--text);">🚵 <span id="stat-participants">--</span><span id="today-participants" title="Depuis minuit" style="color:#2EBD6B; font-size:13px; margin-left:4px;"></span></div>
             <div style="font-size:12px; color:var(--text-dim);">participants</div>
           </div>
           <div>
-            <div style="font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:22px; color:var(--text);">🏁 <span id="stat-traces">--</span></div>
+            <div style="font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:22px; color:var(--text);">🏁 <span id="stat-traces">--</span><span id="today-traces" title="Depuis minuit" style="color:#2EBD6B; font-size:13px; margin-left:4px;"></span></div>
             <div style="font-size:12px; color:var(--text-dim);">tracés effectués</div>
           </div>
         </div>
@@ -2589,6 +2589,21 @@ function rankEvolution() {
   return null;
 }
 
+/* Gains du jour (depuis minuit) à côté des participants et des tracés ; rien s'il n'y en a pas */
+function renderTodayGains() {
+  const midnight = new Date().setHours(0, 0, 0, 0);
+  const first = {}; // première validation de chaque participant
+  let traces = 0;
+  rankHistory.filter(e => e.count).forEach(e => {
+    if (e.t >= midnight) traces++;
+    first[e.uid] = Math.min(first[e.uid] ?? Infinity, e.t);
+  });
+  const show = (id, n) => { document.getElementById(id).textContent = n ? '▲ ' + n : ''; };
+  show('today-participants', Object.values(first).filter(t => t >= midnight).length);
+  show('today-traces', traces);
+}
+setInterval(renderTodayGains, 60000); // remise à zéro à minuit
+
 function watchLeaderboard() {
   if (unsubLeaderboard) unsubLeaderboard();
   unsubLeaderboard = onSnapshot(collectionGroup(db, 'validations'), (snap) => {
@@ -2640,6 +2655,7 @@ function watchLeaderboard() {
     if (isAdmin() && adminView.style.display === 'block') renderAdminUsers();
     lastLeaderboardData = Object.values(counts);
     rankHistory = history;
+    renderTodayGains();
     renderTopParticipant();
     renderLeaderboard();
 
