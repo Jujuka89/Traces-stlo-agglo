@@ -2893,7 +2893,7 @@ function renderNews(items) {
   const al = (currentUser && window.vttAlertes) ? [window.vttAlertes.vire, window.vttAlertes.meteo].filter(Boolean) : [];
   const clean = al.concat(sigNewsItems(), departNewsItems()).filter(n => (n.title || n.body));
   if (!clean.length) { box.style.display = 'none'; track.innerHTML = ''; lastTickerKey = ''; return; }
-  const one = clean.map(n => (n.icon ? n.icon + ' ' : '') + '<b>' + escHtml(n.title) + '</b>' + (n.body ? ' ' + escHtml(n.body) : '')).join(' &nbsp;•&nbsp; ');
+  const one = clean.map(n => (n.icon ? n.icon + ' ' : '') + '<b' + (n.color ? ' style="color:' + n.color + '"' : '') + '>' + escHtml(n.title) + '</b>' + (n.body ? ' <span' + (n.color ? ' style="color:' + n.color + '"' : '') + '>' + escHtml(n.body) + '</span>' : '')).join(' &nbsp;•&nbsp; ');
   if (one === lastTickerKey) return; // rien de nouveau : on ne relance pas le défilement
   lastTickerKey = one;
   // le contenu est doublé pour une boucle sans coupure (l'animation défile de 50 %)
@@ -7346,7 +7346,7 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
     var box = document.getElementById('vigilance-banner');
     box.textContent = 'Vigilance météo indisponible ou pas à jour — ';
     var a = document.createElement('a'); a.href = 'https://vigilance.meteofrance.fr/fr/manche'; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'voir sur Météo-France';
-    box.appendChild(a); box.style.color = 'var(--text-dim)'; box.hidden = false;
+    box.appendChild(a); box.style.color = '#fff'; box.style.background = '#55575f'; box.hidden = false;
     window.vttAlertes = window.vttAlertes || {}; window.vttAlertes.meteo = null; window.dispatchEvent(new Event('vtt-alertes'));
   }
   function charger(){
@@ -7364,10 +7364,9 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
         var quand = par[n].t <= now ? '' : ' (à partir du ' + new Date(par[n].t).toLocaleString('fr-FR',{weekday:'long',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Paris'}) + ')';
         return (par[n].c < max ? COULEURS[par[n].c][2] + ' ' : '') + n + quand;
       }).join(' · ');
-      box.textContent = COULEURS[max][2] + ' Vigilance Météo-France dans la Manche : ' + txt + ' — ';
-      var a = document.createElement('a'); a.href = 'https://vigilance.meteofrance.fr/fr/manche'; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'détails';
-      box.appendChild(a); box.style.color = COULEURS[max][1]; box.hidden = false;
-      window.vttAlertes = window.vttAlertes || {}; window.vttAlertes.meteo = { title: COULEURS[max][2] + ' Vigilance météo', body: txt }; window.dispatchEvent(new Event('vtt-alertes'));
+      box.textContent = COULEURS[max][2] + ' Vigilance Météo-France dans la Manche : ' + txt;
+      box.style.color = '#fff'; box.style.background = COULEURS[max][1]; box.hidden = false;
+      window.vttAlertes = window.vttAlertes || {}; window.vttAlertes.meteo = { title: COULEURS[max][2] + ' Vigilance météo', body: txt, color: COULEURS[max][1] }; window.dispatchEvent(new Event('vtt-alertes'));
     }).catch(function(e){ console.warn('Vigilance indisponible', e); indispo(); });
   }
   charger(); setInterval(charger, 30*60*1000);
