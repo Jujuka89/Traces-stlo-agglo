@@ -3018,10 +3018,10 @@ document.getElementById('birth-save').addEventListener('click', async () => {
 
 // Maillots des leaders, inspirés du Tour de France (indépendants du tri choisi)
 const JERSEYS = [
-  { nom: 'Maillot jaune', fond: '#ffe100', cle: 'points', val: r => r.points + ' pts' },
-  { nom: 'Maillot vert', fond: '#009a44', cle: 'totalDist', val: r => r.totalDist.toFixed(1) + ' km' },
-  { nom: 'Maillot à pois', fond: 'url(#pois)', cle: 'totalGain', val: r => '+' + Math.round(r.totalGain) + ' m' },
-  { nom: 'Maillot blanc', fond: '#ffffff', cle: 'points', jeune: true, val: r => r.points + ' pts' }
+  { nom: 'Maillot jaune', titre: 'Points', fond: '#ffe100', cle: 'points', val: r => r.points + ' pts' },
+  { nom: 'Maillot vert', titre: 'Kilomètres', fond: '#009a44', cle: 'totalDist', val: r => r.totalDist.toFixed(1) + ' km' },
+  { nom: 'Maillot à pois', titre: 'Dénivelé', fond: 'url(#pois)', cle: 'totalGain', val: r => '+' + Math.round(r.totalGain) + ' m' },
+  { nom: 'Maillot blanc', titre: 'Meilleur jeune', fond: '#ffffff', cle: 'points', jeune: true, val: r => r.points + ' pts' }
 ];
 function jerseySvg(fond) {
   const corps = 'M24 7 C18 8 12 11 9 15 L2 33 L13 38 L18 27 C19 40 19 52 17 66 Q36 70 55 66 C53 52 53 40 54 27 L59 38 L70 33 L63 15 C60 11 54 8 48 7 Q36 15 24 7 Z';
@@ -3040,6 +3040,7 @@ function renderJerseys() {
     const porteur = r && r[j.cle] > 0;
     return '<div class="jersey-card">' + jerseySvg(j.fond) +
       '<div style="font-weight:700; font-size:13px;">' + j.nom + '</div>' +
+      '<div style="font-size:12px; color:var(--text-dim);">' + j.titre + '</div>' +
       '<div style="margin-top:6px; font-weight:600; font-size:14px;">' + (porteur ? escHtml(r.nom) : '—') + '</div>' +
       (porteur ? '<div style="font-size:12px; color:var(--text-dim);">' + j.val(r) + '</div>' : '') + '</div>';
   }).join('');
