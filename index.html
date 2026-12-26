@@ -1071,7 +1071,7 @@
       <div class="msg ok" id="photo-done-msg" style="display:none; margin-bottom:12px;">✓ Vous avez déjà validé avec une photo.</div>
       <img id="photo-preview" style="display:none; max-width:100%; border-radius:8px; margin-bottom:12px;">
       <div class="msg" id="validate-lock-msg" style="color:var(--text-dim); margin-bottom:10px;">🔒 Importez une photo ou une trace GPX reconnue à 90%, ou cochez la case ci-dessous, pour débloquer la validation.</div>
-      <label id="honor-box" style="display:flex; gap:8px; align-items:flex-start; font-size:13px; color:var(--text-dim); margin:2px 0 12px; cursor:pointer;"><input type="checkbox" id="honor-check" style="margin-top:3px;"><span>🤝 Pas de GPS ni de photo (avec le roadbook, par exemple) ? Je certifie sur l'honneur avoir réalisé ce parcours.</span></label>
+      <label id="honor-box" style="display:flex; gap:8px; align-items:flex-start; font-size:13px; color:var(--text-dim); margin:2px 0 12px; cursor:pointer;"><input type="checkbox" id="honor-check" style="margin-top:3px;"><span>👥 Pas de GPS ni de photo (avec le roadbook, par exemple) ? Je certifie sur l'honneur avoir réalisé ce parcours.</span></label>
       <button class="btn btn-green" id="validate-btn" disabled>J'ai validé mon parcours ✓</button>
       <div class="msg" id="validate-msg"></div>
 
@@ -1156,7 +1156,7 @@
         <li>🏘️ 65 communes à découvrir</li>
         <li>🚵 Un parcours VTT par commune</li>
         <li>🗺️ Des traces GPX accessibles directement depuis la carte</li>
-        <li>🤝 Un challenge ouvert à tous les amateurs de VTT</li>
+        <li>👥 Un challenge ouvert à tous les amateurs de VTT</li>
         <li>📸 Possibilité de partager ses sorties et de valider ses parcours réalisés</li>
       </ul>
       <h3 style="font-size:15px; color:var(--text); margin:20px 0 6px;">Comment participer au challenge VTT ?</h3>
@@ -1888,7 +1888,7 @@ function renderAdminParticipantModal() {
       const t = TRACES[e.traceId];
       const pts = POINTS_PARCOURS + (e.photo ? POINTS_PHOTO : 0) + (e.viaGpx ? POINTS_GPX : 0);
       const ph = safeUrl(e.photo, true);
-      const meta = [fmtShortDate(e.date && e.date.seconds, true), t ? t.stats.distance_km + ' km' : '', e.dureeSecondes ? formatDuration(e.dureeSecondes) : '', e.viaGpx ? '🛰️ GPX' : '', e.surHonneur ? '🤝 Sur l\'honneur' : '', pts + ' pts'].filter(Boolean).join(' · ');
+      const meta = [fmtShortDate(e.date && e.date.seconds, true), t ? t.stats.distance_km + ' km' : '', e.dureeSecondes ? formatDuration(e.dureeSecondes) : '', e.viaGpx ? '🛰️ GPX' : '', e.surHonneur ? '👥 Sur l\'honneur' : '', pts + ' pts'].filter(Boolean).join(' · ');
       return '<div class="apm-row">' +
         (ph ? '<img class="thumb" alt="" src="' + escHtml(ph) + '" data-full="' + escHtml(ph) + '">' : '<div class="thumb" style="background:var(--surface); display:flex; align-items:center; justify-content:center; color:var(--text-dim); cursor:default;">—</div>') +
         '<div class="apm-info"><div class="apm-name">' + escHtml(t ? t.name : e.traceId) + '</div><div class="apm-meta">' + escHtml(meta) + '</div></div>' +
@@ -2735,8 +2735,8 @@ const removeFriend = f => deleteDoc(doc(db, 'amis', f.id));
 function friendButton(r) {
   if (!currentUser || r.uid === currentUser.uid) return null;
   const f = myFriends.find(x => x.uids.includes(r.uid));
-  if (!f) return smallButton('🤝', false, async () => { if (confirm('Envoyer une demande d’ami à ' + r.nom + ' ?')) await askFriend(r.uid, r.nom); });
-  if (f.statut === 'accepte') { const tag = document.createElement('span'); tag.textContent = '👥'; tag.title = 'Ami'; tag.style.cssText = 'font-size:12px; color:var(--text-dim);'; return tag; }
+  if (!f) return smallButton('👥', false, async () => { if (confirm('Envoyer une demande d’ami à ' + r.nom + ' ?')) await askFriend(r.uid, r.nom); });
+  if (f.statut === 'accepte') { const tag = document.createElement('span'); tag.textContent = '💚'; tag.title = 'Ami'; tag.style.cssText = 'font-size:12px; color:var(--text-dim);'; return tag; }
   if (f.vers === currentUser.uid) return smallButton('✅', true, () => acceptFriend(f));
   return smallButton('⏳', false, async () => { if (confirm('Annuler votre demande d’ami à ' + r.nom + ' ?')) await removeFriend(f); }); // toucher pour annuler
 }
@@ -2765,7 +2765,7 @@ function renderFriends() {
     line(friendName(f) + (stats ? ' · ' + stats.points + ' pts · ' + stats.count + ' parcours' : ''),
       [smallButton('Retirer', false, async () => { if (await confirmRemoveFriend(friendName(f))) await removeFriend(f); })]);
   });
-  if (!list.children.length) list.innerHTML = '<div style="font-size:13px; color:var(--text-dim);">Pas encore d\'amis. Touchez 🤝 dans le classement.</div>';
+  if (!list.children.length) list.innerHTML = '<div style="font-size:13px; color:var(--text-dim);">Pas encore d\'amis. Touchez 👥 dans le classement.</div>';
 }
 const confirmRemoveFriend = async (nom) => confirm('Retirer ' + nom + ' de vos amis ?');
 
@@ -2806,7 +2806,7 @@ function renderLeaderboard() {
       '<div class="leaderboard-name">' + escHtml(r.nom) + evolutionBadge(evolution, r.uid) + '</div>' +
       primaryHtml;
     const friendBtn = friendButton(r);
-    if (friendBtn) { const t = { '🤝': 'Demander en ami', '⏳': 'Demande envoyée (toucher pour annuler)', '👥': 'Ami', '✅': 'Accepter la demande d’ami' }[friendBtn.textContent]; friendBtn.title = t; friendBtn.setAttribute('aria-label', t); }
+    if (friendBtn) { const t = { '👥': 'Demander en ami', '⏳': 'Demande envoyée (toucher pour annuler)', '💚': 'Ami', '✅': 'Accepter la demande d’ami' }[friendBtn.textContent]; friendBtn.title = t; friendBtn.setAttribute('aria-label', t); }
     if (friendBtn) { // juste derrière le nom, en plus petit
       Object.assign(friendBtn.style, { marginLeft: '6px', padding: '2px 6px', fontSize: '10px', verticalAlign: 'middle', display: 'inline-block' });
       row.querySelector('.leaderboard-name').appendChild(friendBtn);
