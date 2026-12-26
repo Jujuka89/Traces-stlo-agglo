@@ -2807,7 +2807,7 @@ function renderLeaderboard() {
       ? '<div class="leaderboard-count">' + r.points + ' pts</div>'
       : (leaderboardSortMode === 'km')
       ? '<div class="leaderboard-count">' + r.totalDist.toFixed(1) + ' km</div>'
-      : '<div class="leaderboard-count">' + r.count + ' parcours</div><div class="leaderboard-dist">' + r.totalDist.toFixed(1) + ' km</div>';
+      : '<div class="leaderboard-count">' + r.count + ' parcours</div>';
     row.innerHTML =
       '<div class="leaderboard-rank">' + rankLabel + '</div>' +
       '<div class="leaderboard-name">' + escHtml(r.nom) + evolutionBadge(evolution, r.uid) + '</div>' +
