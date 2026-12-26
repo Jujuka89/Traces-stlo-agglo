@@ -7560,7 +7560,7 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
         var quand = par[n].t <= now ? '' : ' (à partir du ' + new Date(par[n].t).toLocaleString('fr-FR',{weekday:'long',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Paris'}) + ')';
         return (par[n].c < max ? COULEURS[par[n].c][2] + ' ' : '') + n + quand;
       }).join(' · ');
-      box.textContent = COULEURS[max][2] + ' Vigilance Météo-France dans la Manche : ' + txt;
+      box.textContent = COULEURS[max][2] + ' Vigilance météo : ' + txt;
       box.style.color = '#111'; box.style.background = COULEURS[max][1]; box.hidden = false;
       window.vttAlertes = window.vttAlertes || {}; window.vttAlertes.meteo = { title: COULEURS[max][2] + ' Vigilance météo', body: txt, color: COULEURS[max][1] }; window.dispatchEvent(new Event('vtt-alertes'));
     }).catch(function(e){ console.warn('Vigilance indisponible', e); indispo(); });
