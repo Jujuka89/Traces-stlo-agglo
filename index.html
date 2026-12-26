@@ -764,7 +764,10 @@
           <div style="font-size:12px; color:var(--text-dim);">Effectué dans le bocage</div>
         </div>
         <div style="margin-top:8px; text-align:center; background:var(--surface); border:1px solid var(--line); border-left:3px solid var(--accent); border-radius:8px; padding:7px 10px;">
-          <div id="visit-odo" class="visit-odo" role="img" aria-label="Compteur de visites"></div>
+          <div style="display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:6px;">
+            <div id="visit-odo" class="visit-odo" role="img" aria-label="Compteur de visites"></div>
+            <span id="visit-today" title="Visites aujourd'hui" style="color:#2EBD6B; font-weight:700; font-size:14px;"></span>
+          </div>
           <div style="font-size:12px; color:var(--text-dim); margin-top:2px;">Visites</div>
         </div>
 
@@ -3003,6 +3006,7 @@ function bumpVisitCounter() {
       localStorage.setItem(VISIT_KEY, String(now));
     } catch (e) { /* stockage indisponible : on compte quand même, une fois par chargement */ }
     setDoc(doc(db, 'stats', 'site'), { visits: increment(1) }, { merge: true }).catch(() => {});
+    setDoc(doc(db, 'stats', visitDayId()), { visits: increment(1) }, { merge: true }).catch(() => {}); // compteur du jour
   } catch (e) { /* ignoré */ }
 }
 
@@ -3032,8 +3036,25 @@ function showVisitOdometer(n) {
   }), 300);
 }
 
+// Visites du jour : un document par jour, le compteur repart donc de zéro à minuit
+function visitDayId() {
+  const d = new Date(), two = n => String(n).padStart(2, '0');
+  return 'jour_' + d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate());
+}
+let unsubDayStats = null, watchedDay = '';
+function watchDayStats() {
+  if (unsubDayStats) unsubDayStats();
+  watchedDay = visitDayId();
+  unsubDayStats = onSnapshot(doc(db, 'stats', watchedDay), (snap) => {
+    const n = snap.exists() ? Number(snap.data().visits) || 0 : 0;
+    document.getElementById('visit-today').textContent = '+' + n;
+  }, () => { /* erreur de lecture ignorée */ });
+}
+setInterval(() => { if (watchedDay && watchedDay !== visitDayId()) watchDayStats(); }, 60000); // passage de minuit
+
 function watchSiteStats() {
   try {
+    watchDayStats();
     if (unsubSiteStats) unsubSiteStats();
     unsubSiteStats = onSnapshot(doc(db, 'stats', 'site'), (snap) => {
       try {
