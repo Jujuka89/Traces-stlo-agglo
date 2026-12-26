@@ -667,7 +667,7 @@
               <div class="hero-stat-box"><div class="hv"><span id="hero-count">0</span></div><div class="hl">Parcours effectués</div></div>
               <div class="hero-stat-box"><div class="hv" id="hero-points">0</div><div class="hl">Points</div></div>
               <div class="hero-stat-box"><div class="hv" id="hero-rank">--</div><div class="hl" id="hero-rank-label">Classement</div></div>
-              <a href="#" class="hero-stat-box hero-profile" id="hero-profile-link"><div class="hv">👤</div><div class="hl">Mon profil →</div></a>
+              <a href="#" class="hero-stat-box hero-profile" id="hero-profile-link"><div class="hv">👤</div><div class="hl">Mon profil →</div><span id="friend-badge" class="reply-badge" style="display:none;"></span></a>
             </div>
             <div class="news-ticker" id="news-ticker" style="display:none;" title="Actualités">
               <span class="news-ticker-label">📣</span>
@@ -821,6 +821,11 @@
     <button class="back-btn" id="back-to-leaderboard">← Retour</button>
     <div class="page-title" style="margin-top:16px;" id="participant-name">Mon profil</div>
     <div class="page-sub">Vos statistiques personnelles — visibles par vous uniquement.</div>
+
+    <div id="friends-box" style="display:none; margin-bottom:18px;">
+      <div class="section-title">👥 Mes amis</div>
+      <div id="friends-list"></div>
+    </div>
 
     <div class="stats-grid" id="participant-stats"></div>
     <div class="stat-card" id="participant-level-estimate" style="display:none; margin-top:12px; text-align:left;"></div>
@@ -2669,7 +2674,7 @@ function renderRecentActivity(entries) {
     const traceName = trace ? trace.name : e.traceId;
     const dateStr = new Date(e.seconds * 1000).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' });
     return '<div class="activity-row">' +
-      '<span class="activity-name">' + e.nom + '</span> a réalisé <span class="activity-trace">' + traceName + '</span>' +
+      '<span class="activity-name">' + escHtml(e.nom) + '</span> a réalisé <span class="activity-trace">' + traceName + '</span>' +
       '<span class="activity-date">' + dateStr + '</span>' +
     '</div>';
   }).join('');
@@ -2680,6 +2685,84 @@ function evolutionBadge(evolution, uid) {
   const d = evolution.get(uid) || 0;
   const color = d > 0 ? '#2EBD6B' : d < 0 ? '#FF4D42' : 'var(--text-dim)';
   return ' <span style="color:' + color + '; font-size:12px; font-weight:700; white-space:nowrap;">' + (d > 0 ? '▲ ' + d : d < 0 ? '▼ ' + (-d) : '=') + '</span>';
+}
+
+/* ---------- AMIS : une demande, puis l'autre personne accepte ou refuse ---------- */
+let myFriends = []; // documents « amis » où je figure
+let unsubFriends = null;
+const friendId = (a, b) => [a, b].sort().join('_');
+const friendOf = f => f.uids.find(u => u !== currentUser.uid);
+const friendName = f => participantsIndex[friendOf(f)]?.nom || (f.de === currentUser.uid ? f.versNom : f.deNom) || 'Anonyme';
+
+function smallButton(label, main, action) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'btn ' + (main ? 'btn-primary' : 'btn-outline');
+  b.style.cssText = 'width:auto; margin:0; padding:5px 10px; font-size:12px; cursor:pointer;';
+  b.textContent = label;
+  b.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    b.disabled = true;
+    try { await action(); } catch (err) { alert('Action impossible : ' + (err.code || err.message)); }
+    b.disabled = false;
+  });
+  return b;
+}
+const askFriend = (uid, nom) => setDoc(doc(db, 'amis', friendId(currentUser.uid, uid)), {
+  uids: [currentUser.uid, uid].sort(), de: currentUser.uid, vers: uid,
+  deNom: participantsIndex[currentUser.uid]?.nom || currentUser.displayName || 'Anonyme', versNom: nom,
+  statut: 'attente', date: serverTimestamp()
+});
+const acceptFriend = f => updateDoc(doc(db, 'amis', f.id), { statut: 'accepte' });
+const removeFriend = f => deleteDoc(doc(db, 'amis', f.id));
+
+function friendButton(r) {
+  if (!currentUser || r.uid === currentUser.uid) return null;
+  const f = myFriends.find(x => x.uids.includes(r.uid));
+  if (!f) return smallButton('➕ Ami', false, () => askFriend(r.uid, r.nom));
+  if (f.statut === 'accepte') { const tag = document.createElement('span'); tag.textContent = '👥 Ami'; tag.style.cssText = 'font-size:12px; color:var(--text-dim);'; return tag; }
+  if (f.vers === currentUser.uid) return smallButton('✅ Accepter', true, () => acceptFriend(f));
+  return smallButton('⏳ Demande envoyée ✕', false, () => removeFriend(f)); // toucher pour annuler
+}
+
+function renderFriends() {
+  const incoming = myFriends.filter(f => f.statut === 'attente' && f.vers === currentUser?.uid);
+  const badge = document.getElementById('friend-badge');
+  badge.textContent = incoming.length;
+  badge.style.display = incoming.length ? 'block' : 'none';
+  const list = document.getElementById('friends-list');
+  list.innerHTML = '';
+  if (!currentUser) return;
+  const line = (text, buttons) => {
+    const row = document.createElement('div');
+    row.className = 'leaderboard-row';
+    const name = document.createElement('div');
+    name.className = 'leaderboard-name';
+    name.textContent = text;
+    row.append(name, ...buttons);
+    list.appendChild(row);
+  };
+  incoming.forEach(f => line('🔔 ' + friendName(f) + ' veut être votre ami',
+    [smallButton('✅ Accepter', true, () => acceptFriend(f)), smallButton('Refuser', false, () => removeFriend(f))]));
+  myFriends.filter(f => f.statut === 'accepte').sort((a, b) => friendName(a).localeCompare(friendName(b), 'fr')).forEach(f => {
+    const stats = lastLeaderboardData.find(r => r.uid === friendOf(f));
+    line(friendName(f) + (stats ? ' · ' + stats.points + ' pts · ' + stats.count + ' parcours' : ''),
+      [smallButton('Retirer', false, async () => { if (await confirmRemoveFriend(friendName(f))) await removeFriend(f); })]);
+  });
+  if (!list.children.length) list.innerHTML = '<div style="font-size:13px; color:var(--text-dim);">Pas encore d\'amis. Touchez « ➕ Ami » dans le classement.</div>';
+}
+const confirmRemoveFriend = async (nom) => confirm('Retirer ' + nom + ' de vos amis ?');
+
+function watchFriends(user) {
+  if (unsubFriends) { unsubFriends(); unsubFriends = null; }
+  myFriends = [];
+  renderFriends();
+  if (!user) return;
+  unsubFriends = onSnapshot(query(collection(db, 'amis'), where('uids', 'array-contains', user.uid)), (snap) => {
+    myFriends = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    renderFriends();
+    if (lastLeaderboardData.length) renderLeaderboard();
+  }, (e) => console.error(e));
 }
 
 function renderLeaderboard() {
@@ -2704,8 +2787,10 @@ function renderLeaderboard() {
       : '<div class="leaderboard-count">' + r.count + ' parcours</div><div class="leaderboard-dist">' + r.totalDist.toFixed(1) + ' km</div>';
     row.innerHTML =
       '<div class="leaderboard-rank">' + rankLabel + '</div>' +
-      '<div class="leaderboard-name">' + r.nom + evolutionBadge(evolution, r.uid) + '</div>' +
+      '<div class="leaderboard-name">' + escHtml(r.nom) + evolutionBadge(evolution, r.uid) + '</div>' +
       primaryHtml;
+    const friendBtn = friendButton(r);
+    if (friendBtn) row.appendChild(friendBtn);
     list.appendChild(row);
   });
 }
@@ -4590,6 +4675,8 @@ function openParticipant(uid) {
   if (!p) return;
 
   document.getElementById('participant-name').textContent = p.nom;
+  document.getElementById('friends-box').style.display = (currentUser && uid === currentUser.uid) ? '' : 'none';
+  renderFriends();
 
   let totalDist = 0, totalGain = 0, totalDuration = 0;
   let photoCount = 0, gpxCount = 0;
@@ -6538,7 +6625,7 @@ onAuthStateChanged(auth, async (user) => {
     return;
   }
   gateView.classList.remove('verify-mode');
-  watchMyRemarks(user); if (lastLeaderboardData.length) renderLeaderboard(); // met à jour ma ligne du classement
+  watchMyRemarks(user); watchFriends(user); if (lastLeaderboardData.length) renderLeaderboard(); // met à jour ma ligne du classement
   // Premier accès via Google / Facebook : compte tout juste créé (date de création = date de connexion)
   const socialNew = !!(user && socialPending && !justSignedUp && user.metadata && user.metadata.creationTime === user.metadata.lastSignInTime);
   if (socialNew) justSignedUp = true;
