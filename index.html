@@ -2342,13 +2342,12 @@ function renderHomeNextEvent(e) {
   delete box.dataset.empty; box.style.cursor = 'pointer'; box.title = 'Voir tous les événements';
   const jour = e._d.getDate();
   const mois = e._d.toLocaleDateString('fr-FR', { month: 'short' }).replace('.', '');
-  const annee = e._d.getFullYear();
   const meta = [e.heure ? '🕘 ' + escHtml(e.heure) : '', e.lieu ? '📍 ' + escHtml(e.lieu) : '', e.niveau ? escHtml(levelText(e.niveau)) : ''].filter(Boolean).join(' · ');
-  box.innerHTML = '<div class="event-card" style="margin-bottom:0;">' +
-    '<div class="event-date"><div class="d">' + jour + '</div><div class="m">' + escHtml(mois) + '</div><div class="y">' + annee + '</div></div>' +
-    '<div class="event-body"><div class="event-title">' + escHtml(e.titre) + '</div>' +
-    (meta ? '<div class="event-meta">' + meta + '</div>' : '') +
-    (e.description ? '<div class="event-desc">' + escHtml(e.description) + '</div>' : '') +
+  // Même présentation compacte que les départs proposés
+  box.innerHTML = '<div class="event-card" style="margin-bottom:0; padding:8px 12px; gap:10px; align-items:center;">' +
+    '<div class="event-date" style="width:46px; padding:5px 0; align-self:center;"><div class="d" style="font-size:18px;">' + jour + '</div><div class="m" style="margin-top:2px;">' + escHtml(mois) + '</div></div>' +
+    '<div class="event-body"><div class="event-title" style="font-size:14px; margin-bottom:2px;">' + escHtml(e.titre) + '</div>' +
+    (meta ? '<div class="event-meta" style="margin-bottom:0;">' + meta + '</div>' : '') +
     '</div></div>';
 }
 function renderHomeDeparts(list) {
