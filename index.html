@@ -391,6 +391,14 @@
   #map { width: 100%; height: 300px; display: block; filter: saturate(0.9) brightness(0.95); }
 
   #leaderboard-view { display: none; }
+  #leaderboard-jerseys { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 18px; align-content: start; }
+  #leaderboard-jerseys:empty, body.is-visitor #leaderboard-jerseys { display: none; }
+  .jersey-card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px; text-align: center; min-width: 0; overflow-wrap: anywhere; color: var(--text); }
+  @media (min-width: 900px) {
+    #leaderboard-view .content { max-width: 920px; display: flex; align-items: flex-start; gap: 20px; }
+    #leaderboard-view .lb-main { flex: 1; min-width: 0; }
+    #leaderboard-jerseys { width: 220px; flex: none; grid-template-columns: 1fr; margin-top: 20px; }
+  }
   #leaderboard-view.has-header .content { padding-top: calc(var(--header-h, 126px) + 10px); padding-bottom: 70px; }
 
   #participant-view { display: none; }
@@ -799,6 +807,7 @@
 
 <div id="leaderboard-view">
   <div class="content">
+    <div class="lb-main">
     <div class="page-title" style="margin-top:20px;">Classement</div>
     <div class="visitor-only visitor-lock"><div class="vl-icon" aria-hidden="true"><svg viewBox="0 0 64 64" width="84" height="84" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M21 28V21a11 11 0 0 1 22 0v7" stroke="rgba(235,237,242,0.7)" stroke-width="3.5"/><rect x="12" y="28" width="40" height="28" rx="8" fill="rgba(235,237,242,0.14)" stroke="rgba(235,237,242,0.7)" stroke-width="3.5"/><circle cx="32" cy="41" r="3.6" fill="rgba(235,237,242,0.75)" stroke="none"/><path d="M32 44v5" stroke="rgba(235,237,242,0.75)" stroke-width="3.2"/></svg></div><div class="vl-text">Inscrivez-vous pour voir le classement</div></div>
     <div class="page-sub">Choisissez comment classer les participants.</div>
@@ -812,6 +821,8 @@
       20 pts par parcours validé · +2 pts si photo envoyée · +5 pts si trace GPX envoyée
     </div>
     <div id="leaderboard-list"><div style="color:var(--moss);">Chargement…</div></div>
+    </div>
+    <aside id="leaderboard-jerseys" aria-label="Maillots des leaders"></aside>
   </div>
 </div>
 
@@ -2931,7 +2942,38 @@ function watchFriends(user) {
   }, (e) => console.error(e));
 }
 
+// Maillots des leaders, inspirés du Tour de France (indépendants du tri choisi)
+const JERSEYS = [
+  { nom: 'Maillot jaune', fond: '#ffe100', titre: 'Points', cle: 'points', val: r => r.points + ' pts' },
+  { nom: 'Maillot vert', fond: '#009a44', titre: 'Kilomètres', cle: 'totalDist', val: r => r.totalDist.toFixed(1) + ' km' },
+  { nom: 'Maillot à pois', fond: 'url(#pois)', titre: 'Dénivelé', cle: 'totalGain', val: r => '+' + Math.round(r.totalGain) + ' m' },
+  { nom: 'Maillot blanc', fond: '#ffffff', titre: 'Parcours effectués', cle: 'count', val: r => r.count + ' parcours' }
+];
+function jerseySvg(fond) {
+  const corps = 'M24 7 C18 8 12 11 9 15 L2 33 L13 38 L18 27 C19 40 19 52 17 66 Q36 70 55 66 C53 52 53 40 54 27 L59 38 L70 33 L63 15 C60 11 54 8 48 7 Q36 15 24 7 Z';
+  return '<svg viewBox="0 0 72 72" width="76" height="76" aria-hidden="true">' +
+    (fond === 'url(#pois)' ? '<defs><pattern id="pois" width="13" height="13" patternUnits="userSpaceOnUse"><rect width="13" height="13" fill="#fff"/><circle cx="3.5" cy="3.5" r="3.2" fill="#e30613"/><circle cx="10" cy="10" r="3.2" fill="#e30613"/></pattern></defs>' : '') +
+    '<path d="' + corps + '" fill="' + fond + '" stroke="#555" stroke-width="1.2" stroke-linejoin="round"/>' +
+    '<path d="M24 7 Q36 15 48 7 L46 4.5 Q36 10 26 4.5 Z" fill="' + fond + '" stroke="#555" stroke-width="1.2" stroke-linejoin="round"/>' + // col
+    '<path d="M36 11 V38" stroke="#555" stroke-width="1.2"/><path d="M36 38 v4" stroke="#555" stroke-width="3" stroke-linecap="round"/>' + // fermeture éclair
+    '<path d="M3.5 29.5 L14.5 34.5 M68.5 29.5 L57.5 34.5 M17.5 61.5 Q36 65.5 54.5 61.5 M24 9 L18 27 M48 9 L54 27" fill="none" stroke="rgba(0,0,0,0.35)" stroke-width="1"/></svg>'; // manches, bas, coutures
+}
+function renderJerseys() {
+  const box = document.getElementById('leaderboard-jerseys');
+  if (!lastLeaderboardData.length) { box.innerHTML = ''; return; }
+  box.innerHTML = JERSEYS.map(j => {
+    const r = [...lastLeaderboardData].sort((a, b) => (b[j.cle] - a[j.cle]) || (b.totalDist - a.totalDist))[0];
+    const porteur = r && r[j.cle] > 0;
+    return '<div class="jersey-card">' + jerseySvg(j.fond) +
+      '<div style="font-weight:700; font-size:13px;">' + j.nom + '</div>' +
+      '<div style="font-size:12px; color:var(--text-dim);">' + j.titre + '</div>' +
+      '<div style="margin-top:6px; font-weight:600; font-size:14px;">' + (porteur ? escHtml(r.nom) : '—') + '</div>' +
+      (porteur ? '<div style="font-size:12px; color:var(--text-dim);">' + j.val(r) + '</div>' : '') + '</div>';
+  }).join('');
+}
+
 function renderLeaderboard() {
+  renderJerseys();
   const list = document.getElementById('leaderboard-list');
   const legend = document.getElementById('leaderboard-points-legend');
   if (legend) legend.style.display = (leaderboardSortMode === 'points') ? 'block' : 'none';
