@@ -2737,7 +2737,7 @@ const removeFriend = f => deleteDoc(doc(db, 'amis', f.id));
 function friendButton(r) {
   if (!currentUser || r.uid === currentUser.uid) return null;
   const f = myFriends.find(x => x.uids.includes(r.uid));
-  if (!f) return smallButton('👥', false, async () => { if (confirm('Envoyer une demande d’ami à ' + r.nom + ' ?')) await askFriend(r.uid, r.nom); });
+  if (!f) return smallButton('+👥', false, async () => { if (confirm('Envoyer une demande d’ami à ' + r.nom + ' ?')) await askFriend(r.uid, r.nom); });
   if (f.statut === 'accepte') { const tag = document.createElement('span'); tag.textContent = '💚'; tag.title = 'Ami'; tag.style.cssText = 'font-size:12px; color:var(--text-dim);'; return tag; }
   if (f.vers === currentUser.uid) return smallButton('✅', true, () => acceptFriend(f));
   return smallButton('⏳', false, async () => { if (confirm('Annuler votre demande d’ami à ' + r.nom + ' ?')) await removeFriend(f); }); // toucher pour annuler
@@ -2767,7 +2767,7 @@ function renderFriends() {
     line(friendName(f) + (stats ? ' · ' + stats.points + ' pts · ' + stats.count + ' parcours' : ''),
       [smallButton('Retirer', false, async () => { if (await confirmRemoveFriend(friendName(f))) await removeFriend(f); })]);
   });
-  if (!list.children.length) list.innerHTML = '<div style="font-size:13px; color:var(--text-dim);">Pas encore d\'amis. Touchez 👥 dans le classement.</div>';
+  if (!list.children.length) list.innerHTML = '<div style="font-size:13px; color:var(--text-dim);">Pas encore d\'amis. Touchez +👥 dans le classement.</div>';
 }
 const confirmRemoveFriend = async (nom) => confirm('Retirer ' + nom + ' de vos amis ?');
 
@@ -2808,7 +2808,7 @@ function renderLeaderboard() {
       '<div class="leaderboard-name">' + escHtml(r.nom) + evolutionBadge(evolution, r.uid) + '</div>' +
       primaryHtml;
     const friendBtn = friendButton(r);
-    if (friendBtn) { const t = { '👥': 'Demander en ami', '⏳': 'Demande envoyée (toucher pour annuler)', '💚': 'Ami', '✅': 'Accepter la demande d’ami' }[friendBtn.textContent]; friendBtn.title = t; friendBtn.setAttribute('aria-label', t); }
+    if (friendBtn) { const t = { '+👥': 'Demander en ami', '⏳': 'Demande envoyée (toucher pour annuler)', '💚': 'Ami', '✅': 'Accepter la demande d’ami' }[friendBtn.textContent]; friendBtn.title = t; friendBtn.setAttribute('aria-label', t); }
     if (friendBtn) { // juste derrière le nom, en plus petit
       Object.assign(friendBtn.style, { marginLeft: '6px', padding: '2px 6px', fontSize: '10px', verticalAlign: 'middle', display: 'inline-block' });
       row.querySelector('.leaderboard-name').appendChild(friendBtn);
