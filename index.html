@@ -832,15 +832,6 @@
       <div class="section-title">👥 Mes amis</div>
       <div id="friends-list"></div>
       <div id="amis-idees"></div>
-      <div id="amis-form" style="display:none; margin:10px 0; padding:12px; border:1px solid var(--line); border-radius:10px; background:var(--surface-2);">
-        <div id="amis-form-titre" style="font-weight:700; margin-bottom:8px;"></div>
-        <label>Date <input type="date" id="amis-date"></label>
-        <label style="margin-left:8px;">Heure <input type="time" id="amis-heure"></label>
-        <input type="text" id="amis-lieu" maxlength="120" placeholder="Lieu de rendez-vous (facultatif)" style="display:block; width:100%; box-sizing:border-box; margin:8px 0;">
-        <div id="amis-choix" style="margin-bottom:8px;"></div>
-        <button type="button" class="btn btn-primary" id="amis-envoyer" style="width:auto; padding:8px 14px;">Proposer</button>
-        <button type="button" class="btn btn-outline" id="amis-annuler" style="width:auto; padding:8px 14px;">Fermer</button>
-      </div>
       <div id="amis-departs"></div>
     </div>
 
@@ -1112,9 +1103,9 @@
 
 <div id="depart-modal" style="display:none; position:fixed; inset:0; background:rgba(8,9,11,0.9); z-index:3650; align-items:center; justify-content:center; padding:20px; box-sizing:border-box;">
   <div style="background:var(--surface); border:1px solid var(--accent); border-radius:16px; padding:26px; max-width:400px; width:100%; max-height:88vh; overflow-y:auto; box-shadow:0 20px 50px rgba(0,0,0,0.5);">
-    <div style="font-family:'Space Grotesk',sans-serif; font-size:20px; font-weight:700; margin-bottom:4px; color:var(--text);">📅 Proposer un départ</div>
+    <div style="font-family:'Space Grotesk',sans-serif; font-size:20px; font-weight:700; margin-bottom:4px; color:var(--text);"><span id="depart-titre">📅 Proposer un départ</span></div>
     <div id="depart-trace" style="font-size:13px; color:var(--accent); font-weight:600; margin-bottom:6px;"></div>
-    <div style="font-size:13px; color:var(--text-dim); margin-bottom:16px; line-height:1.5;">Proposez une sortie collective sur ce parcours et indiquez votre niveau, pour que les autres voient si la sortie leur convient. Elle sera publiée tout de suite dans les Événements.</div>
+    <div id="depart-intro" style="font-size:13px; color:var(--text-dim); margin-bottom:16px; line-height:1.5;">Proposez une sortie collective sur ce parcours et indiquez votre niveau, pour que les autres voient si la sortie leur convient. Elle sera publiée tout de suite dans les Événements.</div>
     <div class="ev-row">
       <div><label class="ev-label" for="depart-date">Date *</label><input type="date" id="depart-date"></div>
       <div><label class="ev-label" for="depart-time">Heure *</label><input type="time" id="depart-time"></div>
@@ -1128,6 +1119,7 @@
     </div>
     <label class="ev-label" for="depart-note">Lieu de rendez-vous, précisions (facultatif)</label>
     <input type="text" id="depart-note" maxlength="200" placeholder="Ex : parking de la mairie, niveau tranquille">
+    <div id="depart-amis" style="display:none; margin:10px 0; font-size:14px; color:var(--text);"></div>
     <div style="display:flex; gap:8px; margin-top:6px;">
       <button class="btn btn-grey" id="depart-cancel" type="button" style="flex:1;">Annuler</button>
       <button class="btn btn-primary" id="depart-send" type="button" style="flex:1;">Publier</button>
@@ -2760,7 +2752,6 @@ function friendButton(r) {
 /* ---------- DÉPARTS ENTRE AMIS : collection « departsAmis », visible uniquement par les invités ---------- */
 let departsAmis = [];
 let unsubDepartsAmis = null;
-let amisTraceId = null;
 const amisAcceptes = () => myFriends.filter(f => f.statut === 'accepte');
 const amiAFait = (uid, traceId) => (participantsIndex[uid]?.entries || []).some(e => e.traceId === traceId);
 function departsAmisAVenir() {
@@ -2770,7 +2761,6 @@ function departsAmisAVenir() {
 function watchDepartsAmis(user) {
   if (unsubDepartsAmis) { unsubDepartsAmis(); unsubDepartsAmis = null; }
   departsAmis = [];
-  document.getElementById('amis-form').style.display = 'none';
   renderDepartsAmis();
   if (!user) return;
   unsubDepartsAmis = onSnapshot(query(collection(db, 'departsAmis'), where('invites', 'array-contains', user.uid)), snap => {
@@ -2802,7 +2792,7 @@ function renderDepartsAmis() {
     const jour = new Date(d.date + 'T00:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
     const noms = d.participants.map(u => escHtml(d.noms[u] || 'Anonyme')).join(', ');
     return '<div class="event-card" style="margin-bottom:6px;"><div class="event-body"><div class="event-title">' + escHtml(TRACES[d.traceId]?.name || 'Parcours') + '</div>' +
-      '<div class="event-meta">' + escHtml(jour) + ' à ' + escHtml(d.heure) + (d.lieu ? ' · 📍 ' + escHtml(d.lieu) : '') + '</div>' +
+      '<div class="event-meta">' + escHtml(jour) + ' à ' + escHtml(d.heure) + (d.lieu ? ' · 📍 ' + escHtml(d.lieu) : '') + (d.niveau ? ' · ' + escHtml(levelText(d.niveau)) : '') + '</div>' +
       '<div class="event-desc">Proposé par ' + escHtml(d.noms[d.par] || 'Anonyme') + ' · 👥 ' + noms + '</div>' +
       (d.par === currentUser.uid
         ? '<button type="button" class="btn btn-outline" data-suppr="' + escHtml(d.id) + '" style="width:auto; padding:6px 12px; font-size:13px;">🗑 Annuler mon départ</button>'
@@ -2813,31 +2803,9 @@ function renderDepartsAmis() {
 document.getElementById('friends-box').addEventListener('click', async ev => {
   const b = ev.target.closest('button');
   if (!b || !currentUser) return;
-  const form = document.getElementById('amis-form');
   try {
     if (b.dataset.proposer) {
-      amisTraceId = b.dataset.proposer;
-      document.getElementById('amis-form-titre').textContent = TRACES[amisTraceId].name;
-      document.getElementById('amis-date').min = new Date().toLocaleDateString('fr-CA');
-      document.getElementById('amis-choix').innerHTML = amisAcceptes().map(f =>
-        '<label style="display:block;"><input type="checkbox" value="' + escHtml(friendOf(f)) + '"' + (amiAFait(friendOf(f), amisTraceId) ? '' : ' checked') + '> ' + escHtml(friendName(f)) + '</label>').join('');
-      form.style.display = 'block';
-      form.scrollIntoView({ block: 'nearest' });
-    } else if (b.id === 'amis-annuler') {
-      form.style.display = 'none';
-    } else if (b.id === 'amis-envoyer') {
-      const date = document.getElementById('amis-date').value, heure = document.getElementById('amis-heure').value;
-      const uids = [...document.querySelectorAll('#amis-choix input:checked')].map(i => i.value);
-      if (!date || !heure || !uids.length) { alert('Choisissez une date, une heure et au moins un ami.'); return; }
-      if (new Date(date + 'T' + heure) < new Date()) { alert('Ce départ est dans le passé.'); return; }
-      const moi = currentUser.uid, noms = { [moi]: currentUser.displayName || currentUser.email || 'Anonyme' };
-      amisAcceptes().filter(f => uids.includes(friendOf(f))).forEach(f => { noms[friendOf(f)] = friendName(f); });
-      b.disabled = true;
-      await setDoc(doc(collection(db, 'departsAmis')), {
-        traceId: amisTraceId, date, heure, lieu: document.getElementById('amis-lieu').value.trim(),
-        par: moi, invites: [moi, ...uids], participants: [moi], noms, creeLe: serverTimestamp()
-      });
-      form.style.display = 'none';
+      ouvrirDepart(b.dataset.proposer, true);
     } else if (b.dataset.venir) {
       const d = departsAmis.find(x => x.id === b.dataset.venir);
       if (d) await updateDoc(doc(db, 'departsAmis', d.id), { participants: d.participants.includes(currentUser.uid) ? arrayRemove(currentUser.uid) : arrayUnion(currentUser.uid) });
@@ -6236,6 +6204,8 @@ document.getElementById('roadbook-btn').addEventListener('click', openRoadbook);
    Le départ est publié directement dans la collection « evenements » (pas de validation) ; l'admin peut le retirer. */
 const departModal = document.getElementById('depart-modal');
 const departStatus = document.getElementById('depart-status');
+let departModalTraceId = null, departPourAmis = false;
+const departIntroPublic = document.getElementById('depart-intro').textContent;
 function closeDepartModal() { departModal.style.display = 'none'; }
 const departLevelSel = document.getElementById('depart-level');
 function fillDepartLevels() {
@@ -6268,10 +6238,10 @@ function fillDepartParkings(trace) {
   sel.innerHTML = departParkings.map((x, i) => '<option value="' + i + '">' + escHtml(parkingTitle(x.pk)) + ' (' + (x.d < 1000 ? Math.round(x.d / 10) * 10 + ' m' : (x.d / 1000).toFixed(1) + ' km') + ' du départ)</option>').join('') + '<option value="-1">Pas de parking précis</option>';
   sel.value = departParkings.length ? '0' : '-1';
 }
-document.getElementById('propose-depart-btn').addEventListener('click', () => {
+function ouvrirDepart(traceId, pourAmis) {
   if (!currentUser) { showGate(); return; }
-  if (isPaused(currentTraceId)) { alert('⏸ Ce parcours est temporairement en pause : on ne peut pas proposer de départ.'); return; }
-  const trace = TRACES[currentTraceId];
+  if (isPaused(traceId)) { alert('⏸ Ce parcours est temporairement en pause : on ne peut pas proposer de départ.'); return; }
+  const trace = TRACES[traceId];
   if (!trace) return;
   document.getElementById('depart-trace').textContent = trace.name + ' · ' + trace.stats.distance_km + ' km';
   const d = document.getElementById('depart-date');
@@ -6282,13 +6252,21 @@ document.getElementById('propose-depart-btn').addEventListener('click', () => {
   fillDepartLevels();
   departStatus.textContent = '';
   document.getElementById('depart-send').disabled = false;
+  departModalTraceId = traceId; departPourAmis = pourAmis;
+  document.getElementById('depart-titre').textContent = pourAmis ? '👥 Proposer un départ entre amis' : '📅 Proposer un départ';
+  document.getElementById('depart-intro').textContent = pourAmis ? 'Seuls les amis cochés verront ce départ et pourront s’y inscrire.' : departIntroPublic;
+  const choix = document.getElementById('depart-amis');
+  choix.style.display = pourAmis ? 'block' : 'none';
+  choix.innerHTML = pourAmis ? '<div class="ev-label">Amis invités *</div>' + amisAcceptes().map(f =>
+    '<label style="display:block; margin:4px 0;"><input type="checkbox" style="width:auto; margin-right:8px;" value="' + escHtml(friendOf(f)) + '"' + (amiAFait(friendOf(f), traceId) ? '' : ' checked') + '>' + escHtml(friendName(f)) + '</label>').join('') : '';
   departModal.style.display = 'flex';
-});
+}
+document.getElementById('propose-depart-btn').addEventListener('click', () => ouvrirDepart(currentTraceId, false));
 document.getElementById('depart-cancel').addEventListener('click', closeDepartModal);
 departModal.addEventListener('click', (e) => { if (e.target === departModal) closeDepartModal(); });
 document.getElementById('depart-send').addEventListener('click', async () => {
   const btn = document.getElementById('depart-send');
-  const trace = TRACES[currentTraceId];
+  const trace = TRACES[departModalTraceId];
   if (!currentUser || !trace) return;
   const date = document.getElementById('depart-date').value;
   const heure = document.getElementById('depart-time').value;
@@ -6297,9 +6275,22 @@ document.getElementById('depart-send').addEventListener('click', async () => {
   const pkIdx = parseInt(document.getElementById('depart-parking').value, 10);
   const parkingNom = (document.getElementById('depart-parking-wrap').style.display !== 'none' && pkIdx >= 0 && departParkings[pkIdx]) ? parkingTitle(departParkings[pkIdx].pk) : '';
   if (!date || !heure || !niveau) { departStatus.className = 'msg err'; departStatus.textContent = 'La date, l\'heure et votre niveau sont obligatoires.'; return; }
+  const invites = [...document.querySelectorAll('#depart-amis input:checked')].map(i => i.value);
+  if (departPourAmis && !invites.length) { departStatus.className = 'msg err'; departStatus.textContent = 'Cochez au moins un ami.'; return; }
   departStatus.className = 'msg'; departStatus.textContent = 'Envoi…';
   btn.disabled = true;
   try {
+    if (departPourAmis) {
+      const moi = currentUser.uid, noms = { [moi]: currentUser.displayName || currentUser.email || 'Anonyme' };
+      amisAcceptes().filter(f => invites.includes(friendOf(f))).forEach(f => { noms[friendOf(f)] = friendName(f); });
+      await setDoc(doc(collection(db, 'departsAmis')), {
+        traceId: departModalTraceId, date, heure, niveau, lieu: [parkingNom, note].filter(Boolean).join(' · ').slice(0, 120),
+        par: moi, invites: [moi, ...invites], participants: [moi], noms, creeLe: serverTimestamp()
+      });
+      departStatus.className = 'msg ok'; departStatus.textContent = 'Départ envoyé à vos amis !';
+      setTimeout(closeDepartModal, 1600);
+      return;
+    }
     const departRef = doc(collection(db, 'evenements'));
     await setDoc(departRef, {
       titre: ('Départ : ' + trace.name).slice(0, 100),
