@@ -1465,6 +1465,7 @@ function watchPublicEvents() {
   unsubPublicEvents = onSnapshot(collection(db, 'evenements'), (snap) => {
     publicEvents = [];
     snap.forEach(d => publicEvents.push({ ...d.data(), _id: d.id, _fromDb: true }));
+    departsPublicsRecus = true;
     renderEvents();
     renderTraceDeparts();
     if (isAdmin()) { renderAdminPublished(); renderAdminFeed(); }
@@ -2765,9 +2766,10 @@ function watchDepartsAmis(user) {
   if (!user) return;
   unsubDepartsAmis = onSnapshot(query(collection(db, 'departsAmis'), where('invites', 'array-contains', user.uid)), snap => {
     departsAmis = snap.docs.map(d => ({ ...d.data(), id: d.id }));
+    departsAmisRecus = true;
     renderDepartsAmis();
     renderNews(newsShown);
-  }, e => console.warn('Départs entre amis indisponibles (règles Firestore ?)', e));
+  }, e => { departsAmisRecus = true; console.warn('Départs entre amis indisponibles (règles Firestore ?)', e); });
 }
 function renderDepartsAmis() {
   const idees = document.getElementById('amis-idees'), liste = document.getElementById('amis-departs');
@@ -2900,6 +2902,52 @@ let newsShown = [];       // actualités (admin) actuellement dans le bandeau
 let lastTickerKey = null; // évite de relancer l'animation si rien n'a changé
 
 // Départs proposés récemment (7 derniers jours), encore à venir et visibles pour le membre connecté
+/* ---------- POPUP des nouveaux départs : une seule fois par départ (mémorisé sur cet appareil), à l'ouverture ---------- */
+let departsPublicsRecus = false, departsAmisRecus = false, popupDepartsFait = false;
+const popupDepartsTimer = setInterval(() => {
+  if (popupDepartsFait || !currentUser || !unlockedTraces || !departsPublicsRecus || !departsAmisRecus) return;
+  if (!TRACE_LIST.filter(t => isTraceUnlocked(t.id)).every(t => t._valKnown)) return;
+  popupDepartsFait = true;
+  clearInterval(popupDepartsTimer);
+  popupNouveauxDeparts();
+}, 1500);
+function popupNouveauxDeparts() {
+  const cle = 'departsVus_' + currentUser.uid;
+  let vus = [];
+  try { vus = JSON.parse(localStorage.getItem(cle)) || []; } catch (e) {}
+  const rouge = id => !!id && isTraceUnlocked(id) && !TRACE_LIST.find(t => t.id === id)?.validated;
+  const nouveaux = publicEvents
+    .filter(e => e.niveau && e.proposeParUid !== currentUser.uid && !departExpired(e) && rouge(departTraceId(e)))
+    .map(e => ({ id: e._id, traceId: departTraceId(e), date: e.date, heure: e.heure, qui: e.proposePar, amis: false }))
+    .concat(departsAmisAVenir().filter(d => d.par !== currentUser.uid && rouge(d.traceId))
+      .map(d => ({ id: d.id, traceId: d.traceId, date: d.date, heure: d.heure, qui: d.noms[d.par], amis: true })))
+    .filter(d => !vus.includes(d.id))
+    .sort((a, b) => (a.date + a.heure).localeCompare(b.date + b.heure));
+  if (!nouveaux.length) return;
+  try { localStorage.setItem(cle, JSON.stringify(vus.concat(nouveaux.map(d => d.id)).slice(-200))); } catch (e) {}
+  const fond = document.createElement('div');
+  fond.style.cssText = 'display:flex; position:fixed; inset:0; background:rgba(8,9,11,0.9); z-index:3600; align-items:center; justify-content:center; padding:20px; box-sizing:border-box;';
+  fond.innerHTML = '<div style="background:var(--surface); border:1px solid var(--accent); border-radius:16px; padding:22px; max-width:400px; width:100%; max-height:88vh; overflow-y:auto; color:var(--text);">' +
+    '<div style="font-family:\'Space Grotesk\',sans-serif; font-size:20px; font-weight:700; margin-bottom:12px;">🚴 ' + (nouveaux.length > 1 ? 'Nouveaux départs proposés' : 'Nouveau départ proposé') + '</div>' +
+    nouveaux.map(d => '<div style="margin-bottom:10px; padding:10px 12px; border:1px solid var(--line); border-radius:10px; background:var(--surface-2);">' +
+      '<div style="font-weight:700; color:#ff6b6b;">' + escHtml(TRACES[d.traceId].name) + '</div>' +
+      '<div style="font-size:13px; margin:3px 0 8px;">' + (d.amis ? '🔒 Entre amis · ' : '🌍 Public · ') + escHtml(new Date(d.date + 'T00:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })) + ' à ' + escHtml(d.heure || '') + ' · par ' + escHtml(d.qui || 'un participant') + '</div>' +
+      '<button type="button" class="btn btn-primary" data-voir="' + escHtml(d.traceId) + '" style="width:auto; padding:6px 12px; font-size:13px;">Voir la trace</button>' +
+      (d.amis ? ' <button type="button" class="btn btn-outline" data-oui="' + escHtml(d.id) + '" style="width:auto; padding:6px 12px; font-size:13px;">🙋 Je participe</button>' : '') +
+      '</div>').join('') +
+    '<button type="button" class="btn btn-grey" data-fermer="1" style="width:100%;">Fermer</button></div>';
+  fond.addEventListener('click', async ev => {
+    const b = ev.target.closest('button');
+    if (ev.target === fond || b?.dataset.fermer) { fond.remove(); return; }
+    if (b?.dataset.voir) { fond.remove(); openTrace(b.dataset.voir); }
+    else if (b?.dataset.oui) {
+      try { await updateDoc(doc(db, 'departsAmis', b.dataset.oui), { participants: arrayUnion(currentUser.uid) }); b.textContent = '✅ Inscrit'; b.disabled = true; }
+      catch (e) { alert('Inscription impossible pour le moment (' + (e.code || e.message) + ').'); }
+    }
+  });
+  document.body.appendChild(fond);
+}
+
 function departNewsItems() {
   if (!currentUser) return [];
   const now = Date.now();
