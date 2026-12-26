@@ -831,6 +831,17 @@
     <div id="friends-box" style="display:none; margin-bottom:18px;">
       <div class="section-title">👥 Mes amis</div>
       <div id="friends-list"></div>
+      <div id="amis-idees"></div>
+      <div id="amis-form" style="display:none; margin:10px 0; padding:12px; border:1px solid var(--line); border-radius:10px; background:var(--surface-2);">
+        <div id="amis-form-titre" style="font-weight:700; margin-bottom:8px;"></div>
+        <label>Date <input type="date" id="amis-date"></label>
+        <label style="margin-left:8px;">Heure <input type="time" id="amis-heure"></label>
+        <input type="text" id="amis-lieu" maxlength="120" placeholder="Lieu de rendez-vous (facultatif)" style="display:block; width:100%; box-sizing:border-box; margin:8px 0;">
+        <div id="amis-choix" style="margin-bottom:8px;"></div>
+        <button type="button" class="btn btn-primary" id="amis-envoyer" style="width:auto; padding:8px 14px;">Proposer</button>
+        <button type="button" class="btn btn-outline" id="amis-annuler" style="width:auto; padding:8px 14px;">Fermer</button>
+      </div>
+      <div id="amis-departs"></div>
     </div>
 
     <div class="section-title">Badges · <span id="participant-badges-season">Saison 1</span> <span id="participant-badges-count" style="color:var(--text-dim); font-weight:500; text-transform:none; letter-spacing:0;"></span></div>
@@ -2746,6 +2757,99 @@ function friendButton(r) {
   return smallButton('⏳', false, async () => { if (confirm('Annuler votre demande d’ami à ' + r.nom + ' ?')) await removeFriend(f); }); // toucher pour annuler
 }
 
+/* ---------- DÉPARTS ENTRE AMIS : collection « departsAmis », visible uniquement par les invités ---------- */
+let departsAmis = [];
+let unsubDepartsAmis = null;
+let amisTraceId = null;
+const amisAcceptes = () => myFriends.filter(f => f.statut === 'accepte');
+const amiAFait = (uid, traceId) => (participantsIndex[uid]?.entries || []).some(e => e.traceId === traceId);
+function departsAmisAVenir() {
+  const fin = d => new Date(d.date + 'T' + d.heure).getTime() + 2 * 3600 * 1000;
+  return departsAmis.filter(d => fin(d) > Date.now()).sort((a, b) => fin(a) - fin(b));
+}
+function watchDepartsAmis(user) {
+  if (unsubDepartsAmis) { unsubDepartsAmis(); unsubDepartsAmis = null; }
+  departsAmis = [];
+  document.getElementById('amis-form').style.display = 'none';
+  renderDepartsAmis();
+  if (!user) return;
+  unsubDepartsAmis = onSnapshot(query(collection(db, 'departsAmis'), where('invites', 'array-contains', user.uid)), snap => {
+    departsAmis = snap.docs.map(d => ({ ...d.data(), id: d.id }));
+    renderDepartsAmis();
+    renderNews(newsShown);
+  }, e => console.warn('Départs entre amis indisponibles (règles Firestore ?)', e));
+}
+function renderDepartsAmis() {
+  const idees = document.getElementById('amis-idees'), liste = document.getElementById('amis-departs');
+  if (!idees || !liste) return;
+  idees.innerHTML = ''; liste.innerHTML = '';
+  if (!currentUser) return;
+  const amis = amisAcceptes();
+  // traces débloquées que je n'ai pas faites, classées selon le nombre d'amis qui ne les ont pas faites non plus
+  const choix = TRACE_LIST.filter(t => t._valKnown && !t.validated && isTraceUnlocked(t.id) && !isPaused(t.id))
+    .map(t => ({ t, avec: amis.filter(f => !amiAFait(friendOf(f), t.id)) }))
+    .filter(x => x.avec.length).sort((a, b) => b.avec.length - a.avec.length).slice(0, 3);
+  if (choix.length) {
+    idees.innerHTML = '<div class="section-title">🤝 Traces en commun</div>' + choix.map(x =>
+      '<div class="event-card" style="margin-bottom:6px;"><div class="event-body"><div class="event-title">' + escHtml(x.t.name) + '</div>' +
+      '<div class="event-meta">Pas encore faite par vous ni par ' + x.avec.map(f => escHtml(friendName(f))).join(', ') + '</div>' +
+      '<button type="button" class="btn btn-primary" data-proposer="' + escHtml(x.t.id) + '" style="width:auto; padding:6px 12px; font-size:13px;">👥 Proposer entre amis</button></div></div>').join('');
+  }
+  const departs = departsAmisAVenir();
+  if (!departs.length) return;
+  liste.innerHTML = '<div class="section-title">🔒 Départs entre amis</div>' + departs.map(d => {
+    const moi = d.participants.includes(currentUser.uid);
+    const jour = new Date(d.date + 'T00:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+    const noms = d.participants.map(u => escHtml(d.noms[u] || 'Anonyme')).join(', ');
+    return '<div class="event-card" style="margin-bottom:6px;"><div class="event-body"><div class="event-title">' + escHtml(TRACES[d.traceId]?.name || 'Parcours') + '</div>' +
+      '<div class="event-meta">' + escHtml(jour) + ' à ' + escHtml(d.heure) + (d.lieu ? ' · 📍 ' + escHtml(d.lieu) : '') + '</div>' +
+      '<div class="event-desc">Proposé par ' + escHtml(d.noms[d.par] || 'Anonyme') + ' · 👥 ' + noms + '</div>' +
+      (d.par === currentUser.uid
+        ? '<button type="button" class="btn btn-outline" data-suppr="' + escHtml(d.id) + '" style="width:auto; padding:6px 12px; font-size:13px;">🗑 Annuler mon départ</button>'
+        : '<button type="button" class="btn ' + (moi ? 'btn-outline' : 'btn-primary') + '" data-venir="' + escHtml(d.id) + '" style="width:auto; padding:6px 12px; font-size:13px;">' + (moi ? 'Me désinscrire' : '🙋 Je participe') + '</button>') +
+      '</div></div>';
+  }).join('');
+}
+document.getElementById('friends-box').addEventListener('click', async ev => {
+  const b = ev.target.closest('button');
+  if (!b || !currentUser) return;
+  const form = document.getElementById('amis-form');
+  try {
+    if (b.dataset.proposer) {
+      amisTraceId = b.dataset.proposer;
+      document.getElementById('amis-form-titre').textContent = TRACES[amisTraceId].name;
+      document.getElementById('amis-date').min = new Date().toLocaleDateString('fr-CA');
+      document.getElementById('amis-choix').innerHTML = amisAcceptes().map(f =>
+        '<label style="display:block;"><input type="checkbox" value="' + escHtml(friendOf(f)) + '"' + (amiAFait(friendOf(f), amisTraceId) ? '' : ' checked') + '> ' + escHtml(friendName(f)) + '</label>').join('');
+      form.style.display = 'block';
+      form.scrollIntoView({ block: 'nearest' });
+    } else if (b.id === 'amis-annuler') {
+      form.style.display = 'none';
+    } else if (b.id === 'amis-envoyer') {
+      const date = document.getElementById('amis-date').value, heure = document.getElementById('amis-heure').value;
+      const uids = [...document.querySelectorAll('#amis-choix input:checked')].map(i => i.value);
+      if (!date || !heure || !uids.length) { alert('Choisissez une date, une heure et au moins un ami.'); return; }
+      if (new Date(date + 'T' + heure) < new Date()) { alert('Ce départ est dans le passé.'); return; }
+      const moi = currentUser.uid, noms = { [moi]: currentUser.displayName || currentUser.email || 'Anonyme' };
+      amisAcceptes().filter(f => uids.includes(friendOf(f))).forEach(f => { noms[friendOf(f)] = friendName(f); });
+      b.disabled = true;
+      await setDoc(doc(collection(db, 'departsAmis')), {
+        traceId: amisTraceId, date, heure, lieu: document.getElementById('amis-lieu').value.trim(),
+        par: moi, invites: [moi, ...uids], participants: [moi], noms, creeLe: serverTimestamp()
+      });
+      form.style.display = 'none';
+    } else if (b.dataset.venir) {
+      const d = departsAmis.find(x => x.id === b.dataset.venir);
+      if (d) await updateDoc(doc(db, 'departsAmis', d.id), { participants: d.participants.includes(currentUser.uid) ? arrayRemove(currentUser.uid) : arrayUnion(currentUser.uid) });
+    } else if (b.dataset.suppr) {
+      if (confirm('Annuler ce départ entre amis ?')) await deleteDoc(doc(db, 'departsAmis', b.dataset.suppr));
+    }
+  } catch (e) {
+    alert('Action impossible pour le moment (' + (e.code || e.message) + ').');
+  }
+  b.disabled = false;
+});
+
 function renderFriends() {
   const incoming = myFriends.filter(f => f.statut === 'attente' && f.vers === currentUser?.uid);
   const badge = document.getElementById('friend-badge');
@@ -2771,6 +2875,7 @@ function renderFriends() {
       [smallButton('Retirer', false, async () => { if (await confirmRemoveFriend(friendName(f))) await removeFriend(f); })]);
   });
   if (!list.children.length) list.innerHTML = '<div style="font-size:13px; color:var(--text-dim);">Pas encore d\'amis. Touchez +👥 dans le classement.</div>';
+  renderDepartsAmis();
 }
 const confirmRemoveFriend = async (nom) => confirm('Retirer ' + nom + ' de vos amis ?');
 
@@ -2891,7 +2996,8 @@ function renderNews(items) {
   const track = document.getElementById('news-ticker-track');
   if (!box || !track) return;
   const al = (currentUser && window.vttAlertes) ? [window.vttAlertes.vire, window.vttAlertes.meteo].filter(Boolean) : [];
-  const clean = al.concat(sigNewsItems(), departNewsItems()).filter(n => (n.title || n.body));
+  const amisNews = currentUser ? departsAmisAVenir().filter(d => d.par !== currentUser.uid).map(d => ({ title: '👥 Départ entre amis', body: (TRACES[d.traceId]?.name || '') + ' · proposé par ' + (d.noms[d.par] || '') })) : [];
+  const clean = al.concat(amisNews, sigNewsItems(), departNewsItems()).filter(n => (n.title || n.body));
   if (!clean.length) { box.style.display = 'none'; track.innerHTML = ''; lastTickerKey = ''; return; }
   const one = clean.map(n => (n.icon ? n.icon + ' ' : '') + '<b' + (n.color ? ' style="color:' + n.color + '"' : '') + '>' + escHtml(n.title) + '</b>' + (n.body ? ' ' + escHtml(n.body) : '')).join(' &nbsp;•&nbsp; ');
   if (one === lastTickerKey) return; // rien de nouveau : on ne relance pas le défilement
@@ -6652,7 +6758,7 @@ onAuthStateChanged(auth, async (user) => {
     return;
   }
   gateView.classList.remove('verify-mode');
-  watchMyRemarks(user); watchFriends(user); if (lastLeaderboardData.length) renderLeaderboard(); // met à jour ma ligne du classement
+  watchMyRemarks(user); watchFriends(user); watchDepartsAmis(user); if (lastLeaderboardData.length) renderLeaderboard(); // met à jour ma ligne du classement
   // Premier accès via Google / Facebook : compte tout juste créé (date de création = date de connexion)
   const socialNew = !!(user && socialPending && !justSignedUp && user.metadata && user.metadata.creationTime === user.metadata.lastSignInTime);
   if (socialNew) justSignedUp = true;
