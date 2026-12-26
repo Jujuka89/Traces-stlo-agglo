@@ -2712,6 +2712,7 @@ function watchLeaderboard() {
     renderFriends(); // niveaux et traces en commun des amis
     if (isAdmin() && adminView.style.display === 'block') renderAdminUsers();
     lastLeaderboardData = Object.values(counts);
+    verifierLeader(snap.metadata.fromCache);
     rankHistory = history;
     renderTodayGains();
     renderTopParticipant();
@@ -3043,6 +3044,37 @@ function renderJerseys() {
       '<div style="margin-top:6px; font-weight:600; font-size:14px;">' + (porteur ? escHtml(r.nom) : '—') + '</div>' +
       (porteur ? '<div style="font-size:12px; color:var(--text-dim);">' + j.val(r) + '</div>' : '') + '</div>';
   }).join('');
+}
+
+/* ---------- POPUP « Nouveau Leader » : quand le maillot jaune change de porteur ----------
+   Le dernier leader vu est mémorisé sur l'appareil ; rien à la toute première visite. */
+function verifierLeader(depuisCache) {
+  if (depuisCache || !currentUser || !lastLeaderboardData.length) return;
+  const r = [...lastLeaderboardData].sort((a, b) => (b.points - a.points) || (b.totalDist - a.totalDist))[0];
+  if (!r || !(r.points > 0)) return;
+  const cle = 'vttLeader_' + anneeCourse();
+  let ancien = null;
+  try { ancien = localStorage.getItem(cle); localStorage.setItem(cle, r.uid); } catch (e) { return; }
+  if (ancien && ancien !== r.uid) afficherNouveauLeader(r);
+}
+function afficherNouveauLeader(r) {
+  document.getElementById('leader-popup')?.remove();
+  const jaune = JERSEYS[0];
+  const fond = document.createElement('div');
+  fond.id = 'leader-popup';
+  fond.setAttribute('role', 'dialog');
+  fond.setAttribute('aria-modal', 'true');
+  fond.setAttribute('aria-label', 'Nouveau Leader');
+  fond.style.cssText = 'position:fixed; inset:0; z-index:3000; background:rgba(0,0,0,0.65); display:flex; align-items:center; justify-content:center; padding:20px;';
+  fond.innerHTML = '<div style="background:var(--surface); border:2px solid ' + jaune.fond + '; border-radius:16px; padding:22px; width:100%; max-width:280px; text-align:center; color:var(--text); box-shadow:0 20px 50px rgba(0,0,0,0.5);">' +
+    '<div style="font-family:\'Space Grotesk\',sans-serif; font-weight:700; font-size:22px; margin-bottom:14px;">🎉 Nouveau Leader</div>' +
+    '<div class="jersey-card">' + jerseySvg(jaune.fond) +
+      '<div style="font-weight:700; font-size:13px;">' + jaune.titre + '</div>' +
+      '<div style="margin-top:6px; font-weight:600; font-size:14px;">' + escHtml(r.nom) + '</div>' +
+      '<div style="font-size:12px; color:var(--text-dim);">' + jaune.val(r) + '</div></div>' +
+    '<button type="button" class="btn btn-primary" style="margin-top:14px;">Fermer</button></div>';
+  fond.addEventListener('click', ev => { if (ev.target === fond || ev.target.closest('button')) fond.remove(); });
+  document.body.appendChild(fond);
 }
 
 function renderLeaderboard() {
