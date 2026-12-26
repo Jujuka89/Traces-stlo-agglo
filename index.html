@@ -2661,6 +2661,7 @@ function watchLeaderboard() {
       }
     });
     participantsIndex = index;
+    renderFriends(); // niveaux et traces en commun des amis
     if (isAdmin() && adminView.style.display === 'block') renderAdminUsers();
     lastLeaderboardData = Object.values(counts);
     rankHistory = history;
@@ -2754,6 +2755,11 @@ function friendButton(r) {
 let departsAmis = [];
 let unsubDepartsAmis = null;
 const amisAcceptes = () => myFriends.filter(f => f.statut === 'accepte');
+// nom de l'ami suivi de son niveau estimé (même calcul que sur son profil), s'il y en a un
+const friendNameNiveau = f => {
+  const est = estimateLevel(participantsIndex[friendOf(f)]?.entries);
+  return friendName(f) + (est ? ' (🚵 ' + est.n + '/5)' : '');
+};
 const amiAFait = (uid, traceId) => (participantsIndex[uid]?.entries || []).some(e => e.traceId === traceId);
 function departsAmisAVenir() {
   const fin = d => new Date(d.date + 'T' + d.heure).getTime() + 2 * 3600 * 1000;
@@ -2786,7 +2792,7 @@ function renderDepartsAmis() {
   if (choix.length) {
     idees.innerHTML = '<div class="section-title">🤝 ' + (choix.length > 1 ? 'Traces' : 'Trace') + ' en commun</div>' + choix.map(x =>
       '<div class="event-card" style="margin-bottom:6px;"><div class="event-body"><div class="event-title">' + escHtml(x.t.name) + '</div>' +
-      '<div class="event-meta">Pas encore faite par vous ni par ' + x.avec.map(f => escHtml(friendName(f))).join(', ') + '</div>' +
+      '<div class="event-meta">Pas encore faite par vous ni par ' + x.avec.map(f => escHtml(friendNameNiveau(f))).join(', ') + '</div>' +
       '<button type="button" class="btn btn-primary" data-proposer="' + escHtml(x.t.id) + '" style="width:auto; padding:6px 12px; font-size:13px;">👥 Proposer entre amis</button></div></div>').join('');
   }
   const departs = departsAmisAVenir();
@@ -2843,7 +2849,7 @@ function renderFriends() {
     [smallButton('✅ Accepter', true, () => acceptFriend(f)), smallButton('Refuser', false, () => removeFriend(f))]));
   myFriends.filter(f => f.statut === 'accepte').sort((a, b) => friendName(a).localeCompare(friendName(b), 'fr')).forEach(f => {
     const stats = lastLeaderboardData.find(r => r.uid === friendOf(f));
-    line(friendName(f) + (stats ? ' · ' + stats.points + ' pts · ' + stats.count + ' parcours' : ''),
+    line(friendNameNiveau(f) + (stats ? ' · ' + stats.points + ' pts · ' + stats.count + ' parcours' : ''),
       [smallButton('Retirer', false, async () => { if (await confirmRemoveFriend(friendName(f))) await removeFriend(f); })]);
   });
   if (!list.children.length) list.innerHTML = '<div style="font-size:13px; color:var(--text-dim);">Pas encore d\'amis. Touchez +👥 dans le classement.</div>';
@@ -4813,7 +4819,7 @@ function renderLevelEstimate(uid, entries) {
     return;
   }
   const l = DEPART_LEVELS.find(x => x.n === est.n);
-  box.innerHTML = '<div class="stat-label">Niveau estimé · visible par vous uniquement</div>' +
+  box.innerHTML = '<div class="stat-label">Niveau estimé · visible par vous et vos amis</div>' +
     '<div class="stat-value" style="margin-top:4px;">🚵 ' + est.n + '/5 · ' + escHtml(l ? l.name : '') + '</div>' +
     '<div style="font-size:13px; color:var(--text-dim); margin-top:6px;">Estimation indicative d\'après vos ' + est.count + ' dernière' + (est.count > 1 ? 's' : '') + ' sortie' + (est.count > 1 ? 's' : '') + ' avec durée (distance et dénivelé rapportés au temps).</div>';
 }
