@@ -738,7 +738,7 @@
 
         <div class="section-title" style="margin-top:26px;">🌦️ Météo à Saint-Lô</div>
         <div class="chart-card" style="margin-bottom:20px;">
-          <iframe src="https://vigilance.meteofrance.fr/fr/widget-vigilance/vigilance-departement/50" title="Vigilance Météo-France dans la Manche" width="302" height="122" style="display:block;border:0;max-width:100%;margin:0 auto 12px;"></iframe>
+          <div id="vigilance-banner" role="status" hidden></div>
           <div id="weather-box">
             <div style="color:var(--text-dim); font-size:13px;">Chargement…</div>
           </div>
@@ -7333,6 +7333,46 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
   });
 })();
 </script>
+<style>
+#vigilance-banner{margin-bottom:12px;border-radius:8px;padding:8px 14px;text-align:center;font-size:14px;line-height:1.5;color:#111;}
+#vigilance-banner a{color:#111;text-decoration:underline;}
+</style>
+<script>
+/* Vigilance Météo-France (Manche), MeteoAlarm via un Worker Cloudflare */
+(function(){
+  var URL_VIG = 'https://square-sky-71d1.juliendu50750.workers.dev/'; // relais MeteoAlarm
+  var COULEURS = {2:['jaune','#ffe14d','🟡'], 3:['orange','#ff9f2e','🟠'], 4:['rouge','#ff6b6b','🔴']};
+  function indispo(){
+    var box = document.getElementById('vigilance-banner');
+    box.textContent = 'Vigilance météo indisponible ou pas à jour — ';
+    var a = document.createElement('a'); a.href = 'https://vigilance.meteofrance.fr/fr/manche'; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'voir sur Météo-France';
+    box.appendChild(a); box.style.background = '#d9d9d9'; box.hidden = false;
+    window.vttAlertes = window.vttAlertes || {}; window.vttAlertes.meteo = null; window.dispatchEvent(new Event('vtt-alertes'));
+  }
+  function charger(){
+    fetch(URL_VIG).then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); }).then(function(d){
+      var box = document.getElementById('vigilance-banner'), now = Date.now(), max = 0, par = {};
+      if(!(d.results || []).some(function(x){ return Date.parse(x.end_time) > now; })){ indispo(); return; }
+      d.results.forEach(function(x){
+        if(!(Date.parse(x.end_time) > now) || !COULEURS[x.color_id]) return;
+        var debut = Math.max(Date.parse(x.begin_time), now);
+        var p = par[x.phenomenon] || (par[x.phenomenon] = {c:0, t:debut});
+        p.c = Math.max(p.c, x.color_id); p.t = Math.min(p.t, debut); max = Math.max(max, x.color_id);
+      });
+      if(!max){ box.hidden = true; window.vttAlertes = window.vttAlertes || {}; window.vttAlertes.meteo = null; window.dispatchEvent(new Event('vtt-alertes')); return; }
+      var txt = Object.keys(par).map(function(n){
+        var quand = par[n].t <= now ? 'en cours' : 'à partir du ' + new Date(par[n].t).toLocaleString('fr-FR',{weekday:'long',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Paris'});
+        return n + ' (' + COULEURS[par[n].c][0] + ', ' + quand + ')';
+      }).join(' · ');
+      box.textContent = COULEURS[max][2] + ' Vigilance Météo-France dans la Manche : ' + txt + ' — ';
+      var a = document.createElement('a'); a.href = 'https://vigilance.meteofrance.fr/fr/manche'; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'détails';
+      box.appendChild(a); box.style.background = COULEURS[max][1]; box.hidden = false;
+      window.vttAlertes = window.vttAlertes || {}; window.vttAlertes.meteo = { title: COULEURS[max][2] + ' Vigilance météo', body: txt }; window.dispatchEvent(new Event('vtt-alertes'));
+    }).catch(function(e){ console.warn('Vigilance indisponible', e); indispo(); });
+  }
+  charger(); setInterval(charger, 30*60*1000);
+})();
+</script>
 <script>
 /* Vire : hauteur d'eau à Saint-Lô (pont de Gourfaleur), API Hub'Eau, sans clé */
 (function(){
@@ -7369,4 +7409,3 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
 </script>
 </body>
 </html>
-
