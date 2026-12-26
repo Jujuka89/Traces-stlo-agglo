@@ -810,6 +810,7 @@
     <select id="leaderboard-sort" style="width:100%; padding:11px 12px; border:1px solid var(--line); border-radius:8px; background:var(--surface-2); color:var(--text); font-family:'Inter',sans-serif; font-size:14px; margin-bottom:8px;">
       <option value="points">⭐ Points</option>
       <option value="count">🏁 Parcours effectués</option>
+      <option value="km">📏 Kilomètres effectués</option>
     </select>
     <div id="leaderboard-points-legend" style="display:none; font-size:12px; color:var(--text-dim); margin:-4px 0 16px;">
       20 pts par parcours validé · +2 pts si photo envoyée · +5 pts si trace GPX envoyée
@@ -2566,7 +2567,9 @@ let leaderboardSortMode = 'points';
 const EVOLUTION_MS = 20 * 3600000;
 let rankHistory = []; // { uid, t (ms), pts, count, dist }
 setInterval(() => { if (lastLeaderboardData.length) renderLeaderboard(); }, 10 * 60000); // les flèches s'effacent toutes seules
-const rankCompare = (a, b) => leaderboardSortMode === 'points'
+const rankCompare = (a, b) => leaderboardSortMode === 'km'
+  ? (b.totalDist - a.totalDist) || (b.points - a.points)
+  : leaderboardSortMode === 'points'
   ? (b.points - a.points) || (b.totalDist - a.totalDist)
   : (b.count - a.count) || (b.totalDist - a.totalDist);  // égalité de parcours : le plus de km devant
 function ranksWhere(keep) {
@@ -2801,7 +2804,9 @@ function renderLeaderboard() {
     const row = document.createElement('div');
     row.className = 'leaderboard-row' + (currentUser && r.uid === currentUser.uid ? ' is-me' : ''); // ma ligne mise en évidence
     const primaryHtml = (leaderboardSortMode === 'points')
-      ? '<div class="leaderboard-count">' + r.points + ' pts</div><div class="leaderboard-dist">' + r.count + ' parcours</div>'
+      ? '<div class="leaderboard-count">' + r.points + ' pts</div>'
+      : (leaderboardSortMode === 'km')
+      ? '<div class="leaderboard-count">' + r.totalDist.toFixed(1) + ' km</div>'
       : '<div class="leaderboard-count">' + r.count + ' parcours</div><div class="leaderboard-dist">' + r.totalDist.toFixed(1) + ' km</div>';
     row.innerHTML =
       '<div class="leaderboard-rank">' + rankLabel + '</div>' +
