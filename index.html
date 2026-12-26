@@ -1414,13 +1414,23 @@ function levelBadge(n) {
 function levelDot(n) {
   return levelBadge(n).replace('position:absolute; top:8px; right:8px;', 'display:inline-block; vertical-align:middle; margin:0 4px;');
 }
-// Jauge horizontale 1 → 5 : la case du participant est mise en avant, avec un repère au-dessus
-function levelGauge(n) {
+// Jauge horizontale 1 → 5 : le repère suit l'allure réelle (km-effort/h) à l'intérieur de la case
+function levelGauge(est) {
+  const n = est.n, v = est.speed;
+  const bornes = [7, ...LEVEL_ESTIMATE_THRESHOLDS, 23]; // 7 et 23 : extrémités d'affichage de la jauge
+  const part = Math.min(1, Math.max(0, (v - bornes[n - 1]) / (bornes[n] - bornes[n - 1])));
+  const pos = Math.min(98, Math.max(2, (n - 1 + part) * 20));
+  const fmt = x => x.toFixed(1).replace('.', ',');
   const cases = [1, 2, 3, 4, 5].map(i => '<div style="flex:1; text-align:center;">' +
-    '<div style="height:14px; line-height:14px; font-size:12px; color:var(--text);">' + (i === n ? '▼' : '') + '</div>' +
     '<div style="height:10px; background:' + DEPART_LEVEL_COLORS[i] + '; opacity:' + (i === n ? 1 : 0.35) + '; border-radius:' + (i === 1 ? '5px 0 0 5px' : i === 5 ? '0 5px 5px 0' : '0') + ';"></div>' +
     '<div style="font-size:12px; margin-top:3px; color:var(' + (i === n ? '--text' : '--text-dim') + '); font-weight:' + (i === n ? 700 : 400) + ';">' + i + '</div></div>').join('');
-  return '<div role="img" aria-label="Niveau ' + n + ' sur 5" style="display:flex; gap:2px; margin-top:10px;">' + cases + '</div>';
+  let info = 'Allure : ' + fmt(v) + ' km-effort/h';
+  if (n < 5) info += ' · encore ' + fmt(Math.max(0.1, bornes[n] - v)) + ' pour le niveau ' + (n + 1);
+  if (n > 1 && part < 0.25) info += ' · proche du niveau ' + (n - 1);
+  return '<div role="img" aria-label="Niveau ' + n + ' sur 5" style="margin-top:10px;">' +
+    '<div style="position:relative; height:14px;"><span style="position:absolute; left:' + pos + '%; transform:translateX(-50%); font-size:12px; line-height:14px; color:var(--text);">▼</span></div>' +
+    '<div style="display:flex;">' + cases + '</div></div>' +
+    '<div style="font-size:13px; color:var(--text); margin-top:4px;">' + info + '</div>';
 }
 function departParticipantCount(e) {
   const uids = new Set(participations.filter(x => x.eventId === e._id).map(x => x.uid));
@@ -4851,7 +4861,7 @@ function renderLevelEstimate(uid, entries) {
   const l = DEPART_LEVELS.find(x => x.n === est.n);
   box.innerHTML = '<div class="stat-label">Niveau estimé</div>' +
     '<div class="stat-value" style="margin-top:4px;">🚵 ' + levelDot(est.n) + ' ' + escHtml(l ? l.name : '') + '</div>' +
-    levelGauge(est.n) +
+    levelGauge(est) +
     '<div style="font-size:13px; color:var(--text-dim); margin-top:6px;">Estimation indicative d\'après vos ' + est.count + ' dernière' + (est.count > 1 ? 's' : '') + ' sortie' + (est.count > 1 ? 's' : '') + ' avec durée (distance et dénivelé rapportés au temps).</div>';
 }
 
