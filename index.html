@@ -2810,7 +2810,7 @@ function renderLeaderboard() {
     const friendBtn = friendButton(r);
     if (friendBtn) { const t = { '+👥': 'Demander en ami', '⏳': 'Demande envoyée (toucher pour annuler)', '💚': 'Ami', '✅': 'Accepter la demande d’ami' }[friendBtn.textContent]; friendBtn.title = t; friendBtn.setAttribute('aria-label', t); }
     if (friendBtn) { // juste derrière le nom, en plus petit
-      Object.assign(friendBtn.style, { marginLeft: '6px', padding: '2px 6px', fontSize: '10px', verticalAlign: 'middle', display: 'inline-block' });
+      Object.assign(friendBtn.style, { marginLeft: '6px', padding: '2px', fontSize: '12px', verticalAlign: 'middle', display: 'inline-block', border: 'none', background: 'transparent', boxShadow: 'none', color: 'var(--text)' }); // juste l'emoji, sans cadre
       row.querySelector('.leaderboard-name').appendChild(friendBtn);
     }
     list.appendChild(row);
