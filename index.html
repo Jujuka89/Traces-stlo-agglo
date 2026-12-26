@@ -2777,15 +2777,43 @@ function watchDepartsAmis(user) {
     renderNews(newsShown);
   }, e => { departsAmisRecus = true; console.warn('Départs entre amis indisponibles (règles Firestore ?)', e); });
 }
+/* Traces débloquées partagées avec les amis : collection « tracesAmis » (aucune donnée personnelle) */
+let tracesDesAmis = {};   // uid de l'ami -> ids des traces qu'il a débloquées
+let unsubTracesAmis = {}; // uid de l'ami -> arrêt de l'écoute
+let mesTracesPubliees = '';
+function publierMesTraces() {
+  if (!currentUser || !unlockedTraces) return;
+  const cle = currentUser.uid + JSON.stringify(unlockedTraces);
+  if (cle === mesTracesPubliees) return;
+  mesTracesPubliees = cle;
+  setDoc(doc(db, 'tracesAmis', currentUser.uid), { traces: unlockedTraces })
+    .catch(e => { mesTracesPubliees = ''; console.warn('Partage des traces impossible (règles Firestore ?)', e); });
+}
+function ecouterTracesAmis(amis) {
+  amis.map(friendOf).forEach(uid => {
+    if (unsubTracesAmis[uid]) return;
+    unsubTracesAmis[uid] = onSnapshot(doc(db, 'tracesAmis', uid), snap => {
+      tracesDesAmis[uid] = snap.data()?.traces || [];
+      renderDepartsAmis();
+    }, e => console.warn('Traces de l\'ami illisibles (règles Firestore ?)', e));
+  });
+}
+function arreterTracesAmis() {
+  Object.values(unsubTracesAmis).forEach(stop => stop());
+  unsubTracesAmis = {}; tracesDesAmis = {};
+}
+
 function renderDepartsAmis() {
   const idees = document.getElementById('amis-idees'), liste = document.getElementById('amis-departs');
   if (!idees || !liste) return;
   idees.innerHTML = ''; liste.innerHTML = '';
   if (!currentUser) return;
   const amis = amisAcceptes();
-  // traces débloquées que ni moi ni au moins un ami n'avons faites : les 3 mieux notées
+  publierMesTraces();
+  ecouterTracesAmis(amis);
+  // traces débloquées chez moi ET chez un ami, faites par aucun des deux : les 3 mieux notées
   const choix = TRACE_LIST.filter(t => t._valKnown && !t.validated && isTraceUnlocked(t.id) && !isPaused(t.id))
-    .map(t => ({ t, avec: amis.filter(f => !amiAFait(friendOf(f), t.id)) }))
+    .map(t => ({ t, avec: amis.filter(f => tracesDesAmis[friendOf(f)]?.includes(t.id) && !amiAFait(friendOf(f), t.id)) }))
     .filter(x => x.avec.length)
     .sort((a, b) => ((b.t.avgAppreciation ?? -1) - (a.t.avgAppreciation ?? -1)) || (b.avec.length - a.avec.length)) // la mieux notée d'abord
     .slice(0, 3);
@@ -2860,6 +2888,7 @@ const confirmRemoveFriend = async (nom) => confirm('Retirer ' + nom + ' de vos a
 function watchFriends(user) {
   if (unsubFriends) { unsubFriends(); unsubFriends = null; }
   myFriends = [];
+  arreterTracesAmis();
   renderFriends();
   if (!user) return;
   unsubFriends = onSnapshot(query(collection(db, 'amis'), where('uids', 'array-contains', user.uid)), (snap) => {
@@ -4360,6 +4389,7 @@ try { const m = localStorage.getItem('recoMode'); if (m === 'easy' || m === 'sho
 })();
 
 function renderTraceList() {
+  publierMesTraces(); // à jour pour les amis dès qu'une trace est débloquée
   const list = document.getElementById('trace-list');
   const sub = document.getElementById('trace-list-sub');
   list.innerHTML = '';
