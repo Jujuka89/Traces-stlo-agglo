@@ -2551,12 +2551,42 @@ let participantsIndex = {};
 let lastLeaderboardData = [];
 let leaderboardSortMode = 'points';
 
+/* ---------- ÉVOLUTION DU CLASSEMENT : flèches affichées 20 h après le dernier changement ---------- */
+const EVOLUTION_MS = 20 * 3600000;
+let rankHistory = []; // { uid, t (ms), pts, count, dist }
+setInterval(() => { if (lastLeaderboardData.length) renderLeaderboard(); }, 10 * 60000); // les flèches s'effacent toutes seules
+const rankCompare = (a, b) => leaderboardSortMode === 'points'
+  ? (b.points - a.points) || (b.totalDist - a.totalDist)
+  : (b.count - a.count) || (b.totalDist - a.totalDist);  // égalité de parcours : le plus de km devant
+function ranksWhere(keep) {
+  const c = {};
+  rankHistory.filter(e => keep(e.t)).forEach(e => {
+    const r = c[e.uid] || (c[e.uid] = { uid: e.uid, points: 0, count: 0, totalDist: 0 });
+    r.points += e.pts; r.count += e.count; r.totalDist += e.dist;
+  });
+  return new Map(Object.values(c).sort(rankCompare).map((r, i) => [r.uid, i + 1]));
+}
+// Places gagnées (+) ou perdues (-) lors du dernier changement ; null s'il n'y en a pas eu depuis 20 h
+function rankEvolution() {
+  const limit = Date.now() - EVOLUTION_MS;
+  const times = [...new Set(rankHistory.map(e => e.t).filter(t => t > limit))].sort((a, b) => b - a);
+  for (const T of times) {
+    const before = ranksWhere(t => t < T), after = ranksWhere(t => t <= T);
+    // un nouveau venu part de la dernière place
+    if (![...after].some(([uid, rank]) => (before.get(uid) || before.size + 1) !== rank)) continue;
+    const now = ranksWhere(() => true);
+    return new Map([...now].map(([uid, rank]) => [uid, (before.get(uid) || before.size + 1) - rank]));
+  }
+  return null;
+}
+
 function watchLeaderboard() {
   if (unsubLeaderboard) unsubLeaderboard();
   unsubLeaderboard = onSnapshot(collectionGroup(db, 'validations'), (snap) => {
     const counts = {};
     const index = {};
     const allEntries = [];
+    const history = [];
     snap.forEach(docSnap => {
       const uid = docSnap.id;
       const traceId = docSnap.ref.parent.parent.id;
@@ -2573,6 +2603,14 @@ function watchLeaderboard() {
       if (data.photo) pts += POINTS_PHOTO;   // photo envoyée
       if (data.viaGpx) pts += POINTS_GPX;    // trace GPX envoyée et reconnue
       counts[uid].points += pts;
+
+      // date de chaque gain, pour pouvoir reconstituer le classement d'avant
+      const pending = docSnap.metadata.hasPendingWrites ? Date.now() : 0;
+      const t = data.date?.seconds ? data.date.seconds * 1000 : pending;
+      const ajout = data.ajoutLe?.seconds ? data.ajoutLe.seconds * 1000 : pending;
+      const plus = data.ajoutPts || 0; // preuve ajoutée après coup
+      history.push({ uid, t, pts: pts - plus, count: 1, dist: trace ? trace.stats.distance_km : 0 });
+      if (plus) history.push({ uid, t: ajout, pts: plus, count: 0, dist: 0 });
 
       if (!index[uid]) index[uid] = { nom, entries: [] };
       if (data.nom) index[uid].nom = nom;
@@ -2592,6 +2630,7 @@ function watchLeaderboard() {
     participantsIndex = index;
     if (isAdmin() && adminView.style.display === 'block') renderAdminUsers();
     lastLeaderboardData = Object.values(counts);
+    rankHistory = history;
     renderTopParticipant();
     renderLeaderboard();
 
@@ -2632,6 +2671,13 @@ function renderRecentActivity(entries) {
   }).join('');
 }
 
+function evolutionBadge(evolution, uid) {
+  if (!evolution) return '';
+  const d = evolution.get(uid) || 0;
+  const color = d > 0 ? '#2EBD6B' : d < 0 ? '#FF4D42' : 'var(--text-dim)';
+  return ' <span style="color:' + color + '; font-size:12px; font-weight:700; white-space:nowrap;">' + (d > 0 ? '▲ ' + d : d < 0 ? '▼ ' + (-d) : '=') + '</span>';
+}
+
 function renderLeaderboard() {
   const list = document.getElementById('leaderboard-list');
   const legend = document.getElementById('leaderboard-points-legend');
@@ -2641,11 +2687,8 @@ function renderLeaderboard() {
     list.innerHTML = '<div style="color:var(--moss);">Aucune validation pour le moment.</div>';
     return;
   }
-  const sorted = [...lastLeaderboardData].sort((a, b) =>
-    leaderboardSortMode === 'points'
-      ? (b.points - a.points) || (b.totalDist - a.totalDist)
-      : (b.count - a.count) || (b.totalDist - a.totalDist)  // égalité de parcours : le plus de km devant
-  );
+  const sorted = [...lastLeaderboardData].sort(rankCompare);
+  const evolution = rankEvolution();
   const medals = ['🥇', '🥈', '🥉'];
   list.innerHTML = '';
   sorted.forEach((r, i) => {
@@ -2657,7 +2700,7 @@ function renderLeaderboard() {
       : '<div class="leaderboard-count">' + r.count + ' parcours</div><div class="leaderboard-dist">' + r.totalDist.toFixed(1) + ' km</div>';
     row.innerHTML =
       '<div class="leaderboard-rank">' + rankLabel + '</div>' +
-      '<div class="leaderboard-name">' + r.nom + '</div>' +
+      '<div class="leaderboard-name">' + r.nom + evolutionBadge(evolution, r.uid) + '</div>' +
       primaryHtml;
     list.appendChild(row);
   });
@@ -5277,7 +5320,7 @@ document.getElementById('nav-validate').addEventListener('click', async () => {
   stopNav();
   if (isValidatedForCurrentTrace) { // déjà validé avec une photo : on ajoute la preuve GPS sans changer la date
     try {
-      await updateDoc(doc(db, 'traces', traceId, 'validations', currentUser.uid), { viaGpx: true });
+      await updateDoc(doc(db, 'traces', traceId, 'validations', currentUser.uid), { viaGpx: true, ajoutLe: serverTimestamp(), ajoutPts: POINTS_GPX });
       showProofState(savedProof.photo, true);
       updateValidateButtonState();
       validateMsg.className = 'msg ok'; validateMsg.textContent = 'Passage GPS ajouté ✓';
@@ -6611,6 +6654,8 @@ async function addProof() {
     if (lastGpxDurationSeconds) payload.dureeSecondes = lastGpxDurationSeconds;
   }
   if (!Object.keys(payload).length) return;
+  payload.ajoutLe = serverTimestamp();
+  payload.ajoutPts = (payload.photo ? POINTS_PHOTO : 0) + (payload.viaGpx ? POINTS_GPX : 0);
   const traceId = currentTraceId;
   validateBtn.disabled = true;
   validateMsg.className = 'msg'; validateMsg.textContent = 'Enregistrement…';
