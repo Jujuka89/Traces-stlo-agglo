@@ -2199,7 +2199,7 @@ function refreshPausedHomeTraces() {
   clearHomeHover();
   let changed = false;
   TRACE_LIST.forEach(t => {
-    if (t._polygon && (t._paused !== isPaused(t.id) || t._preview !== ((seasonLocked() && t.id === startTraceId()) || (isPaused(t.id) && !isTraceUnlocked(t.id))))) {
+    if (t._polygon && (t._paused !== isPaused(t.id) || t._preview !== (isPaused(t.id) || (seasonLocked() && t.id === startTraceId())))) {
       homeMap.removeLayer(t._polygon);
       if (t._label) homeMap.removeLayer(t._label);
       t._polygon = null; t._label = null; t._preview = false; t._done = false;
@@ -4359,7 +4359,7 @@ function traceLabelPoint(coords) {
 function buildTraceLabelIcon(t) {
   return L.divIcon({
     className: 'trace-label',
-    html: '<div class="trace-label-inner"><span class="tl-name">' + (t.validated ? '✓ ' : '') + escHtml(t.name) + '</span>' +
+    html: '<div class="trace-label-inner"><span class="tl-name">' + (t.validated ? '✓ ' : isPaused(t.id) ? '⏸ ' : '') + escHtml(t.name) + '</span>' +
           '<span class="tl-km">' + Math.round(Number(t.distance_km)) + ' km</span></div>',
     iconSize: [0, 0]
   });
@@ -4379,8 +4379,8 @@ function renderHomeTraces() {
   TRACE_LIST.forEach(t => {
     // Saison pas commencée : seul le parcours de départ est affiché, en grisé et non cliquable
     const paused = isPaused(t.id);
-    // En pause : grisé seulement si non débloqué. Un parcours débloqué reste en couleur (pointillés) et cliquable.
-    const preview = (seasonLocked() && t.id === startTraceId()) || (paused && !isTraceUnlocked(t.id));
+    // En pause : grisé, pointillés et non cliquable (vert si déjà validé, voir refreshHomeColors)
+    const preview = (seasonLocked() && t.id === startTraceId()) || paused;
     if (!isTraceUnlocked(t.id) && !preview) return; // masqué tant que non débloqué
     // La crue ne doit jamais faire apparaître un parcours non débloqué
     if (!isTraceUnlocked(t.id) && enCrue(t.id) && !PAUSES[t.id] && !(seasonLocked() && t.id === startTraceId())) return;
@@ -4388,11 +4388,11 @@ function renderHomeTraces() {
     if (t._polygon) { homeMap.removeLayer(t._polygon); if (t._label) homeMap.removeLayer(t._label); t._done = false; } // état changé : on redessine
     const fullTrace = TRACES[t.id];
     const poly = L.polygon(fullTrace.coords, preview ? {
-      color: '#8A8D96', weight: 2.5, fillColor: '#8A8D96', fillOpacity: 0.15, dashArray: '6 6',
+      color: '#B4B8C2', weight: 2.5, fillColor: '#B4B8C2', fillOpacity: 0.15, dashArray: '6 6',
       lineJoin: 'round', className: 'home-trace', interactive: false
     } : {
       color: '#FF5A1F', weight: 2.5, fillColor: '#FF5A1F', fillOpacity: 0.22,
-      lineJoin: 'round', className: 'home-trace', dashArray: paused ? '6 6' : null
+      lineJoin: 'round', className: 'home-trace'
     }).addTo(homeMap);
     t._polygon = poly; t._preview = preview; t._paused = paused;
     t._label = L.marker(traceLabelPoint(fullTrace.coords), {
@@ -4782,11 +4782,12 @@ function watchAllRatings() {
 async function refreshHomeColors() {
   if (!currentUser) return;
   for (const t of TRACE_LIST) {
-    if (!t._polygon || t._preview) continue; // tracé verrouillé ou simple aperçu : pas de couleur de validation
+    if (!t._polygon || (t._preview && !(t._paused && isTraceUnlocked(t.id)))) continue; // tracé verrouillé ou simple aperçu : pas de couleur de validation
     try {
       const snap = await getDoc(doc(db, 'traces', t.id, 'validations', currentUser.uid));
+      if (t._preview && !snap.exists()) continue; // en pause et pas faite : reste grise
       t._polygon.setStyle(snap.exists()
-        ? { color: '#3DDC84', fillColor: '#3DDC84', fillOpacity: 0.4 }
+        ? { color: '#3DDC84', fillColor: '#3DDC84', fillOpacity: 0.4, dashArray: null }
         : { color: '#FF5A1F', fillColor: '#FF5A1F', fillOpacity: 0.22 });
       t._done = snap.exists();
       if (snap.exists()) t._polygon.bringToFront(); // validé : au-dessus des tracés non validés
