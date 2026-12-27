@@ -2199,7 +2199,7 @@ function refreshPausedHomeTraces() {
   clearHomeHover();
   let changed = false;
   TRACE_LIST.forEach(t => {
-    if (t._polygon && !!t._preview !== (isPaused(t.id) || (seasonLocked() && t.id === startTraceId()))) {
+    if (t._polygon && (t._paused !== isPaused(t.id) || t._preview !== ((seasonLocked() && t.id === startTraceId()) || (isPaused(t.id) && !isTraceUnlocked(t.id))))) {
       homeMap.removeLayer(t._polygon);
       if (t._label) homeMap.removeLayer(t._label);
       t._polygon = null; t._label = null; t._preview = false; t._done = false;
@@ -4378,20 +4378,23 @@ function renderHomeTraces() {
   const allBounds = [];
   TRACE_LIST.forEach(t => {
     // Saison pas commencée : seul le parcours de départ est affiché, en grisé et non cliquable
-    const preview = (seasonLocked() && t.id === startTraceId()) || isPaused(t.id);
+    const paused = isPaused(t.id);
+    // En pause : grisé seulement si non débloqué. Un parcours débloqué reste en couleur (pointillés) et cliquable.
+    const preview = (seasonLocked() && t.id === startTraceId()) || (paused && !isTraceUnlocked(t.id));
     if (!isTraceUnlocked(t.id) && !preview) return; // masqué tant que non débloqué
     // La crue ne doit jamais faire apparaître un parcours non débloqué
     if (!isTraceUnlocked(t.id) && enCrue(t.id) && !PAUSES[t.id] && !(seasonLocked() && t.id === startTraceId())) return;
-    if (t._polygon) { allBounds.push(t._polygon.getBounds()); return; } // déjà affiché
+    if (t._polygon && t._preview === preview && t._paused === paused) { allBounds.push(t._polygon.getBounds()); return; } // déjà affiché
+    if (t._polygon) { homeMap.removeLayer(t._polygon); if (t._label) homeMap.removeLayer(t._label); t._done = false; } // état changé : on redessine
     const fullTrace = TRACES[t.id];
     const poly = L.polygon(fullTrace.coords, preview ? {
       color: '#8A8D96', weight: 2.5, fillColor: '#8A8D96', fillOpacity: 0.15, dashArray: '6 6',
       lineJoin: 'round', className: 'home-trace', interactive: false
     } : {
       color: '#FF5A1F', weight: 2.5, fillColor: '#FF5A1F', fillOpacity: 0.22,
-      lineJoin: 'round', className: 'home-trace'
+      lineJoin: 'round', className: 'home-trace', dashArray: paused ? '6 6' : null
     }).addTo(homeMap);
-    t._polygon = poly; t._preview = preview;
+    t._polygon = poly; t._preview = preview; t._paused = paused;
     t._label = L.marker(traceLabelPoint(fullTrace.coords), {
       icon: buildTraceLabelIcon(t), interactive: false, keyboard: false, pane: 'labelPane'
     }).addTo(homeMap);
