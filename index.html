@@ -3013,6 +3013,11 @@ async function partagerEligibilite(date) {
   if (ageAu1erJanvier(date) <= AGE_MAX_JEUNE) await setDoc(ref, { saison: anneeCourse() });
   else await deleteDoc(ref);
 }
+// « jean-pierre D'ORANGE » devient « Jean-Pierre D'Orange » : majuscule au début et après espace, tiret ou apostrophe
+function capitalizeName(text) {
+  return text.trim().replace(/\s+/g, ' ').toLocaleLowerCase('fr-FR')
+    .replace(/(^|[\s\-'’])(\p{L})/gu, (m, sep, letter) => sep + letter.toLocaleUpperCase('fr-FR'));
+}
 // Prénom et nom : pré-remplis avec le nom du compte (souvent celui de Gmail)
 function fillName() {
   const [first, ...rest] = (currentUser.displayName || '').trim().split(/\s+/);
@@ -3021,11 +3026,13 @@ function fillName() {
   document.getElementById('name-msg').textContent = 'Nom affiché dans le classement et la galerie.';
 }
 document.getElementById('name-save').addEventListener('click', async () => {
-  const first = document.getElementById('firstname-input').value.trim();
-  const last = document.getElementById('lastname-input').value.trim();
+  const first = capitalizeName(document.getElementById('firstname-input').value);
+  const last = capitalizeName(document.getElementById('lastname-input').value);
   const msg = document.getElementById('name-msg'), btn = document.getElementById('name-save');
   if (!currentUser) return;
   if (!first || !last) { msg.textContent = 'Saisissez votre prénom et votre nom.'; return; }
+  document.getElementById('firstname-input').value = first;
+  document.getElementById('lastname-input').value = last;
   const uid = currentUser.uid, nom = first + ' ' + last;
   btn.disabled = true; msg.textContent = 'Enregistrement…';
   try {
