@@ -336,6 +336,12 @@
     "distance_km": 29.27
   },
   {
+    "id": "st_louet_sur_vire",
+    "name": "St Louet sur Vire",
+    "subtitle": "",
+    "distance_km": 28.67
+  },
+  {
     "id": "st_martin_de_bonfoss",
     "name": "St Martin de Bonfossé",
     "subtitle": "",
