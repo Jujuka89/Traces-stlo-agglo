@@ -1835,7 +1835,7 @@ function renderAdminFeed() {
 let adminPSort = { key: 'inscrit', dir: -1 };
 let adminOpenUid = null;
 const ADMIN_PCOLS = [
-  { k: 'nom', l: 'Nom' }, { k: 'niveau', l: '🚵 Niveau' }, { k: 'email', l: 'E-mail' }, { k: 'verif', l: '✉️ Vérifié' }, { k: 'inscrit', l: 'Inscrit le' },
+  { k: 'nom', l: 'Nom' }, { k: 'niveau', l: '🚵 Niveau' }, { k: 'naiss', l: '🎂 Né(e) le' }, { k: 'email', l: 'E-mail' }, { k: 'verif', l: '✉️ Vérifié' }, { k: 'inscrit', l: 'Inscrit le' },
   { k: 'count', l: 'Parcours' }, { k: 'pts', l: 'Points' }, { k: 'dist', l: 'Km' }, { k: 'gain', l: 'D+ (m)' },
   { k: 'dur', l: 'Temps' }, { k: 'photos', l: '📷' }, { k: 'gpx', l: '🛰️' }, { k: 'badges', l: '🏅' }, { k: 'last', l: 'Dernière activité' }, { k: 'unl', l: '🔓 Visibles' }, { k: 'tester', l: '🧪 Testeur' }
 ];
@@ -1843,10 +1843,10 @@ const ADMIN_PCOLS = [
 function buildAdminPeople() {
   const people = {};
   Object.values(adminUsers || {}).forEach(u => {
-    people[u._id] = { uid: u._id, nom: u.nom || '', email: u.email || '', inscrit: (u.dateInscription && u.dateInscription.seconds) ? u.dateInscription.seconds : 0, entries: [], unlocked: Array.isArray(u.unlockedTraces) ? u.unlockedTraces.filter(id => typeof id === 'string') : [] };
+    people[u._id] = { uid: u._id, nom: u.nom || '', email: u.email || '', naiss: typeof u.dateNaissance === 'string' ? u.dateNaissance : '', inscrit: (u.dateInscription && u.dateInscription.seconds) ? u.dateInscription.seconds : 0, entries: [], unlocked: Array.isArray(u.unlockedTraces) ? u.unlockedTraces.filter(id => typeof id === 'string') : [] };
   });
   Object.keys(participantsIndex || {}).forEach(uid => {
-    if (!people[uid]) people[uid] = { uid, nom: '', email: '', inscrit: 0, entries: [], unlocked: [] };
+    if (!people[uid]) people[uid] = { uid, nom: '', naiss: '', email: '', inscrit: 0, entries: [], unlocked: [] };
     if (!people[uid].nom) people[uid].nom = participantsIndex[uid].nom || '';
     people[uid].entries = participantsIndex[uid].entries;
   });
@@ -1870,6 +1870,11 @@ function buildAdminPeople() {
       tester: (seasonState.testers || []).includes(p.uid) ? 1 : 0
     });
   });
+}
+
+// Date de naissance « AAAA-MM-JJ » affichée en JJ/MM/AAAA
+function fmtBirth(d) {
+  return d ? d.split('-').reverse().join('/') : '—';
 }
 
 function fmtShortDate(sec, withTime) {
@@ -1904,6 +1909,7 @@ function renderAdminParticipants() {
     '<tr data-uid="' + escHtml(p.uid) + '">' +
       '<td><strong>' + escHtml(p.nom || '(nom inconnu)') + '</strong>' + (ADMIN_UIDS.includes(p.uid) ? ' 🔧' : '') + '</td>' +
       '<td style="text-align:center;">' + (p.niveau ? p.niveau + '/5' : '—') + '</td>' +
+      '<td>' + escHtml(fmtBirth(p.naiss)) + '</td>' +
       '<td class="pt-email" title="' + escHtml(p.email) + '">' + escHtml(p.email || '—') + '</td>' +
       '<td style="text-align:center;" title="' + (p.verif === 2 ? 'Adresse e-mail vérifiée' : p.verif === 0 ? 'Adresse e-mail pas encore vérifiée' : 'Inconnu : le participant ne s\'est pas reconnecté depuis la mise en place de ce suivi') + '">' + (p.verif === 2 ? '✅' : p.verif === 0 ? '❌' : '—') + '</td>' +
       '<td>' + fmtShortDate(p.inscrit, false) + '</td>' +
@@ -1932,7 +1938,7 @@ function renderAdminParticipantModal() {
   document.getElementById('apm-body').innerHTML =
     '<div style="font-family:\'Space Grotesk\',sans-serif; font-size:20px; font-weight:700; color:var(--text);">' + escHtml(p.nom || '(nom inconnu)') + '</div>' +
     '<div style="font-size:12.5px; color:var(--text-dim); margin:4px 0 14px; line-height:1.6;">' +
-      escHtml(p.email || 'e-mail inconnu') + (p.verif === 2 ? ' · ✅ e-mail vérifié' : p.verif === 0 ? ' · ❌ e-mail non vérifié' : '') + '<br>Inscrit le ' + fmtShortDate(p.inscrit, true) + ' · Dernière activité : ' + fmtShortDate(p.last, true) + '<br>' +
+      escHtml(p.email || 'e-mail inconnu') + (p.verif === 2 ? ' · ✅ e-mail vérifié' : p.verif === 0 ? ' · ❌ e-mail non vérifié' : '') + '<br>Né(e) le ' + escHtml(fmtBirth(p.naiss)) + '<br>Inscrit le ' + fmtShortDate(p.inscrit, true) + ' · Dernière activité : ' + fmtShortDate(p.last, true) + '<br>' +
       '<span style="opacity:0.7;">UID : ' + escHtml(p.uid) + '</span></div>' +
     '<div class="stats-grid" style="grid-template-columns:repeat(3,1fr); margin-bottom:16px;">' +
       stats.map(s => '<div class="stat-card" style="padding:10px;"><div class="stat-value" style="font-size:17px;">' + s.v + '</div><div class="stat-label">' + s.l + '</div></div>').join('') + '</div>' +
