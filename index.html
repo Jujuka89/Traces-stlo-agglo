@@ -7340,9 +7340,13 @@ async function performValidation(source, durationSeconds) {
 }
 
 validateBtn.addEventListener('click', () => {
-  if (isPaused(currentTraceId)) { alert('⏸ Ce parcours est temporairement en pause : la validation est désactivée.'); return; }
-  if (isValidatedForCurrentTrace) { addProof(); return; }
-  performValidation(gpxVerified ? 'gpx' : (photoDataUrl ? 'manual' : 'honneur'), lastGpxDurationSeconds);
+  if (isValidatedForCurrentTrace) { addProof(); return; } // ajout d'une photo ou d'un GPX : pas d'avertissement
+  const traceId = currentTraceId;
+  // Parcours en pause : on rappelle la raison, puis la personne peut valider quand même
+  confirmPause(() => {
+    if (traceId !== currentTraceId) return;
+    performValidation(gpxVerified ? 'gpx' : (photoDataUrl ? 'manual' : 'honneur'), lastGpxDurationSeconds);
+  });
 });
 
 /* ---------- VÉRIFICATION AUTOMATIQUE PAR TRACE GPX ---------- */
