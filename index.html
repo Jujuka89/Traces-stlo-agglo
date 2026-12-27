@@ -842,6 +842,15 @@
     <div class="page-sub">Vos statistiques personnelles — visibles par vous uniquement.</div>
 
     <div class="stats-grid" id="participant-stats"></div>
+    <div class="stat-card" id="participant-name" style="display:none; margin-top:12px; text-align:left;">
+      <div class="stat-label">Prénom et nom</div>
+      <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:6px;">
+        <input type="text" id="firstname-input" placeholder="Prénom" aria-label="Prénom" autocomplete="given-name" maxlength="40" style="flex:1; min-width:130px; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:var(--surface-2); color:var(--text); font-size:14px;">
+        <input type="text" id="lastname-input" placeholder="Nom" aria-label="Nom" autocomplete="family-name" maxlength="40" style="flex:1; min-width:130px; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:var(--surface-2); color:var(--text); font-size:14px;">
+        <button type="button" class="btn btn-primary" id="name-save" style="width:auto; padding:8px 14px;">Enregistrer</button>
+      </div>
+      <div id="name-msg" role="status" style="font-size:13px; color:var(--text-dim); margin-top:6px;"></div>
+    </div>
     <div class="stat-card" id="participant-birth" style="display:none; margin-top:12px; text-align:left;">
       <label class="stat-label" for="birth-input">Date de naissance</label>
       <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:6px;">
@@ -3004,12 +3013,43 @@ async function partagerEligibilite(date) {
   if (ageAu1erJanvier(date) <= AGE_MAX_JEUNE) await setDoc(ref, { saison: anneeCourse() });
   else await deleteDoc(ref);
 }
+// Prénom et nom : pré-remplis avec le nom du compte (souvent celui de Gmail)
+function fillName() {
+  const [first, ...rest] = (currentUser.displayName || '').trim().split(/\s+/);
+  document.getElementById('firstname-input').value = first || '';
+  document.getElementById('lastname-input').value = rest.join(' ');
+  document.getElementById('name-msg').textContent = 'Nom affiché dans le classement et la galerie.';
+}
+document.getElementById('name-save').addEventListener('click', async () => {
+  const first = document.getElementById('firstname-input').value.trim();
+  const last = document.getElementById('lastname-input').value.trim();
+  const msg = document.getElementById('name-msg'), btn = document.getElementById('name-save');
+  if (!currentUser) return;
+  if (!first || !last) { msg.textContent = 'Saisissez votre prénom et votre nom.'; return; }
+  const uid = currentUser.uid, nom = first + ' ' + last;
+  btn.disabled = true; msg.textContent = 'Enregistrement…';
+  try {
+    await updateProfile(currentUser, { displayName: nom });
+    await setDoc(doc(db, 'users', uid), { nom }, { merge: true });
+    // Les parcours déjà validés gardent une copie du nom : on la met aussi à jour
+    const entries = participantsIndex[uid]?.entries || [];
+    await Promise.all(entries.map(e => updateDoc(doc(db, 'traces', e.traceId, 'validations', uid), { nom })));
+    msg.textContent = '✅ Nom enregistré.';
+  } catch (e) {
+    console.warn('Nom non enregistré', e);
+    msg.textContent = "Le nom n'a pas pu être enregistré partout. Réessayez.";
+  }
+  btn.disabled = false;
+});
 async function renderBirth(uid) {
   const box = document.getElementById('participant-birth');
-  if (!currentUser || uid !== currentUser.uid) { box.style.display = 'none'; return; }
+  const nameBox = document.getElementById('participant-name');
+  if (!currentUser || uid !== currentUser.uid) { box.style.display = nameBox.style.display = 'none'; return; }
+  nameBox.style.display = 'block';
   box.style.display = 'block';
   if (naissanceChargee === uid) return;
   naissanceChargee = uid;
+  fillName();
   const input = document.getElementById('birth-input'), msg = document.getElementById('birth-msg');
   input.value = ''; input.max = new Date().toISOString().slice(0, 10);
   msg.textContent = 'Visible par vous seul. Sert au classement du meilleur jeune.';
