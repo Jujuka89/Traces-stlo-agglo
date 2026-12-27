@@ -1,15 +1,13 @@
 - Effectuer un parcours à la fois.
-
-- Respecter le sens de la trace.
-
+- Respecter le sens des parcours.
+- Ne pas télécharger les parcours à l'avance, ils peuvent évoluer en cours de saison.
 - Pour valider un parcours :
 * envoi de votre tracé GPX
 * ET/OU selfie avec en arrière-plan : vous, votre vélo et un symbole de la commune (panneau d'agglomération, église, monument, vue, etc.)
-
 - Respecter le code de la route.
-
 - Respecter les riverains (Bruits).
-
 - Avoir les équipements obligatoires (casque, etc.).
-
 - Emprunter au maximum les pistes cyclables.
+- 70 % des traces ont été testées, mais il reste des endroits non parcourus. Merci de signaler les erreurs, comme les propriétés privées ou les chemins non accessibles.
+
+
