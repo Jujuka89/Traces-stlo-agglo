@@ -842,7 +842,7 @@
     <div class="page-sub">Vos statistiques personnelles — visibles par vous uniquement.</div>
 
     <div class="stats-grid" id="participant-stats"></div>
-    <div class="stat-card" id="participant-name" style="display:none; margin-top:12px; text-align:left;">
+    <div class="stat-card" id="participant-identity" style="display:none; margin-top:12px; text-align:left;">
       <div class="stat-label">Prénom et nom</div>
       <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:6px;">
         <input type="text" id="firstname-input" placeholder="Prénom" aria-label="Prénom" autocomplete="given-name" maxlength="40" style="flex:1; min-width:130px; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:var(--surface-2); color:var(--text); font-size:14px;">
@@ -3043,7 +3043,7 @@ document.getElementById('name-save').addEventListener('click', async () => {
 });
 async function renderBirth(uid) {
   const box = document.getElementById('participant-birth');
-  const nameBox = document.getElementById('participant-name');
+  const nameBox = document.getElementById('participant-identity');
   if (!currentUser || uid !== currentUser.uid) { box.style.display = nameBox.style.display = 'none'; return; }
   nameBox.style.display = 'block';
   box.style.display = 'block';
