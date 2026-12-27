@@ -144,6 +144,12 @@
     "distance_km": 25.74
   },
   {
+    "id": "la_meauffe",
+    "name": "La Meauffe",
+    "subtitle": "",
+    "distance_km": 26.73
+  },
+  {
     "id": "le_d_zert",
     "name": "Le Dézert",
     "subtitle": "",
