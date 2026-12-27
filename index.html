@@ -6739,9 +6739,6 @@ function errFr(code) {
 
 // Met une majuscule au début de chaque mot (et après un tiret ou une apostrophe) :
 // "jean-pierre" -> "Jean-Pierre", "d'artagnan" -> "D'Artagnan". Le reste du texte est conservé tel quel.
-function capitalizeName(s) {
-  return s.trim().replace(/\s+/g, ' ').replace(/(^|[\s\-'’])(\p{L})/gu, (m, sep, ch) => sep + ch.toUpperCase());
-}
 ['gate-firstname', 'gate-lastname'].forEach(id => {
   document.getElementById(id).addEventListener('blur', (e) => { e.target.value = capitalizeName(e.target.value); });
 });
