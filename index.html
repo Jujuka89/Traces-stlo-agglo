@@ -843,21 +843,21 @@
 
     <div class="stats-grid" id="participant-stats"></div>
     <div class="stat-card" id="participant-identity" style="display:none; margin-top:12px; text-align:left;">
-      <div class="stat-label">Prénom et nom</div>
+      <div class="stat-label">Mes informations</div>
       <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:6px;">
         <input type="text" id="firstname-input" placeholder="Prénom" aria-label="Prénom" autocomplete="given-name" maxlength="40" style="flex:1; min-width:130px; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:var(--surface-2); color:var(--text); font-size:14px;">
         <input type="text" id="lastname-input" placeholder="Nom" aria-label="Nom" autocomplete="family-name" maxlength="40" style="flex:1; min-width:130px; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:var(--surface-2); color:var(--text); font-size:14px;">
-        <button type="button" class="btn btn-primary" id="name-save" style="width:auto; padding:8px 14px;">Enregistrer</button>
       </div>
       <div id="name-msg" role="status" style="font-size:13px; color:var(--text-dim); margin-top:6px;"></div>
-    </div>
-    <div class="stat-card" id="participant-birth" style="display:none; margin-top:12px; text-align:left;">
+    
+      <div id="participant-birth" style="display:none; margin-top:12px;">
       <label class="stat-label" for="birth-input">Date de naissance</label>
       <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:6px;">
         <input type="date" id="birth-input" min="1920-01-01" style="flex:1; min-width:150px; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:var(--surface-2); color:var(--text); font-size:14px;">
-        <button type="button" class="btn btn-primary" id="birth-save" style="width:auto; padding:8px 14px;">Enregistrer</button>
       </div>
       <div id="birth-msg" role="status" style="font-size:13px; color:var(--text-dim); margin-top:6px;"></div>
+    </div>
+      <button type="button" class="btn btn-primary" id="name-save" style="width:auto; margin-top:12px; padding:8px 14px;">Enregistrer</button>
     </div>
     <div class="stat-card" id="participant-level-estimate" style="display:none; margin-top:12px; text-align:left;"></div>
 
@@ -3034,7 +3034,8 @@ document.getElementById('name-save').addEventListener('click', async () => {
     // Les parcours déjà validés gardent une copie du nom : on la met aussi à jour
     const entries = participantsIndex[uid]?.entries || [];
     await Promise.all(entries.map(e => updateDoc(doc(db, 'traces', e.traceId, 'validations', uid), { nom })));
-    msg.textContent = '✅ Nom enregistré.';
+    msg.textContent = '✅ Informations enregistrées.';
+    if (document.getElementById('birth-input').value) await saveBirth();
   } catch (e) {
     console.warn('Nom non enregistré', e);
     msg.textContent = "Le nom n'a pas pu être enregistré partout. Réessayez.";
@@ -3061,7 +3062,7 @@ async function renderBirth(uid) {
     await partagerEligibilite(date); // remet à jour d'une saison à l'autre
   } catch (e) { naissanceChargee = null; console.warn('Date de naissance indisponible', e); }
 }
-document.getElementById('birth-save').addEventListener('click', async () => {
+async function saveBirth() {
   const input = document.getElementById('birth-input'), msg = document.getElementById('birth-msg');
   const date = input.value;
   if (!currentUser) return;
@@ -3071,7 +3072,7 @@ document.getElementById('birth-save').addEventListener('click', async () => {
     await partagerEligibilite(date);
     msg.textContent = messageNaissance(date);
   } catch (e) { msg.textContent = '⚠️ Enregistrement impossible (' + (e.code || e.message) + ').'; }
-});
+}
 
 // Maillots des leaders, inspirés du Tour de France (indépendants du tri choisi)
 const JERSEYS = [
