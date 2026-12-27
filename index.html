@@ -2132,7 +2132,7 @@ function checkPauseNotices() {
   let seen = [];
   try { seen = JSON.parse(localStorage.getItem(key)) || []; } catch (e) {}
   const red = mine.filter(t => !t.validated);
-  const paused = red.filter(t => isPaused(t.id) && !pauseNoticeShown.has(t.id));
+  const paused = red.filter(t => isPaused(t.id) && !seen.includes(t.id) && !pauseNoticeShown.has(t.id)); // une seule fois par pause
   const reopened = red.filter(t => seen.includes(t.id) && !isPaused(t.id) && (vireKnown || !VIRE_TRACES.has(t.id)));
   if (!paused.length && !reopened.length) return;
   const block = (title, color, list, reason) => !list.length ? '' :
@@ -2170,8 +2170,18 @@ window.addEventListener('vtt-alertes', () => {
   if (crue === crueActive) return;
   crueActive = crue;
   refreshPauses();
-  if (crue && currentTraceId && enCrue(currentTraceId)) alert(CRUE_MSG);
+  if (crue && currentTraceId) crueAlertOnce(currentTraceId);
 });
+// Alerte crue sur la fiche : une seule fois, avec la même mémoire que le popup des parcours en pause
+function crueAlertOnce(id) {
+  if (!enCrue(id)) return;
+  const key = 'pausesVues_' + (currentUser ? currentUser.uid : '');
+  let seen = [];
+  try { seen = JSON.parse(localStorage.getItem(key)) || []; } catch (e) {}
+  if (seen.includes(id)) return;
+  try { localStorage.setItem(key, JSON.stringify(seen.concat(id))); } catch (e) {}
+  alert(CRUE_MSG);
+}
 function updatePauseUI() {
   const banner = document.getElementById('trace-pause-banner');
   if (!banner) return;
@@ -6112,7 +6122,7 @@ function openTrace(id) {
   updatePauseUI();
   showApp();
   window.scrollTo(0, 0); // on arrive toujours en haut de la fiche
-  if (enCrue(id)) setTimeout(() => alert(CRUE_MSG), 100);
+  setTimeout(() => crueAlertOnce(id), 100);
 }
 
 /* ---------- CARTE (détail) ---------- */
