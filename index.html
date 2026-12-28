@@ -1570,7 +1570,8 @@ function renderAdminPending() {
     : '<div class="events-empty">Aucune proposition en attente.</div>';
 }
 function renderAdminPublished() {
-  const list = publicEvents.slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  // Les départs collectifs terminés (2 h après l'heure prévue) ne sont plus listés
+  const list = publicEvents.filter(e => !departExpired(e)).sort((a, b) => String(a.date).localeCompare(String(b.date)));
   document.getElementById('admin-published').innerHTML = list.length
     ? list.map(e => adminCardHtml(e, false)).join('')
     : '<div class="events-empty">Aucun événement publié depuis l\'administration.</div>';
