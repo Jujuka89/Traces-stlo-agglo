@@ -165,6 +165,8 @@
   .admin-ptable th { cursor: pointer; white-space: nowrap; user-select: none; position: sticky; top: 0; background: var(--surface-2); z-index: 1; padding: 10px 8px; }
   .admin-ptable th:hover { color: var(--accent); }
   .admin-ptable td { white-space: nowrap; padding: 9px 8px; }
+  .pt-msg { background: none; border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; margin-left: 4px; cursor: pointer; font-size: 13px; }
+  .pt-msg:hover { border-color: var(--accent); }
   .admin-ptable td.pt-email { max-width: 220px; overflow: hidden; text-overflow: ellipsis; color: var(--text-dim); }
   .admin-ptable tbody tr { cursor: pointer; transition: background 0.12s ease; }
   .admin-ptable tbody tr:hover { background: var(--accent-soft); }
@@ -1821,7 +1823,7 @@ function renderAdminFeed() {
     add('note_' + v.traceId + '_' + v.nom + '_' + v.seconds, v.seconds, '⭐', '<b>' + escHtml(v.nom) + '</b> a noté <span style="color:var(--accent);">' + escHtml(t ? t.name : v.traceId) + '</span> : ' + v.appr + '/20 appréciation' + (typeof v.diff === 'number' ? ', ' + v.diff + '/20 difficulté' : ''));
   });
   Object.values(adminRemarks || {}).forEach(r => {
-    if (r.date && r.date.seconds) add('rem_' + r._id, r.date.seconds, '💬', '<b>' + escHtml(r.nom || 'Anonyme') + '</b> a envoyé une remarque');
+    if (!r.deAdmin && r.date && r.date.seconds) add('rem_' + r._id, r.date.seconds, '💬', '<b>' + escHtml(r.nom || 'Anonyme') + '</b> a envoyé une remarque');
   });
   Object.values(adminProposals || {}).forEach(e => {
     if (e.dateProposition && e.dateProposition.seconds) add('prop_' + e._id, e.dateProposition.seconds, '📅', '<b>' + escHtml(e.proposePar || 'Un participant') + '</b> a proposé l\'événement « ' + escHtml(e.titre || '') + ' »');
@@ -1945,7 +1947,8 @@ function renderAdminParticipants() {
   const derniers = new Set([...list].sort((a, b) => (b.inscrit || 0) - (a.inscrit || 0)).slice(0, 5));
   body.innerHTML = list.length ? list.map(p =>
     '<tr data-uid="' + escHtml(p.uid) + '"' + (q || derniers.has(p) ? '' : ' class="dash-old"') + '>' +
-      '<td><strong>' + escHtml(p.nom || '(nom inconnu)') + '</strong>' + (ADMIN_UIDS.includes(p.uid) ? ' 🔧' : '') + '</td>' +
+      '<td><strong>' + escHtml(p.nom || '(nom inconnu)') + '</strong>' + (ADMIN_UIDS.includes(p.uid) ? ' 🔧' : '') +
+        ' <button type="button" class="pt-msg" data-msg="' + escHtml(p.uid) + '" title="Envoyer un message" aria-label="Envoyer un message à ' + escHtml(p.nom || 'ce participant') + '">✉️</button></td>' +
       '<td style="text-align:center;">' + (p.niveau ? p.niveau + '/5' : '—') + '</td>' +
       '<td>' + escHtml(fmtBirth(p.naiss)) + '</td>' +
       '<td class="pt-email" title="' + escHtml(p.email) + '">' + escHtml(p.email || '—') + '</td>' +
@@ -1978,6 +1981,7 @@ function renderAdminParticipantModal() {
     '<div style="font-size:12.5px; color:var(--text-dim); margin:4px 0 14px; line-height:1.6;">' +
       escHtml(p.email || 'e-mail inconnu') + (p.verif === 2 ? ' · ✅ e-mail vérifié' : p.verif === 0 ? ' · ❌ e-mail non vérifié' : '') + '<br>Né(e) le ' + escHtml(fmtBirth(p.naiss)) + '<br>Inscrit le ' + fmtShortDate(p.inscrit, true) + ' · Dernière activité : ' + fmtShortDate(p.last, true) + '<br>' +
       '<span style="opacity:0.7;">UID : ' + escHtml(p.uid) + '</span></div>' +
+    renderAdminMessageSection(p) +
     '<div class="stats-grid" style="grid-template-columns:repeat(3,1fr); margin-bottom:16px;">' +
       stats.map(s => '<div class="stat-card" style="padding:10px;"><div class="stat-value" style="font-size:17px;">' + s.v + '</div><div class="stat-label">' + s.l + '</div></div>').join('') + '</div>' +
     '<div class="section-title" style="margin-top:6px;">Parcours effectués (' + entries.length + ')</div>' +
@@ -1993,6 +1997,39 @@ function renderAdminParticipantModal() {
     }).join('') : '<div class="events-empty">Aucun parcours effectué.</div>') +
     renderAdminUnlockedSection(p);
 }
+
+// Message de l'organisateur : rangé dans « remarques » au nom du destinataire, il arrive dans sa Messagerie
+// (même écoute que les réponses aux remarques : aucune lecture Firestore en plus)
+const messageDrafts = {}; // message en cours de saisie, conservé quand la fiche se réaffiche
+function renderAdminMessageSection(p) {
+  const sent = Object.values(adminRemarks).filter(r => r.deAdmin && r.uid === p.uid)
+    .sort((a, b) => (b.reponseDate?.seconds || 0) - (a.reponseDate?.seconds || 0));
+  return '<div class="section-title" style="margin-top:0;">✉️ Envoyer un message</div>' +
+    '<textarea id="apm-msg-text" maxlength="1000" placeholder="Votre message…" style="width:100%; box-sizing:border-box; min-height:80px; padding:10px 12px; border:1px solid var(--line); border-radius:8px; background:var(--surface-2); color:var(--text); font:inherit; font-size:16px;">' + escHtml(messageDrafts[p.uid] || '') + '</textarea>' +
+    '<button class="btn btn-primary" id="apm-msg-send" type="button" style="width:100%; margin-top:8px;">Envoyer</button>' +
+    '<div class="msg" id="apm-msg-status"></div>' +
+    sent.map(r => '<div class="apm-row"><div class="apm-info"><div class="apm-meta">Envoyé' + (r.reponseDate?.seconds ? ' le ' + new Date(r.reponseDate.seconds * 1000).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '') + '</div>' +
+      '<div style="font-size:13.5px; white-space:pre-wrap; overflow-wrap:anywhere;">' + escHtml(r.reponse || '') + '</div></div></div>').join('');
+}
+document.getElementById('admin-participant-modal').addEventListener('input', (e) => {
+  if (e.target.id === 'apm-msg-text') messageDrafts[adminOpenUid] = e.target.value;
+});
+document.getElementById('admin-participant-modal').addEventListener('click', async (e) => {
+  if (e.target.id !== 'apm-msg-send' || !isAdmin()) return;
+  const btn = e.target, uid = adminOpenUid, p = buildAdminPeople().find(x => x.uid === uid);
+  const texte = document.getElementById('apm-msg-text').value.trim();
+  const status = (cls, t) => { const el = document.getElementById('apm-msg-status'); if (el) { el.className = 'msg ' + cls; el.textContent = t; } };
+  if (!p || !texte) { status('err', 'Écrivez votre message avant d\'envoyer.'); return; }
+  btn.disabled = true;
+  try {
+    await setDoc(doc(collection(db, 'remarques')), {
+      uid, nom: p.nom || '', email: p.email || '', message: '', deAdmin: true,
+      reponse: texte.slice(0, 1000), reponseDate: serverTimestamp(), date: serverTimestamp()
+    });
+    delete messageDrafts[uid];
+    if (adminOpenUid === uid) { renderAdminParticipantModal(); status('ok', 'Message envoyé ✓'); }
+  } catch (err) { btn.disabled = false; status('err', 'Envoi impossible : ' + (err.code || err.message)); }
+});
 
 // Traces que le participant voit (users/{uid}.unlockedTraces) : retrait d'une trace, ou remise à zéro de sa saison
 function renderAdminUnlockedSection(p) {
@@ -2032,6 +2069,7 @@ document.getElementById('admin-ptable-body').addEventListener('click', (e) => {
   adminOpenUid = tr.dataset.uid;
   renderAdminParticipantModal();
   document.getElementById('admin-participant-modal').style.display = 'flex';
+  if (e.target.closest('[data-msg]')) document.getElementById('apm-msg-text')?.focus();
 });
 document.getElementById('admin-ptable-body').addEventListener('change', async (e) => {
   const cb = e.target.closest('input[data-tester]');
@@ -2134,7 +2172,7 @@ document.getElementById('admin-view').addEventListener('input', (e) => { const i
 function renderAdminRemarks() {
   const box = document.getElementById('admin-remarks');
   if (!box) return;
-  const list = Object.values(adminRemarks).sort((a, b) => (b.date?.seconds || 0) - (a.date?.seconds || 0));
+  const list = Object.values(adminRemarks).filter(r => !r.deAdmin).sort((a, b) => (b.date?.seconds || 0) - (a.date?.seconds || 0));
   renderAdminFeed();
   document.getElementById('admin-remarks-count').textContent = list.length ? '(' + list.length + ')' : '';
   box.innerHTML = list.length ? list.map((r, i) => {
@@ -6974,7 +7012,7 @@ function renderMyRemarks() {
     '<div style="align-self:' + (mine ? 'flex-end' : 'flex-start') + '; max-width:85%; padding:8px 12px; border-radius:12px; background:var(--surface-2); border:1px solid ' + (mine ? 'var(--line)' : 'var(--accent)') + '; font-size:14px; color:var(--text); white-space:pre-wrap; overflow-wrap:anywhere;">' +
       '<div style="font-size:11px; color:var(--text-dim);">' + who + (date?.seconds ? ' · ' + new Date(date.seconds * 1000).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '') + '</div>' +
       escHtml(text) + '</div>' });
-  const bubbles = myRemarks.flatMap(r => [bubble('Vous', r.message || '', r.date, true), ...(r.reponse ? [bubble('Organisateur', r.reponse, r.reponseDate, false)] : [])]);
+  const bubbles = myRemarks.flatMap(r => [...(r.deAdmin ? [] : [bubble('Vous', r.message || '', r.date, true)]), ...(r.reponse ? [bubble('Organisateur', r.reponse, r.reponseDate, false)] : [])]);
   const box = document.getElementById('chat-list');
   box.innerHTML = bubbles.sort((a, b) => a.t - b.t).map(b => b.html).join('') || '<div style="font-size:13px; color:var(--text-dim);">Aucun message pour le moment.</div>';
   box.scrollTop = box.scrollHeight; // dernier message visible
