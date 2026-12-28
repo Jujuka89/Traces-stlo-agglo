@@ -1604,6 +1604,17 @@ function renderAdminUsers() {
   }
   renderAdminFeed();
   renderAdminParticipants();
+  renderAdminKpis();
+}
+// Carrés en haut du tableau de bord : inscrits (comptes) et participants (au moins un parcours validé).
+// Calculés à partir des données déjà chargées : aucune lecture Firestore en plus.
+function renderAdminKpis() {
+  const ins = document.getElementById('kpi-inscrits');
+  const part = document.getElementById('kpi-participants');
+  if (!ins || !part) return;
+  const nbInscrits = Object.keys(adminUsers).length;
+  ins.textContent = nbInscrits || '--';
+  part.textContent = Object.keys(participantsIndex).length;
 }
 
 /* ---------- EXPORT EXCEL (sauvegarde des résultats) ----------
@@ -7846,7 +7857,12 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
 </script>
 <style>
   .dash-wrap { display: flex; gap: 10px; align-items: flex-start; }
-  .dash-wrap > .dash { flex: 1; min-width: 0; }
+  .dash-main { flex: 1; min-width: 0; }
+  .dash-kpis { display: flex; gap: 8px; margin-bottom: 8px; }
+  .dash-kpis[hidden] { display: none; }
+  .dash-kpi { width: 140px; height: 140px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; background: var(--surface); border: 1px solid var(--line); border-top: 3px solid var(--accent); border-radius: 10px; }
+  .dash-kpi b { font-family: "Space Grotesk", sans-serif; font-size: 44px; line-height: 1; color: var(--accent); }
+  .dash-kpi span { font-size: 13px; color: var(--text-dim); }
   .dash-menu { order: -1; flex: 0 0 260px; position: sticky; top: calc(var(--header-h, 126px) + 10px); max-height: calc(100vh - var(--header-h, 126px) - 90px); overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
   @media (min-width: 701px) { .dash-menu button { font-size: 14px !important; padding: 11px 12px !important; } }
   .dash-menu button { display: flex; align-items: center; justify-content: space-between; gap: 6px; text-align: left; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--text); font-size: 13px; cursor: pointer; }
@@ -7885,7 +7901,14 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
   const menu = document.createElement('nav');
   menu.className = 'dash-menu';
   menu.setAttribute('aria-label', 'Rubriques d’administration');
-  wrap.append(dash, menu);
+  const main = document.createElement('div');
+  main.className = 'dash-main';
+  const kpis = document.createElement('div');
+  kpis.className = 'dash-kpis';
+  kpis.innerHTML = '<div class="dash-kpi"><b id="kpi-inscrits">--</b><span>Inscrits</span></div>' +
+    '<div class="dash-kpi"><b id="kpi-participants">--</b><span>Participants</span></div>';
+  main.append(kpis, dash);
+  wrap.append(main, menu);
   const panels = Array.from(dash.children).sort((a, b) => a.dataset.key - b.dataset.key);
   const PAGE_KEY = 'adminPage';
   const items = [null].concat(panels).map(panel => {
@@ -7897,6 +7920,7 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
   });
   function open(item) {
     dash.classList.toggle('single', !!item.panel);
+    kpis.hidden = !!item.panel; // les carrés ne concernent que le tableau de bord
     panels.forEach(p => { p.classList.remove('zoom'); p.classList.toggle('current', p === item.panel); p.querySelector('.dash-h button').textContent = '⤢'; });
     items.forEach(i => { if (i === item) i.btn.setAttribute('aria-current', 'page'); else i.btn.removeAttribute('aria-current'); });
     try { localStorage.setItem(PAGE_KEY, item.key); } catch (e) {}
