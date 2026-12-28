@@ -1615,7 +1615,17 @@ function renderAdminKpis() {
   const nbInscrits = Object.keys(adminUsers).length;
   ins.textContent = nbInscrits || '--';
   part.textContent = Object.keys(participantsIndex).length;
+  // Triangle vert comme sur la page d'accueil, ici sur les 24 dernières heures
+  const depuis = Date.now() - 24 * 3600 * 1000;
+  const show = (id, n) => { const el = document.getElementById(id); if (el) el.textContent = n ? '▲ ' + n : ''; };
+  show('kpi-new-inscrits', Object.values(adminUsers).filter(u => u.dateInscription?.seconds * 1000 >= depuis).length);
+  // nouveau participant : sa toute première validation date de moins de 24 h
+  show('kpi-new-participants', Object.values(participantsIndex).filter(p => {
+    const dates = p.entries.filter(e => e.date?.seconds).map(e => e.date.seconds * 1000);
+    return dates.length && Math.min(...dates) >= depuis;
+  }).length);
 }
+setInterval(() => { if (isAdmin()) renderAdminKpis(); }, 60000); // le triangle disparaît au bout de 24 h
 
 /* ---------- EXPORT EXCEL (sauvegarde des résultats) ----------
    Génère un fichier .xlsx à 2 feuilles : « Classement » (1 ligne par participant)
@@ -7663,36 +7673,27 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
   #admin-view .content { max-width: none; padding-left: 10px; padding-right: 10px; }
   #admin-view .content > .page-sub { display: none; }
   .dash { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 8px; }
-  .dash-grip { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; font-size: 18px; line-height: 1; padding: 4px 6px; color: var(--text-dim); }
-  .dash-h { cursor: grab; user-select: none; -webkit-user-select: none; }
   .dash-h > .section-title { margin-right: auto !important; }
-  .dash-p.moving { opacity: .6; outline: 2px dashed var(--accent); }
-  .dash-p.zoom .dash-grip { display: none; }
   .dash-p { display: flex; flex-direction: column; min-width: 0; height: 340px; background: var(--surface); border: 1px solid var(--line); border-top: 3px solid var(--accent); border-radius: 10px; overflow: hidden; }
   .dash-p.wide { grid-column: span 2; }
   /* Une fenêtre normale occupe 2 demi-rangées, Saison et Galerie une seule */
   .dash { grid-auto-rows: 166px; grid-auto-flow: row dense; }
   .dash .dash-p { height: auto; grid-row: span 2; }
   .dash .dash-p:has(#admin-season-status), .dash .dash-p:has(#admin-photos) { grid-row: span 1; }
-  .dash .dash-p.zoom { grid-row: auto; }
-  #admin-view .dash-p:not(.zoom):not(.current) .admin-photos { grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); gap: 4px; }
-  #admin-view .dash-p:not(.zoom):not(.current) .admin-photo-cap { display: none; }
-  #admin-view .dash-p:not(.zoom):not(.current) .admin-photo-del { font-size: 11px; padding: 2px 4px; top: 2px; right: 2px; }
-  #admin-view .dash-p:has(#admin-season-status):not(.zoom):not(.current) .dash-b { font-size: 12px; }
-  #admin-view .dash-p:has(#admin-season-status):not(.zoom):not(.current) #admin-season-status { font-size: 12px !important; margin-bottom: 6px !important; }
-  #admin-view .dash-p:has(#admin-season-status):not(.zoom):not(.current) input:not([type="checkbox"]) { padding: 4px 6px !important; font-size: 12px !important; }
-  #admin-view .dash-p:has(#admin-season-status):not(.zoom):not(.current) .btn { padding: 4px 8px !important; font-size: 12px !important; margin-top: 0; }
+  #admin-view .dash-p:not(.current) .admin-photos { grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); gap: 4px; }
+  #admin-view .dash-p:not(.current) .admin-photo-cap { display: none; }
+  #admin-view .dash-p:not(.current) .admin-photo-del { font-size: 11px; padding: 2px 4px; top: 2px; right: 2px; }
+  #admin-view .dash-p:has(#admin-season-status):not(.current) .dash-b { font-size: 12px; }
+  #admin-view .dash-p:has(#admin-season-status):not(.current) #admin-season-status { font-size: 12px !important; margin-bottom: 6px !important; }
+  #admin-view .dash-p:has(#admin-season-status):not(.current) input:not([type="checkbox"]) { padding: 4px 6px !important; font-size: 12px !important; }
+  #admin-view .dash-p:has(#admin-season-status):not(.current) .btn { padding: 4px 8px !important; font-size: 12px !important; margin-top: 0; }
   .dash-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; }
   #admin-view .dash-h .section-title { margin: 0 !important; font-size: 14px; }
-  .dash-h button { background: none; border: 1px solid var(--line); border-radius: 6px; color: var(--text); cursor: pointer; padding: 2px 8px; }
   .dash-b { flex: 1; overflow: auto; padding: 0 10px 10px; font-size: 13px; }
   #admin-view .dash-b .page-sub { display: none; }
   #admin-view .dash-b .admin-card { margin: 0 !important; padding: 0 !important; border: 0; background: none; }
   #admin-view #admin-overview-map, #admin-view #admin-lieux-map { height: 210px !important; }
   #admin-view #admin-feed { max-height: none !important; }
-  .dash-p.zoom { position: fixed; inset: 8px; height: auto; z-index: 3000; box-shadow: 0 0 0 100vmax rgba(0,0,0,.7); }
-  #admin-view .dash-p.zoom .page-sub { display: block; }
-  #admin-view .dash-p.zoom #admin-overview-map, #admin-view .dash-p.zoom #admin-lieux-map { height: 65vh !important; }
   @media (min-width: 1200px) { .dash { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: max(146px, calc((100vh - 200px) / 6)); } }
   @media (max-width: 700px) { .dash { grid-auto-rows: 126px; } .dash-p.wide { grid-column: auto; } }
 </style>
@@ -7724,76 +7725,15 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
   groups.forEach(([nodes, wide]) => {
     const panel = document.createElement('section');
     panel.className = 'dash-p' + (wide ? ' wide' : '');
-    panel.innerHTML = '<div class="dash-h"><span></span><button type="button" aria-label="Agrandir">⤢</button></div><div class="dash-b"></div>';
+    panel.innerHTML = '<div class="dash-h"><span></span></div><div class="dash-b"></div>';
     const head = panel.firstChild, body = panel.lastChild;
     head.replaceChild(nodes[0], head.firstChild);
     nodes.slice(1).forEach(n => body.appendChild(n));
-    head.lastChild.addEventListener('click', () => {
-      const big = panel.classList.toggle('zoom');
-      head.lastChild.textContent = big ? '✕' : '⤢';
-      head.lastChild.setAttribute('aria-label', big ? 'Réduire' : 'Agrandir');
-      window.dispatchEvent(new Event('resize')); // les cartes se redimensionnent
-    });
     dash.appendChild(panel);
   });
   content.appendChild(dash);
   old.forEach(n => n.remove());
 
-  /* Glisser les fenêtres pour les ranger : ordre mémorisé sur cet appareil */
-  const ORDER_KEY = 'adminDashOrder';
-  const initial = Array.from(dash.children);
-  initial.forEach((panel, i) => { panel.dataset.key = i; });
-  try {
-    (JSON.parse(localStorage.getItem(ORDER_KEY)) || []).forEach(k => { if (initial[k]) dash.appendChild(initial[k]); });
-  } catch (e) {}
-  initial.forEach(panel => {
-    const head = panel.firstChild;
-    const grip = document.createElement('span');
-    grip.className = 'dash-grip';
-    grip.textContent = '⠿';
-    grip.title = 'Glisser pour déplacer';
-    head.prepend(grip);
-    head.addEventListener('pointerdown', (e) => {
-      // À la souris : toute la barre de titre. Au doigt : la poignée seule, pour pouvoir faire défiler la page.
-      if (e.button !== 0 || panel.classList.contains('zoom') || e.target.closest('button, input, select, a')) return;
-      if (e.pointerType !== 'mouse' && e.target !== grip) return;
-      e.preventDefault();
-      let last = null;
-      panel.classList.add('moving');
-      const move = (ev) => {
-        if (ev.clientY < 70) window.scrollBy(0, -15);
-        else if (ev.clientY > window.innerHeight - 70) window.scrollBy(0, 15);
-        const over = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.dash-p');
-        if (over === last) return;
-        last = over;
-        if (!over || over === panel || over.parentElement !== dash) return;
-        const after = panel.compareDocumentPosition(over) & Node.DOCUMENT_POSITION_FOLLOWING;
-        dash.insertBefore(panel, after ? over.nextSibling : over);
-      };
-      const end = () => {
-        window.removeEventListener('pointermove', move);
-        window.removeEventListener('pointerup', end);
-        window.removeEventListener('pointercancel', end);
-        panel.classList.remove('moving');
-        try { localStorage.setItem(ORDER_KEY, JSON.stringify(Array.from(dash.children, p => Number(p.dataset.key)))); } catch (err) {}
-        window.dispatchEvent(new Event('resize'));
-      };
-      window.addEventListener('pointermove', move);
-      window.addEventListener('pointerup', end);
-      window.addEventListener('pointercancel', end);
-    });
-  });
-  const reset = document.createElement('button');
-  reset.type = 'button';
-  reset.className = 'btn btn-outline';
-  reset.textContent = '↺ Disposition d’origine';
-  reset.style.cssText = 'width:auto; margin:0; padding:6px 12px; font-size:12px;';
-  reset.addEventListener('click', () => {
-    initial.forEach(panel => dash.appendChild(panel));
-    try { localStorage.removeItem(ORDER_KEY); } catch (e) {}
-    window.dispatchEvent(new Event('resize'));
-  });
-  el('admin-tools-row').appendChild(reset);
   el('admin-traces').parentElement.open = true;
 })();
 </script>
@@ -7863,6 +7803,7 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
   .dash-kpi { width: 140px; height: 140px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; background: var(--surface); border: 1px solid var(--line); border-top: 3px solid var(--accent); border-radius: 10px; }
   .dash-kpi b { font-family: "Space Grotesk", sans-serif; font-size: 44px; line-height: 1; color: var(--accent); }
   .dash-kpi span { font-size: 13px; color: var(--text-dim); }
+  .dash-kpi em { font-style: normal; font-size: 13px; font-weight: 700; color: #2EBD6B; min-height: 16px; }
   .dash-menu { order: -1; flex: 0 0 260px; position: sticky; top: calc(var(--header-h, 126px) + 10px); max-height: calc(100vh - var(--header-h, 126px) - 90px); overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
   @media (min-width: 701px) { .dash-menu button { font-size: 14px !important; padding: 11px 12px !important; } }
   .dash-menu button { display: flex; align-items: center; justify-content: space-between; gap: 6px; text-align: left; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--text); font-size: 13px; cursor: pointer; }
@@ -7879,25 +7820,23 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
   #admin-view .dash:not(.single) .dash-old, #admin-view .dash:not(.single) .dash-p:has(#admin-pending) { display: none; }
   /* Tableau de bord : aucune zone défilante, chaque carré prend la hauteur de son contenu */
   #admin-view .dash:not(.single) { grid-auto-rows: auto; align-items: start; }
-  #admin-view .dash:not(.single) .dash-p:not(.zoom) { height: auto; grid-row: auto; overflow: visible; }
-  #admin-view .dash:not(.single) .dash-p:not(.zoom) .dash-b { overflow: visible; }
-  #admin-view .dash:not(.single) .dash-p:not(.zoom):has(#admin-ptable-body) { grid-column: 1 / -1; }
-  #admin-view .dash:not(.single) .dash-p:not(.zoom) .admin-ptable-wrap { max-height: none; overflow: visible; }
-  #admin-view .dash:not(.single) .dash-p:not(.zoom) .admin-ptable { width: 100%; min-width: 0; }
-  #admin-view .dash:not(.single) .dash-p:not(.zoom) :is(.admin-ptable th, .admin-ptable td) { white-space: normal; overflow-wrap: anywhere; }
+  #admin-view .dash:not(.single) .dash-p { height: auto; grid-row: auto; overflow: visible; }
+  #admin-view .dash:not(.single) .dash-p .dash-b { overflow: visible; }
+  #admin-view .dash:not(.single) .dash-p:has(#admin-ptable-body) { grid-column: 1 / -1; }
+  #admin-view .dash:not(.single) .dash-p .admin-ptable-wrap { max-height: none; overflow: visible; }
+  #admin-view .dash:not(.single) .dash-p .admin-ptable { width: 100%; min-width: 0; }
+  #admin-view .dash:not(.single) .dash-p :is(.admin-ptable th, .admin-ptable td) { white-space: normal; overflow-wrap: anywhere; }
   /* colonnes du tableau de bord : nom, niveau, inscription, parcours, points (tout le détail dans la rubrique) */
-  #admin-view .dash:not(.single) .dash-p:not(.zoom) .admin-ptable tr > :not(:nth-child(1), :nth-child(2), :nth-child(6), :nth-child(7), :nth-child(8)) { display: none; }
-  #admin-view .dash:not(.single) .dash-p:not(.zoom) :is(.activity-row, .admin-card) { overflow-wrap: anywhere; }
+  #admin-view .dash:not(.single) .dash-p .admin-ptable tr > :not(:nth-child(1), :nth-child(2), :nth-child(6), :nth-child(7), :nth-child(8)) { display: none; }
+  #admin-view .dash:not(.single) .dash-p :is(.activity-row, .admin-card) { overflow-wrap: anywhere; }
   @media (max-width: 700px) {
-    #admin-view .dash:not(.single) .dash-p:not(.zoom) .admin-ptable tr > :is(:nth-child(2), :nth-child(6)) { display: none; }
+    #admin-view .dash:not(.single) .dash-p .admin-ptable tr > :is(:nth-child(2), :nth-child(6)) { display: none; }
   }
   @media (min-width: 1200px) { #admin-view .dash:not(.single) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-  #admin-view .dash:not(.single) .dash-p:not(.zoom) #admin-feed { overflow: visible !important; }
+  #admin-view .dash:not(.single) .dash-p #admin-feed { overflow: visible !important; }
   .dash.single { display: block; }
   .dash.single .dash-p { display: none; }
   .dash.single .dash-p.current { display: flex; min-height: 60vh; }
-  .dash.single .dash-grip, .dash.single .dash-h button { display: none; }
-  .dash.single .dash-h { cursor: default; }
   #admin-view .dash-p.current .page-sub { display: block; }
   #admin-view .dash-p.current #admin-overview-map, #admin-view .dash-p.current #admin-lieux-map { height: 65vh !important; }
   @media (max-width: 700px) {
@@ -7921,8 +7860,8 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
   main.className = 'dash-main';
   const kpis = document.createElement('div');
   kpis.className = 'dash-kpis';
-  kpis.innerHTML = '<div class="dash-kpi"><b id="kpi-inscrits">--</b><span>Inscrits</span></div>' +
-    '<div class="dash-kpi"><b id="kpi-participants">--</b><span>Participants</span></div>';
+  kpis.innerHTML = '<div class="dash-kpi"><b id="kpi-inscrits">--</b><span>Inscrits</span><em id="kpi-new-inscrits" title="Nouveaux sur les dernières 24 h"></em></div>' +
+    '<div class="dash-kpi"><b id="kpi-participants">--</b><span>Participants</span><em id="kpi-new-participants" title="Nouveaux sur les dernières 24 h"></em></div>';
   main.append(kpis, dash);
   wrap.append(main, menu);
   const panels = Array.from(dash.children).sort((a, b) => a.dataset.key - b.dataset.key);
@@ -7937,7 +7876,7 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
   function open(item) {
     dash.classList.toggle('single', !!item.panel);
     kpis.hidden = !!item.panel; // les carrés ne concernent que le tableau de bord
-    panels.forEach(p => { p.classList.remove('zoom'); p.classList.toggle('current', p === item.panel); p.querySelector('.dash-h button').textContent = '⤢'; });
+    panels.forEach(p => { p.classList.toggle('current', p === item.panel); });
     items.forEach(i => { if (i === item) i.btn.setAttribute('aria-current', 'page'); else i.btn.removeAttribute('aria-current'); });
     try { localStorage.setItem(PAGE_KEY, item.key); } catch (e) {}
     window.dispatchEvent(new Event('resize')); // les cartes se redimensionnent
