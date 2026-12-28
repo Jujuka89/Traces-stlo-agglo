@@ -1871,7 +1871,7 @@ function renderAdminFeed() {
 let adminPSort = { key: 'inscrit', dir: -1 };
 let adminOpenUid = null;
 const ADMIN_PCOLS = [
-  { k: 'nom', l: 'Nom' }, { k: 'niveau', l: '🚵 Niveau' }, { k: 'naiss', l: '🎂 Né(e) le' }, { k: 'email', l: 'E-mail' }, { k: 'verif', l: '✉️ Vérifié' }, { k: 'inscrit', l: 'Inscrit le' },
+  { k: 'nom', l: 'Nom Prénom' }, { k: 'niveau', l: '🚵 Niveau' }, { k: 'naiss', l: '🎂 Né(e) le' }, { k: 'email', l: 'E-mail' }, { k: 'inscrit', l: 'Inscrit le' }, { k: 'verif', l: '✉️ Vérifié' },
   { k: 'count', l: 'Parcours' }, { k: 'pts', l: 'Points' }, { k: 'dist', l: 'Km' }, { k: 'gain', l: 'D+ (m)' },
   { k: 'dur', l: 'Temps' }, { k: 'photos', l: '📷' }, { k: 'gpx', l: '🛰️' }, { k: 'badges', l: '🏅' }, { k: 'last', l: 'Dernière activité' }, { k: 'unl', l: '🔓 Visibles' }, { k: 'tester', l: '🧪 Testeur' }
 ];
@@ -1949,8 +1949,8 @@ function renderAdminParticipants() {
       '<td style="text-align:center;">' + (p.niveau ? p.niveau + '/5' : '—') + '</td>' +
       '<td>' + escHtml(fmtBirth(p.naiss)) + '</td>' +
       '<td class="pt-email" title="' + escHtml(p.email) + '">' + escHtml(p.email || '—') + '</td>' +
-      '<td style="text-align:center;" title="' + (p.verif === 2 ? 'Adresse e-mail vérifiée' : p.verif === 0 ? 'Adresse e-mail pas encore vérifiée' : 'Inconnu : le participant ne s\'est pas reconnecté depuis la mise en place de ce suivi') + '">' + (p.verif === 2 ? '✅' : p.verif === 0 ? '❌' : '—') + '</td>' +
       '<td>' + fmtShortDate(p.inscrit, false) + '</td>' +
+      '<td style="text-align:center;" title="' + (p.verif === 2 ? 'Adresse e-mail vérifiée' : p.verif === 0 ? 'Adresse e-mail pas encore vérifiée' : 'Inconnu : le participant ne s\'est pas reconnecté depuis la mise en place de ce suivi') + '">' + (p.verif === 2 ? '✅' : p.verif === 0 ? '❌' : '—') + '</td>' +
       '<td>' + p.count + '</td><td>' + p.pts + '</td>' +
       '<td>' + p.dist.toFixed(1) + '</td><td>' + Math.round(p.gain) + '</td>' +
       '<td>' + (p.dur ? formatDuration(p.dur) : '—') + '</td>' +
@@ -4944,6 +4944,8 @@ function showAdmin() {
   if (!isAdmin()) { showHome(); return; }
   gateView.style.display = 'none'; siteHeader.style.display = 'flex'; siteFooter.style.display = 'flex';
   homeView.style.display = 'none'; appView.style.display = 'none'; leaderboardView.style.display = 'none'; parcoursView.style.display = 'none'; galleryView.style.display = 'none'; participantView.style.display = 'none'; eventsView.style.display = 'none'; document.getElementById('tutos-view').style.display = 'none';
+  // en arrivant sur la page admin : toujours le tableau de bord
+  if (adminView.style.display !== 'block') adminView.querySelector('.dash-menu button')?.click();
   adminView.classList.add('has-header'); adminView.style.display = 'block';
   watchAdminProposals(); watchPublicEvents(); renderAdminPublished(); watchAdminUsers(); watchActivityFeed(); renderAdminUsers(); renderAdminGallery(); watchAdminRemarks(); renderAdminRemarks(); watchAdminSigs(); renderAdminSigs(); renderAdminSeason(); try { renderAdminLieux(); } catch (e) { console.error(e); }
   try { renderAdminOverview(true); } catch (e) {}
@@ -7822,17 +7824,18 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
   #admin-view .dash:not(.single) { grid-auto-rows: auto; align-items: start; }
   #admin-view .dash:not(.single) .dash-p { height: auto; grid-row: auto; overflow: visible; }
   #admin-view .dash:not(.single) .dash-p .dash-b { overflow: visible; }
-  #admin-view .dash:not(.single) .dash-p:has(#admin-ptable-body) { grid-column: 1 / -1; }
   #admin-view .dash:not(.single) .dash-p .admin-ptable-wrap { max-height: none; overflow: visible; }
   #admin-view .dash:not(.single) .dash-p .admin-ptable { width: 100%; min-width: 0; }
   #admin-view .dash:not(.single) .dash-p :is(.admin-ptable th, .admin-ptable td) { white-space: normal; overflow-wrap: anywhere; }
-  /* colonnes du tableau de bord : nom, niveau, inscription, parcours, points (tout le détail dans la rubrique) */
-  #admin-view .dash:not(.single) .dash-p .admin-ptable tr > :not(:nth-child(1), :nth-child(2), :nth-child(6), :nth-child(7), :nth-child(8)) { display: none; }
+  /* colonnes du tableau de bord : nom prénom, e-mail, inscrit le, e-mail vérifié (tout le détail dans la rubrique) */
+  #admin-view .dash:not(.single) .dash-p .admin-ptable tr > :not(:nth-child(1), :nth-child(4), :nth-child(5), :nth-child(6)) { display: none; }
+  #admin-view .dash:not(.single) .dash-p .admin-ptable :is(th, td) { padding: 8px 5px; font-size: 12px; }
+  #admin-view .dash:not(.single) .dash-p .admin-ptable :is(th, td):is(:nth-child(5), :nth-child(6)) { white-space: nowrap; }
+  #admin-view .dash:not(.single) .dash-p .admin-ptable th { overflow-wrap: normal; }
   #admin-view .dash:not(.single) .dash-p :is(.activity-row, .admin-card) { overflow-wrap: anywhere; }
-  @media (max-width: 700px) {
-    #admin-view .dash:not(.single) .dash-p .admin-ptable tr > :is(:nth-child(2), :nth-child(6)) { display: none; }
-  }
-  @media (min-width: 1200px) { #admin-view .dash:not(.single) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  /* deux colonnes : la fenêtre des participants n'en prend qu'une (moitié de la largeur) */
+  @media (min-width: 1100px) { #admin-view .dash:not(.single) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  #admin-view .dash:not(.single) .dash-p.wide { grid-column: auto; }
   #admin-view .dash:not(.single) .dash-p #admin-feed { overflow: visible !important; }
   .dash.single { display: block; }
   .dash.single .dash-p { display: none; }
@@ -7864,21 +7867,19 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
     '<div class="dash-kpi"><b id="kpi-participants">--</b><span>Participants</span><em id="kpi-new-participants" title="Nouveaux sur les dernières 24 h"></em></div>';
   main.append(kpis, dash);
   wrap.append(main, menu);
-  const panels = Array.from(dash.children).sort((a, b) => a.dataset.key - b.dataset.key);
-  const PAGE_KEY = 'adminPage';
+  const panels = Array.from(dash.children);
   const items = [null].concat(panels).map(panel => {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.innerHTML = '<span></span><span class="menu-badge" hidden></span>';
     menu.appendChild(btn);
-    return { panel, btn, key: panel ? panel.dataset.key : 'all' };
+    return { panel, btn };
   });
   function open(item) {
     dash.classList.toggle('single', !!item.panel);
     kpis.hidden = !!item.panel; // les carrés ne concernent que le tableau de bord
     panels.forEach(p => { p.classList.toggle('current', p === item.panel); });
     items.forEach(i => { if (i === item) i.btn.setAttribute('aria-current', 'page'); else i.btn.removeAttribute('aria-current'); });
-    try { localStorage.setItem(PAGE_KEY, item.key); } catch (e) {}
     window.dispatchEvent(new Event('resize')); // les cartes se redimensionnent
   }
   items.forEach(item => item.btn.addEventListener('click', () => {
@@ -7897,9 +7898,7 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
   });
   new MutationObserver(refresh).observe(dash, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden'] });
   refresh();
-  let saved = null;
-  try { saved = localStorage.getItem(PAGE_KEY); } catch (e) {}
-  open(items.find(i => i.key === saved) || items[1]); // par défaut : la première rubrique
+  open(items[0]); // on arrive toujours sur le tableau de bord, sur téléphone comme sur ordinateur
 })();
 </script>
 
