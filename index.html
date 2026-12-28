@@ -7849,6 +7849,13 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
   .dash-menu button { display: flex; align-items: center; justify-content: space-between; gap: 6px; text-align: left; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--text); font-size: 13px; cursor: pointer; }
   .dash-menu button[aria-current="page"] { border-color: var(--accent); background: var(--surface-2); font-weight: 700; }
   .menu-badge { min-width: 18px; padding: 0 5px; border-radius: 9px; background: #E5262B; color: #fff; font-size: 11px; line-height: 18px; text-align: center; }
+  /* Rubriques absentes du tableau de bord : elles restent accessibles par le menu */
+  #admin-view .dash:not(.single) .dash-p:has(#admin-season-status),
+  #admin-view .dash:not(.single) .dash-p:has(#admin-photos),
+  #admin-view .dash:not(.single) .dash-p:has(#admin-news-list),
+  #admin-view .dash:not(.single) .dash-p:has(#admin-overview-map),
+  #admin-view .dash:not(.single) .dash-p:has(#admin-lieux-wrap),
+  #admin-view .dash:not(.single) .dash-p:has(#admin-traces) { display: none; }
   .dash.single { display: block; }
   .dash.single .dash-p { display: none; }
   .dash.single .dash-p.current { display: flex; min-height: 60vh; }
