@@ -1009,7 +1009,7 @@
     <div class="msg" id="admin-news-msg"></div>
     <div id="admin-news-list"></div>
 
-    <div class="section-title" style="margin-top:32px;">Remarques reçues <span id="admin-remarks-count"></span></div>
+    <div class="section-title" style="margin-top:32px;">✉️ Messagerie <span id="admin-remarks-count"></span></div>
     <div id="admin-remarks"></div>
     <div class="section-title" style="margin-top:32px;">🗺️ Carte des parcours <span id="admin-overview-count"></span></div>
     <div class="page-sub" style="margin-bottom:12px;">Tous les parcours comme sur la page d'accueil, sans tenir compte des déblocages. Orange = actif, gris en pointillés = en pause. Cliquez sur un tracé pour ses détails.</div>
@@ -2167,24 +2167,71 @@ function watchAdminRemarks() {
     document.getElementById('admin-remarks').innerHTML = '<div class="events-empty" style="color:#FF6B6B;">Lecture impossible (' + escHtml(e.code || e.message) + '). Vérifiez vos règles Firestore.</div>';
   });
 }
-const replyDrafts = {}; // réponses en cours de saisie, conservées quand la liste se réaffiche
-document.getElementById('admin-view').addEventListener('input', (e) => { const id = e.target.dataset.reply; if (id) replyDrafts[id] = e.target.value; });
+const replyDrafts = {}; // messages en cours de saisie, conservés quand la liste se réaffiche
+const msgEditing = {}; // conversation -> message dont on modifie le texte
+const msgOpen = new Set(); // conversations dépliées
+const convKey = (r) => r.uid || r.email || r._id;
+const msgSec = (d) => d?.seconds || Date.now() / 1000; // date pas encore confirmée par le serveur
+const msgDate = (d) => new Date(msgSec(d) * 1000).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+document.getElementById('admin-view').addEventListener('input', (e) => { const k = e.target.dataset.reply; if (k) replyDrafts[k] = e.target.value; });
+document.getElementById('admin-view').addEventListener('toggle', (e) => { const k = e.target.dataset?.conv; if (k) msgOpen[e.target.open ? 'add' : 'delete'](k); }, true);
+function buildConversations() {
+  const convs = {};
+  Object.values(adminRemarks).forEach(r => {
+    const k = convKey(r);
+    const c = convs[k] || (convs[k] = { key: k, uid: r.uid || '', nom: '', email: '', msgs: [] });
+    c.nom = c.nom || r.nom || ''; c.email = c.email || r.email || '';
+    if (!r.deAdmin) c.msgs.push({ id: r._id, mine: false, text: r.message || '', date: r.date });
+    if (r.reponse) c.msgs.push({ id: r._id, mine: true, text: r.reponse, date: r.reponseDate });
+  });
+  const list = Object.values(convs).filter(c => c.msgs.length);
+  list.forEach(c => { c.msgs.sort((a, b) => msgSec(a.date) - msgSec(b.date)); c.last = c.msgs[c.msgs.length - 1]; });
+  return list.sort((a, b) => msgSec(b.last.date) - msgSec(a.last.date));
+}
 function renderAdminRemarks() {
   const box = document.getElementById('admin-remarks');
   if (!box) return;
-  const list = Object.values(adminRemarks).filter(r => !r.deAdmin).sort((a, b) => (b.date?.seconds || 0) - (a.date?.seconds || 0));
+  const list = buildConversations();
   renderAdminFeed();
   document.getElementById('admin-remarks-count').textContent = list.length ? '(' + list.length + ')' : '';
-  box.innerHTML = list.length ? list.map((r, i) => {
-    const dateStr = r.date?.seconds ? new Date(r.date.seconds * 1000).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
-    const meta = [r.nom || 'Anonyme', r.email || '', dateStr].filter(Boolean).join(' · ');
-    return '<div class="admin-card' + (i >= 5 ? ' dash-old' : '') + '">' +
-      '<div class="event-meta" style="margin-bottom:8px;">' + escHtml(meta) + '</div>' +
-      '<div class="event-desc" style="white-space:pre-wrap; color:var(--text);">' + escHtml(r.message || '') + '</div>' +
-      '<textarea data-reply="' + escHtml(r._id) + '" maxlength="1000" placeholder="Votre réponse…" style="width:100%; box-sizing:border-box; min-height:70px; margin-top:10px; padding:10px 12px; border:1px solid var(--line); border-radius:8px; background:var(--surface-2); color:var(--text); font:inherit; font-size:14px;">' + escHtml(replyDrafts[r._id] ?? r.reponse ?? '') + '</textarea>' +
-      '<div class="admin-actions"><button class="btn btn-primary" data-admin="replyremark" data-id="' + escHtml(r._id) + '">' + (r.reponse ? '✏️ Modifier la réponse' : '↩️ Répondre') + '</button><button class="btn btn-danger" data-admin="delremark" data-id="' + escHtml(r._id) + '">🗑 Supprimer</button></div>' +
-    '</div>';
-  }).join('') : '<div class="events-empty">Aucune remarque pour le moment.</div>';
+  const focus = document.activeElement?.dataset?.reply; // garde le curseur si un message arrive pendant la saisie
+  const pos = focus ? document.activeElement.selectionStart : 0;
+  const small = 'style="background:none; border:0; padding:0 0 0 8px; cursor:pointer; font-size:12px;"';
+  box.innerHTML = list.length ? list.map(c => {
+    const k = escHtml(c.key), edit = msgEditing[c.key];
+    const bubbles = c.msgs.map(m =>
+      '<div class="' + (m.mine ? '' : 'msgr-in') + '" style="align-self:' + (m.mine ? 'flex-end' : 'flex-start') + '; max-width:85%; padding:8px 12px; border-radius:12px; background:var(--surface-2); border:1px solid ' + (m.mine ? 'var(--accent)' : 'var(--line)') + ';">' +
+        '<div style="font-size:11px; color:var(--text-dim);">' + escHtml(m.mine ? 'Vous' : (c.nom || 'Anonyme')) + ' · ' + msgDate(m.date) +
+          (m.mine ? '<button type="button" ' + small + ' data-admin="msgedit" data-id="' + escHtml(m.id) + '" title="Modifier">✏️</button>' : '') +
+          '<button type="button" ' + small + ' data-admin="' + (m.mine ? 'msgdelrep' : 'delremark') + '" data-id="' + escHtml(m.id) + '" title="Supprimer">🗑</button></div>' +
+        '<div style="font-size:14px; color:var(--text); white-space:pre-wrap; overflow-wrap:anywhere;">' + escHtml(m.text) + '</div></div>').join('');
+    const canWrite = c.uid || edit || c.msgs.some(m => !m.mine);
+    return '<details class="admin-card" data-conv="' + k + '"' + (msgOpen.has(c.key) ? ' open' : '') + '>' +
+      '<summary style="cursor:pointer;"><strong>' + escHtml(c.nom || 'Anonyme') + '</strong>' + (c.last.mine ? '' : ' <span class="menu-badge" style="display:inline-block; background:#E5262B; color:#fff; border-radius:9px; padding:0 7px; font-size:11px;">à répondre</span>') +
+        '<div class="event-meta" style="margin:4px 0 0;">' + escHtml([c.email, msgDate(c.last.date)].filter(Boolean).join(' · ')) + '</div>' +
+        '<div class="event-meta" style="margin:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">' + (c.last.mine ? 'Vous : ' : '') + escHtml(c.last.text.slice(0, 90)) + '</div></summary>' +
+      '<div style="display:flex; flex-direction:column; gap:8px; margin-top:10px;">' + bubbles + '</div>' +
+      (canWrite ? '<textarea data-reply="' + k + '" maxlength="1000" placeholder="Votre message…" style="width:100%; box-sizing:border-box; min-height:70px; margin-top:10px; padding:10px 12px; border:1px solid var(--line); border-radius:8px; background:var(--surface-2); color:var(--text); font:inherit; font-size:16px;">' + escHtml(replyDrafts[c.key] || '') + '</textarea>' +
+        '<div class="admin-actions"><button class="btn btn-primary" data-admin="msgsend" data-id="' + k + '">' + (edit ? '✏️ Enregistrer la modification' : '↩️ Envoyer') + '</button>' +
+        (edit ? '<button class="btn btn-outline" data-admin="msgcancel" data-id="' + k + '">Annuler</button>' : '') + '</div>' : '') +
+    '</details>';
+  }).join('') : '<div class="events-empty">Aucun message pour le moment.</div>';
+  if (focus) { const t = Array.from(box.querySelectorAll('textarea')).find(x => x.dataset.reply === focus); if (t) { t.focus(); t.setSelectionRange(pos, pos); } }
+}
+async function sendConvMessage(key) {
+  const texte = (replyDrafts[key] || '').trim().slice(0, 1000);
+  if (!texte) { alert('Écrivez votre message avant de l\'envoyer.'); return; }
+  const c = buildConversations().find(x => x.key === key);
+  if (!c) return;
+  const edit = msgEditing[key];
+  // Une remarque sans réponse reçoit la réponse ; sinon c'est un nouveau message
+  const attente = Object.values(adminRemarks).filter(r => convKey(r) === key && !r.deAdmin && !r.reponse)
+    .sort((a, b) => msgSec(b.date) - msgSec(a.date))[0];
+  if (edit) await updateDoc(doc(db, 'remarques', edit), { reponse: texte });
+  else if (attente) await updateDoc(doc(db, 'remarques', attente._id), { reponse: texte, reponseDate: serverTimestamp() });
+  else await setDoc(doc(collection(db, 'remarques')), { uid: c.uid, nom: c.nom, email: c.email, message: '', deAdmin: true, reponse: texte, reponseDate: serverTimestamp(), date: serverTimestamp() });
+  delete replyDrafts[key]; delete msgEditing[key];
+  renderAdminRemarks();
 }
 
 /* ---------- PARCOURS EN PAUSE ----------
@@ -2415,16 +2462,20 @@ document.getElementById('admin-view').addEventListener('click', async (ev) => {
       openTrace(id);
     } else if (action === 'delsig') {
       if (confirm('Supprimer ce signalement ?')) await deleteDoc(doc(db, 'signalements', id));
-    } else if (action === 'replyremark') {
-      const reponse = (replyDrafts[id] ?? adminRemarks[id]?.reponse ?? '').trim();
-      if (!reponse) alert('Écrivez votre réponse avant de l\'envoyer.');
-      else {
-        await updateDoc(doc(db, 'remarques', id), { reponse: reponse.slice(0, 1000), reponseDate: serverTimestamp() });
-        delete replyDrafts[id];
-        alert('Réponse enregistrée.');
+    } else if (action === 'msgsend') {
+      await sendConvMessage(id);
+    } else if (action === 'msgedit') {
+      const r = adminRemarks[id];
+      if (r) { const k = convKey(r); msgEditing[k] = id; replyDrafts[k] = r.reponse || ''; renderAdminRemarks(); }
+    } else if (action === 'msgcancel') {
+      delete msgEditing[id]; delete replyDrafts[id]; renderAdminRemarks();
+    } else if (action === 'msgdelrep') {
+      if (confirm('Supprimer ce message ? Le participant ne le verra plus.')) {
+        if (adminRemarks[id]?.deAdmin) await deleteDoc(doc(db, 'remarques', id));
+        else await updateDoc(doc(db, 'remarques', id), { reponse: deleteField(), reponseDate: deleteField() });
       }
     } else if (action === 'delremark') {
-      if (confirm('Supprimer cette remarque ?')) await deleteDoc(doc(db, 'remarques', id));
+      if (confirm('Supprimer ce message reçu (et la réponse qui lui est liée) ?')) await deleteDoc(doc(db, 'remarques', id));
     } else if (action === 'delphoto') {
       if (confirm('Supprimer cette photo de ' + (btn.dataset.name || 'ce participant') + ' ?\n\nLe parcours reste validé, seule la photo est retirée (et ses 2 points).')) {
         await updateDoc(doc(db, 'traces', btn.dataset.trace, 'validations', id), { photo: deleteField() });
@@ -7785,7 +7836,7 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
 /* Pastilles rouges : éléments arrivés depuis le dernier clic dans le bloc (mémorisé sur cet appareil) */
 (function () {
   const sources = ['#admin-ptable-body tr[data-uid]', '#admin-pending > :not(.events-empty)', '#admin-photos .admin-photo',
-    '' /* fil d'activité : pas de pastille */, '#admin-remarks > :not(.events-empty)', '#admin-sigs > :not(.events-empty)'];
+    '' /* fil d'activité : pas de pastille */, '#admin-remarks .msgr-in', '#admin-sigs > :not(.events-empty)'];
   const keyOf = (n) => n.dataset.uid || (n.querySelector('img') ? n.querySelector('img').src.slice(-80) : n.textContent.trim().slice(0, 160));
   // Pastille sur le lien « Admin » de l'accueil : somme de toutes les nouveautés
   const link = document.getElementById('nav-admin-link');
@@ -7805,7 +7856,7 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
     const box = document.querySelector(sel.split(' ')[0]);
     const panel = box && box.closest('.dash-p');
     if (!panel) return;
-    const store = 'adminVu' + i;
+    const store = i === 4 ? 'adminVuMsg' : 'adminVu' + i;
     let seen = null, timer = null;
     try { seen = JSON.parse(localStorage.getItem(store)); } catch (e) {}
     const badge = document.createElement('span');
