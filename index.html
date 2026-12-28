@@ -959,15 +959,13 @@
 
 <div id="admin-view">
   <div class="content">
-    <div class="page-title" style="margin-top:20px;">Administration</div>
-    <div class="page-sub">Événements, inscrits et photos de la galerie.</div>
-    <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin:0 0 20px;">
-      <button class="btn btn-primary" id="admin-export-btn" type="button" style="width:auto; padding:10px 16px;">📥 Exporter les résultats (Excel)</button>
-      <span class="msg" id="admin-export-msg" style="margin:0;"></span>
-    </div>
     <div class="admin-card" id="admin-season-card" style="margin-bottom:22px;">
       <div class="section-title" style="margin-top:0;">🚦 Saison</div>
       <div id="admin-season-status" style="font-size:14px; color:var(--text); margin-bottom:12px; line-height:1.5;"></div>
+      <div id="admin-tools-row" style="display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin:0 0 12px;">
+        <button class="btn btn-primary" id="admin-export-btn" type="button" style="width:auto; padding:6px 12px; font-size:12px;">📥 Exporter les résultats (Excel)</button>
+        <span class="msg" id="admin-export-msg" style="margin:0;"></span>
+      </div>
       <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
         <label for="admin-season-date" style="font-size:13px; color:var(--text-dim);">Date de début</label>
         <input type="date" id="admin-season-date" style="padding:9px 10px; border-radius:10px; border:1px solid var(--line); background:var(--surface-2); color:var(--text); font-size:14px;">
@@ -7762,13 +7760,13 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
   reset.type = 'button';
   reset.className = 'btn btn-outline';
   reset.textContent = '↺ Disposition d’origine';
-  reset.style.cssText = 'width:auto; margin:0 0 8px; padding:5px 10px; font-size:12px;';
+  reset.style.cssText = 'width:auto; margin:0; padding:6px 12px; font-size:12px;';
   reset.addEventListener('click', () => {
     initial.forEach(panel => dash.appendChild(panel));
     try { localStorage.removeItem(ORDER_KEY); } catch (e) {}
     window.dispatchEvent(new Event('resize'));
   });
-  content.insertBefore(reset, dash);
+  el('admin-tools-row').appendChild(reset);
   el('admin-traces').parentElement.open = true;
 })();
 </script>
