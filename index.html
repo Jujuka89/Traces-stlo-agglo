@@ -632,7 +632,7 @@
     </div>
     <div style="padding:12px;">
       <div id="chat-list" style="max-height:min(300px, 35vh); overflow-y:auto; display:flex; flex-direction:column; gap:8px;"></div>
-      <textarea id="chat-text" maxlength="1000" placeholder="Écrivez à l'organisateur…" style="width:100%; box-sizing:border-box; min-height:60px; margin:10px 0 8px; padding:10px 12px; border:1px solid var(--line); border-radius:8px; background:var(--surface-2); color:var(--text); font:inherit; font-size:16px;"></textarea>
+      <textarea id="chat-text" maxlength="1000" placeholder="Écrivez à Ride-to-Saint-Lô…" style="width:100%; box-sizing:border-box; min-height:60px; margin:10px 0 8px; padding:10px 12px; border:1px solid var(--line); border-radius:8px; background:var(--surface-2); color:var(--text); font:inherit; font-size:16px;"></textarea>
       <button class="btn btn-primary" id="chat-send" type="button" style="width:100%;">Envoyer</button>
       <div class="msg" id="chat-status"></div>
     </div>
@@ -7063,7 +7063,7 @@ function renderMyRemarks() {
     '<div style="align-self:' + (mine ? 'flex-end' : 'flex-start') + '; max-width:85%; padding:8px 12px; border-radius:12px; background:var(--surface-2); border:1px solid ' + (mine ? 'var(--line)' : 'var(--accent)') + '; font-size:14px; color:var(--text); white-space:pre-wrap; overflow-wrap:anywhere;">' +
       '<div style="font-size:11px; color:var(--text-dim);">' + who + (date?.seconds ? ' · ' + new Date(date.seconds * 1000).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '') + '</div>' +
       escHtml(text) + '</div>' });
-  const bubbles = myRemarks.flatMap(r => [...(r.deAdmin ? [] : [bubble('Vous', r.message || '', r.date, true)]), ...(r.reponse ? [bubble('Organisateur', r.reponse, r.reponseDate, false)] : [])]);
+  const bubbles = myRemarks.flatMap(r => [...(r.deAdmin ? [] : [bubble('Vous', r.message || '', r.date, true)]), ...(r.reponse ? [bubble('Ride-to-Saint-Lô', r.reponse, r.reponseDate, false)] : [])]);
   const box = document.getElementById('chat-list');
   box.innerHTML = bubbles.sort((a, b) => a.t - b.t).map(b => b.html).join('') || '<div style="font-size:13px; color:var(--text-dim);">Aucun message pour le moment.</div>';
   box.scrollTop = box.scrollHeight; // dernier message visible
