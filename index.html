@@ -2203,11 +2203,12 @@ function renderAdminRemarks() {
       '<div class="' + (m.mine ? '' : 'msgr-in') + '" style="align-self:' + (m.mine ? 'flex-end' : 'flex-start') + '; max-width:85%; padding:8px 12px; border-radius:12px; background:var(--surface-2); border:1px solid ' + (m.mine ? 'var(--accent)' : 'var(--line)') + ';">' +
         '<div style="font-size:11px; color:var(--text-dim);">' + escHtml(m.mine ? 'Vous' : (c.nom || 'Anonyme')) + ' · ' + msgDate(m.date) +
           (m.mine ? '<button type="button" ' + small + ' data-admin="msgedit" data-id="' + escHtml(m.id) + '" title="Modifier">✏️</button>' : '') +
-          '<button type="button" ' + small + ' data-admin="' + (m.mine ? 'msgdelrep' : 'delremark') + '" data-id="' + escHtml(m.id) + '" title="Supprimer">🗑</button></div>' +
+          '<button type="button" ' + small + ' data-admin="' + (m.mine ? 'msgdelrep' : 'delremark') + '" data-id="' + escHtml(m.id) + '" title="Supprimer ce message">🗑 Supprimer</button></div>' +
         '<div style="font-size:14px; color:var(--text); white-space:pre-wrap; overflow-wrap:anywhere;">' + escHtml(m.text) + '</div></div>').join('');
     const canWrite = c.uid || edit || c.msgs.some(m => !m.mine);
     return '<details class="admin-card" data-conv="' + k + '"' + (msgOpen.has(c.key) ? ' open' : '') + '>' +
-      '<summary style="cursor:pointer;"><strong>' + escHtml(c.nom || 'Anonyme') + '</strong>' + (c.last.mine ? '' : ' <span class="menu-badge" style="display:inline-block; background:#E5262B; color:#fff; border-radius:9px; padding:0 7px; font-size:11px;">à répondre</span>') +
+      '<summary style="cursor:pointer;"><strong>' + escHtml(c.nom || 'Anonyme') + '</strong>' +
+        '<button type="button" class="btn btn-danger" data-admin="msgdelconv" data-id="' + k + '" style="float:right; width:auto; margin:0 0 0 8px; padding:4px 9px; font-size:12px;">🗑 Supprimer</button>' + (c.last.mine ? '' : ' <span class="menu-badge" style="display:inline-block; background:#E5262B; color:#fff; border-radius:9px; padding:0 7px; font-size:11px;">à répondre</span>') +
         '<div class="event-meta" style="margin:4px 0 0;">' + escHtml([c.email, msgDate(c.last.date)].filter(Boolean).join(' · ')) + '</div>' +
         '<div class="event-meta" style="margin:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">' + (c.last.mine ? 'Vous : ' : '') + escHtml(c.last.text.slice(0, 90)) + '</div></summary>' +
       '<div style="display:flex; flex-direction:column; gap:8px; margin-top:10px;">' + bubbles + '</div>' +
@@ -2469,6 +2470,13 @@ document.getElementById('admin-view').addEventListener('click', async (ev) => {
       if (r) { const k = convKey(r); msgEditing[k] = id; replyDrafts[k] = r.reponse || ''; renderAdminRemarks(); }
     } else if (action === 'msgcancel') {
       delete msgEditing[id]; delete replyDrafts[id]; renderAdminRemarks();
+    } else if (action === 'msgdelconv') {
+      ev.preventDefault(); // le bouton est dans le titre : ne pas déplier la conversation
+      const docs = Object.values(adminRemarks).filter(r => convKey(r) === id);
+      if (docs.length && confirm('Supprimer toute la conversation avec ' + (docs[0].nom || 'ce participant') + ' ?\n\nLes messages disparaîtront aussi de sa messagerie. Cette action est définitive.')) {
+        for (const r of docs) await deleteDoc(doc(db, 'remarques', r._id));
+        delete replyDrafts[id]; delete msgEditing[id]; msgOpen.delete(id);
+      }
     } else if (action === 'msgdelrep') {
       if (confirm('Supprimer ce message ? Le participant ne le verra plus.')) {
         if (adminRemarks[id]?.deAdmin) await deleteDoc(doc(db, 'remarques', id));
