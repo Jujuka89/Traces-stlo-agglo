@@ -2127,10 +2127,10 @@ function renderAdminRemarks() {
   const list = Object.values(adminRemarks).sort((a, b) => (b.date?.seconds || 0) - (a.date?.seconds || 0));
   renderAdminFeed();
   document.getElementById('admin-remarks-count').textContent = list.length ? '(' + list.length + ')' : '';
-  box.innerHTML = list.length ? list.map(r => {
+  box.innerHTML = list.length ? list.map((r, i) => {
     const dateStr = r.date?.seconds ? new Date(r.date.seconds * 1000).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
     const meta = [r.nom || 'Anonyme', r.email || '', dateStr].filter(Boolean).join(' · ');
-    return '<div class="admin-card">' +
+    return '<div class="admin-card' + (i >= 5 ? ' dash-old' : '') + '">' +
       '<div class="event-meta" style="margin-bottom:8px;">' + escHtml(meta) + '</div>' +
       '<div class="event-desc" style="white-space:pre-wrap; color:var(--text);">' + escHtml(r.message || '') + '</div>' +
       '<textarea data-reply="' + escHtml(r._id) + '" maxlength="1000" placeholder="Votre réponse…" style="width:100%; box-sizing:border-box; min-height:70px; margin-top:10px; padding:10px 12px; border:1px solid var(--line); border-radius:8px; background:var(--surface-2); color:var(--text); font:inherit; font-size:14px;">' + escHtml(replyDrafts[r._id] ?? r.reponse ?? '') + '</textarea>' +
@@ -7877,6 +7877,22 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
   #admin-view .dash:not(.single) .dash-p:has(#admin-traces) { display: none; }
   /* Tableau de bord : 5 dernières activités et 5 derniers signalements, sans les propositions */
   #admin-view .dash:not(.single) .dash-old, #admin-view .dash:not(.single) .dash-p:has(#admin-pending) { display: none; }
+  /* Tableau de bord : aucune zone défilante, chaque carré prend la hauteur de son contenu */
+  #admin-view .dash:not(.single) { grid-auto-rows: auto; align-items: start; }
+  #admin-view .dash:not(.single) .dash-p:not(.zoom) { height: auto; grid-row: auto; overflow: visible; }
+  #admin-view .dash:not(.single) .dash-p:not(.zoom) .dash-b { overflow: visible; }
+  #admin-view .dash:not(.single) .dash-p:not(.zoom):has(#admin-ptable-body) { grid-column: 1 / -1; }
+  #admin-view .dash:not(.single) .dash-p:not(.zoom) .admin-ptable-wrap { max-height: none; overflow: visible; }
+  #admin-view .dash:not(.single) .dash-p:not(.zoom) .admin-ptable { width: 100%; min-width: 0; }
+  #admin-view .dash:not(.single) .dash-p:not(.zoom) :is(.admin-ptable th, .admin-ptable td) { white-space: normal; overflow-wrap: anywhere; }
+  /* colonnes du tableau de bord : nom, niveau, inscription, parcours, points (tout le détail dans la rubrique) */
+  #admin-view .dash:not(.single) .dash-p:not(.zoom) .admin-ptable tr > :not(:nth-child(1), :nth-child(2), :nth-child(6), :nth-child(7), :nth-child(8)) { display: none; }
+  #admin-view .dash:not(.single) .dash-p:not(.zoom) :is(.activity-row, .admin-card) { overflow-wrap: anywhere; }
+  @media (max-width: 700px) {
+    #admin-view .dash:not(.single) .dash-p:not(.zoom) .admin-ptable tr > :is(:nth-child(2), :nth-child(6)) { display: none; }
+  }
+  @media (min-width: 1200px) { #admin-view .dash:not(.single) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  #admin-view .dash:not(.single) .dash-p:not(.zoom) #admin-feed { overflow: visible !important; }
   .dash.single { display: block; }
   .dash.single .dash-p { display: none; }
   .dash.single .dash-p.current { display: flex; min-height: 60vh; }
