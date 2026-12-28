@@ -7648,7 +7648,12 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
 <style>
   #admin-view .content { max-width: none; padding-left: 10px; padding-right: 10px; }
   #admin-view .content > .page-sub { display: none; }
-  .dash { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 8px; grid-auto-flow: dense; }
+  .dash { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 8px; }
+  .dash-grip { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; font-size: 18px; line-height: 1; padding: 4px 6px; color: var(--text-dim); }
+  .dash-h { cursor: grab; user-select: none; -webkit-user-select: none; }
+  .dash-h > .section-title { margin-right: auto !important; }
+  .dash-p.moving { opacity: .6; outline: 2px dashed var(--accent); }
+  .dash-p.zoom .dash-grip { display: none; }
   .dash-p { display: flex; flex-direction: column; min-width: 0; height: 340px; background: var(--surface); border: 1px solid var(--line); border-top: 3px solid var(--accent); border-radius: 10px; overflow: hidden; }
   .dash-p.wide { grid-column: span 2; }
   .dash-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; }
@@ -7707,6 +7712,62 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
   });
   content.appendChild(dash);
   old.forEach(n => n.remove());
+
+  /* Glisser les fenêtres pour les ranger : ordre mémorisé sur cet appareil */
+  const ORDER_KEY = 'adminDashOrder';
+  const initial = Array.from(dash.children);
+  initial.forEach((panel, i) => { panel.dataset.key = i; });
+  try {
+    (JSON.parse(localStorage.getItem(ORDER_KEY)) || []).forEach(k => { if (initial[k]) dash.appendChild(initial[k]); });
+  } catch (e) {}
+  initial.forEach(panel => {
+    const head = panel.firstChild;
+    const grip = document.createElement('span');
+    grip.className = 'dash-grip';
+    grip.textContent = '⠿';
+    grip.title = 'Glisser pour déplacer';
+    head.prepend(grip);
+    head.addEventListener('pointerdown', (e) => {
+      // À la souris : toute la barre de titre. Au doigt : la poignée seule, pour pouvoir faire défiler la page.
+      if (e.button !== 0 || panel.classList.contains('zoom') || e.target.closest('button, input, select, a')) return;
+      if (e.pointerType !== 'mouse' && e.target !== grip) return;
+      e.preventDefault();
+      let last = null;
+      panel.classList.add('moving');
+      const move = (ev) => {
+        if (ev.clientY < 70) window.scrollBy(0, -15);
+        else if (ev.clientY > window.innerHeight - 70) window.scrollBy(0, 15);
+        const over = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.dash-p');
+        if (over === last) return;
+        last = over;
+        if (!over || over === panel || over.parentElement !== dash) return;
+        const after = panel.compareDocumentPosition(over) & Node.DOCUMENT_POSITION_FOLLOWING;
+        dash.insertBefore(panel, after ? over.nextSibling : over);
+      };
+      const end = () => {
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', end);
+        window.removeEventListener('pointercancel', end);
+        panel.classList.remove('moving');
+        try { localStorage.setItem(ORDER_KEY, JSON.stringify(Array.from(dash.children, p => Number(p.dataset.key)))); } catch (err) {}
+        window.dispatchEvent(new Event('resize'));
+      };
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', end);
+      window.addEventListener('pointercancel', end);
+    });
+  });
+  const reset = document.createElement('button');
+  reset.type = 'button';
+  reset.className = 'btn btn-outline';
+  reset.textContent = '↺ Disposition d’origine';
+  reset.style.cssText = 'width:auto; margin:0 0 8px; padding:5px 10px; font-size:12px;';
+  reset.addEventListener('click', () => {
+    initial.forEach(panel => dash.appendChild(panel));
+    try { localStorage.removeItem(ORDER_KEY); } catch (e) {}
+    window.dispatchEvent(new Event('resize'));
+  });
+  content.insertBefore(reset, dash);
   el('admin-traces').parentElement.open = true;
 })();
 </script>
