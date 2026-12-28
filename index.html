@@ -7844,7 +7844,8 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
 <style>
   .dash-wrap { display: flex; gap: 10px; align-items: flex-start; }
   .dash-wrap > .dash { flex: 1; min-width: 0; }
-  .dash-menu { order: 2; flex: 0 0 210px; position: sticky; top: calc(var(--header-h, 126px) + 10px); max-height: calc(100vh - var(--header-h, 126px) - 90px); overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+  .dash-menu { order: -1; flex: 0 0 260px; position: sticky; top: calc(var(--header-h, 126px) + 10px); max-height: calc(100vh - var(--header-h, 126px) - 90px); overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+  @media (min-width: 701px) { .dash-menu button { font-size: 14px !important; padding: 11px 12px !important; } }
   .dash-menu button { display: flex; align-items: center; justify-content: space-between; gap: 6px; text-align: left; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--text); font-size: 13px; cursor: pointer; }
   .dash-menu button[aria-current="page"] { border-color: var(--accent); background: var(--surface-2); font-weight: 700; }
   .menu-badge { min-width: 18px; padding: 0 5px; border-radius: 9px; background: #E5262B; color: #fff; font-size: 11px; line-height: 18px; text-align: center; }
