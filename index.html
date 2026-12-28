@@ -7837,6 +7837,9 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
   @media (min-width: 1100px) { #admin-view .dash:not(.single) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   #admin-view .dash:not(.single) .dash-p.wide { grid-column: auto; }
   #admin-view .dash:not(.single) .dash-p #admin-feed { overflow: visible !important; }
+  /* Remarques et signalements : pas sur le tableau de bord, ils s'ouvrent par le menu */
+  #admin-view .dash:not(.single) .dash-p:has(#admin-remarks),
+  #admin-view .dash:not(.single) .dash-p:has(#admin-sigs) { display: none; }
   .dash.single { display: block; }
   .dash.single .dash-p { display: none; }
   .dash.single .dash-p.current { display: flex; min-height: 60vh; }
@@ -7845,9 +7848,6 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
   @media (max-width: 700px) {
     .dash-wrap { flex-direction: column; align-items: stretch; }
     .dash-menu { order: 0; position: static; flex: none; flex-direction: column; max-height: none; overflow: visible; }
-    /* téléphone : sur le tableau de bord, le menu prend la place des remarques et des signalements */
-    #admin-view .dash:not(.single) .dash-p:has(#admin-remarks),
-    #admin-view .dash:not(.single) .dash-p:has(#admin-sigs) { display: none; }
     .dash-kpi { width: 100px; height: 88px; gap: 2px; }
     .dash-kpi b { font-size: 28px; }
     .dash-kpi span, .dash-kpi em { font-size: 11px; }
