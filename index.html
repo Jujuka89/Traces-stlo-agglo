@@ -1840,9 +1840,9 @@ function renderAdminFeed() {
   const cnt = document.getElementById('admin-feed-count');
   if (cnt) cnt.textContent = shown.length ? '(' + shown.length + ')' : '';
   const warn = feedError ? '<div class="events-empty" style="color:#FF6B6B;">Mémorisation du fil impossible (' + escHtml(feedError) + '). Ajoutez la règle Firestore pour la collection « activite ».</div>' : '';
-  box.innerHTML = warn + (shown.length ? shown.map(it => {
+  box.innerHTML = warn + (shown.length ? shown.map((it, i) => {
     const d = new Date(it.sec * 1000).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-    return '<div class="activity-row"><span>' + it.icon + '</span> ' + it.html + '<span class="activity-date">' + d + '</span></div>';
+    return '<div class="activity-row' + (i >= 5 ? ' dash-old' : '') + '"><span>' + it.icon + '</span> ' + it.html + '<span class="activity-date">' + d + '</span></div>';
   }).join('') : '<div class="events-empty">Aucune activité pour le moment.</div>');
 }
 
@@ -2301,6 +2301,7 @@ function renderAdminSigs() {
   try { renderAdminTraces(); } catch (e) {}
   document.getElementById('admin-sigs-count').textContent = list.length ? '(❤️ ' + nb('coeur') + ' · ⚠️ ' + nb('danger') + ' · 💩 ' + nb('gras') + (nbF ? ' · ❌ ' + nbF + ' chemin' + (nbF > 1 ? 's' : '') + ' fermé' + (nbF > 1 ? 's' : '') : '') + ')' : '';
   const alertFerme = nbF ? '<div class="admin-card" style="border:2px solid #FF3B30; background:rgba(255,59,48,0.12); font-weight:700; color:var(--text);">❌ ' + nbF + ' chemin' + (nbF > 1 ? 's' : '') + ' fermé' + (nbF > 1 ? 's' : '') + ' signalé' + (nbF > 1 ? 's' : '') + ' : à vérifier (pensez à mettre le parcours en pause si besoin).</div>' : '';
+  const recents = new Set([...list].sort((a, b) => (b.date?.seconds || 0) - (a.date?.seconds || 0)).slice(0, 5)); // les 5 derniers
   box.innerHTML = list.length ? alertFerme + list.map(x => {
     const info = SIG_INFO[x.type] || SIG_INFO.coeur;
     const t = TRACES[x.traceId];
@@ -2311,7 +2312,7 @@ function renderAdminSigs() {
       ? ' <a href="https://www.openstreetmap.org/?mlat=' + lat + '&mlon=' + lon + '#map=17/' + lat + '/' + lon + '" target="_blank" rel="noopener" style="color:var(--accent);">📍 Voir sur la carte</a>' : '';
     const motifNom = x.type === 'danger' && SIG_MOTIFS[x.motif] ? SIG_MOTIFS[x.motif].nom : '';
     const titre = isFerme(x) ? '❌ CHEMIN FERMÉ' : (x.type === 'danger' ? info.ico + ' Danger' + (motifNom ? ' : ' + motifNom : '') : info.ico + ' ' + info.nom);
-    return '<div class="admin-card"' + (isFerme(x) ? ' style="border-left:5px solid #FF3B30; background:rgba(255,59,48,0.08);"' : '') + '>' +
+    return '<div class="admin-card' + (recents.has(x) ? '' : ' dash-old') + '"' + (isFerme(x) ? ' style="border-left:5px solid #FF3B30; background:rgba(255,59,48,0.08);"' : '') + '>' +
       '<div style="font-weight:700; color:' + (isFerme(x) ? '#FF6B6B' : 'var(--text)') + ';">' + escHtml(titre) + '</div>' +
       '<div class="event-meta" style="margin:4px 0 8px;">' + escHtml(meta) + link + '</div>' +
       '<div class="admin-actions"><button class="btn btn-danger" data-admin="delsig" data-id="' + escHtml(x._id) + '">🗑 Supprimer</button></div>' +
@@ -7856,6 +7857,8 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
   #admin-view .dash:not(.single) .dash-p:has(#admin-overview-map),
   #admin-view .dash:not(.single) .dash-p:has(#admin-lieux-wrap),
   #admin-view .dash:not(.single) .dash-p:has(#admin-traces) { display: none; }
+  /* Tableau de bord : 5 dernières activités et 5 derniers signalements, sans les propositions */
+  #admin-view .dash:not(.single) .dash-old, #admin-view .dash:not(.single) .dash-p:has(#admin-pending) { display: none; }
   .dash.single { display: block; }
   .dash.single .dash-p { display: none; }
   .dash.single .dash-p.current { display: flex; min-height: 60vh; }
