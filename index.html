@@ -7876,7 +7876,7 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
   wrap.append(dash, menu);
   const panels = Array.from(dash.children).sort((a, b) => a.dataset.key - b.dataset.key);
   const PAGE_KEY = 'adminPage';
-  const items = panels.concat(null).map(panel => {
+  const items = [null].concat(panels).map(panel => {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.innerHTML = '<span></span><span class="menu-badge" hidden></span>';
@@ -7908,7 +7908,7 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
   refresh();
   let saved = null;
   try { saved = localStorage.getItem(PAGE_KEY); } catch (e) {}
-  open(items.find(i => i.key === saved) || items[0]);
+  open(items.find(i => i.key === saved) || items[1]); // par défaut : la première rubrique
 })();
 </script>
 
