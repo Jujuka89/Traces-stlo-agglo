@@ -7661,13 +7661,13 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
   .dash .dash-p { height: auto; grid-row: span 2; }
   .dash .dash-p:has(#admin-season-status), .dash .dash-p:has(#admin-photos) { grid-row: span 1; }
   .dash .dash-p.zoom { grid-row: auto; }
-  #admin-view .dash-p:not(.zoom) .admin-photos { grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); gap: 4px; }
-  #admin-view .dash-p:not(.zoom) .admin-photo-cap { display: none; }
-  #admin-view .dash-p:not(.zoom) .admin-photo-del { font-size: 11px; padding: 2px 4px; top: 2px; right: 2px; }
-  #admin-view .dash-p:has(#admin-season-status):not(.zoom) .dash-b { font-size: 12px; }
-  #admin-view .dash-p:has(#admin-season-status):not(.zoom) #admin-season-status { font-size: 12px !important; margin-bottom: 6px !important; }
-  #admin-view .dash-p:has(#admin-season-status):not(.zoom) input:not([type="checkbox"]) { padding: 4px 6px !important; font-size: 12px !important; }
-  #admin-view .dash-p:has(#admin-season-status):not(.zoom) .btn { padding: 4px 8px !important; font-size: 12px !important; margin-top: 0; }
+  #admin-view .dash-p:not(.zoom):not(.current) .admin-photos { grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); gap: 4px; }
+  #admin-view .dash-p:not(.zoom):not(.current) .admin-photo-cap { display: none; }
+  #admin-view .dash-p:not(.zoom):not(.current) .admin-photo-del { font-size: 11px; padding: 2px 4px; top: 2px; right: 2px; }
+  #admin-view .dash-p:has(#admin-season-status):not(.zoom):not(.current) .dash-b { font-size: 12px; }
+  #admin-view .dash-p:has(#admin-season-status):not(.zoom):not(.current) #admin-season-status { font-size: 12px !important; margin-bottom: 6px !important; }
+  #admin-view .dash-p:has(#admin-season-status):not(.zoom):not(.current) input:not([type="checkbox"]) { padding: 4px 6px !important; font-size: 12px !important; }
+  #admin-view .dash-p:has(#admin-season-status):not(.zoom):not(.current) .btn { padding: 4px 8px !important; font-size: 12px !important; margin-top: 0; }
   .dash-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; }
   #admin-view .dash-h .section-title { margin: 0 !important; font-size: 14px; }
   .dash-h button { background: none; border: 1px solid var(--line); border-radius: 6px; color: var(--text); cursor: pointer; padding: 2px 8px; }
@@ -7841,6 +7841,76 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
   });
 })();
 </script>
+<style>
+  .dash-wrap { display: flex; gap: 10px; align-items: flex-start; }
+  .dash-wrap > .dash { flex: 1; min-width: 0; }
+  .dash-menu { order: 2; flex: 0 0 210px; position: sticky; top: calc(var(--header-h, 126px) + 10px); max-height: calc(100vh - var(--header-h, 126px) - 90px); overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+  .dash-menu button { display: flex; align-items: center; justify-content: space-between; gap: 6px; text-align: left; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--text); font-size: 13px; cursor: pointer; }
+  .dash-menu button[aria-current="page"] { border-color: var(--accent); background: var(--surface-2); font-weight: 700; }
+  .menu-badge { min-width: 18px; padding: 0 5px; border-radius: 9px; background: #E5262B; color: #fff; font-size: 11px; line-height: 18px; text-align: center; }
+  .dash.single { display: block; }
+  .dash.single .dash-p { display: none; }
+  .dash.single .dash-p.current { display: flex; min-height: 60vh; }
+  .dash.single .dash-grip, .dash.single .dash-h button { display: none; }
+  .dash.single .dash-h { cursor: default; }
+  #admin-view .dash-p.current .page-sub { display: block; }
+  #admin-view .dash-p.current #admin-overview-map, #admin-view .dash-p.current #admin-lieux-map { height: 65vh !important; }
+  @media (max-width: 700px) {
+    .dash-wrap { flex-direction: column; align-items: stretch; }
+    .dash-menu { order: 0; position: static; flex: none; flex-direction: row; overflow-x: auto; }
+    .dash-menu button { white-space: nowrap; }
+  }
+</style>
+<script>
+/* Menu de la page admin : chaque rubrique s'ouvre seule ; « Tableau de bord » les montre toutes */
+(function () {
+  const dash = document.querySelector('#admin-view .dash');
+  if (!dash) return;
+  const wrap = document.createElement('div');
+  wrap.className = 'dash-wrap';
+  dash.before(wrap);
+  const menu = document.createElement('nav');
+  menu.className = 'dash-menu';
+  menu.setAttribute('aria-label', 'Rubriques d’administration');
+  wrap.append(dash, menu);
+  const panels = Array.from(dash.children).sort((a, b) => a.dataset.key - b.dataset.key);
+  const PAGE_KEY = 'adminPage';
+  const items = panels.concat(null).map(panel => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.innerHTML = '<span></span><span class="menu-badge" hidden></span>';
+    menu.appendChild(btn);
+    return { panel, btn, key: panel ? panel.dataset.key : 'all' };
+  });
+  function open(item) {
+    dash.classList.toggle('single', !!item.panel);
+    panels.forEach(p => { p.classList.remove('zoom'); p.classList.toggle('current', p === item.panel); p.querySelector('.dash-h button').textContent = '⤢'; });
+    items.forEach(i => { if (i === item) i.btn.setAttribute('aria-current', 'page'); else i.btn.removeAttribute('aria-current'); });
+    try { localStorage.setItem(PAGE_KEY, item.key); } catch (e) {}
+    window.dispatchEvent(new Event('resize')); // les cartes se redimensionnent
+  }
+  items.forEach(item => item.btn.addEventListener('click', () => {
+    open(item);
+    if (item.panel) item.panel.click(); // rubrique ouverte = nouveautés vues
+    window.scrollTo(0, 0);
+  }));
+  // Titres (avec leurs compteurs) et pastilles rouges recopiés dans le menu
+  const refresh = () => items.forEach(({ panel, btn }) => {
+    const title = panel && panel.querySelector('.dash-h > :not(.dash-grip):not(.dash-badge):not(button)');
+    const text = panel ? title.textContent.replace(/\s+/g, ' ').trim() : '▦ Tableau de bord';
+    if (btn.firstChild.textContent !== text) btn.firstChild.textContent = text;
+    const badge = panel && panel.querySelector('.dash-h > .dash-badge');
+    btn.lastChild.hidden = !badge || badge.hidden;
+    btn.lastChild.textContent = badge ? badge.textContent : '';
+  });
+  new MutationObserver(refresh).observe(dash, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden'] });
+  refresh();
+  let saved = null;
+  try { saved = localStorage.getItem(PAGE_KEY); } catch (e) {}
+  open(items.find(i => i.key === saved) || items[0]);
+})();
+</script>
+
 <style>
 #vigilance-banner{margin-bottom:12px;border-radius:8px;padding:8px 14px;text-align:center;font-size:14px;line-height:1.5;}
 #vigilance-banner a{color:inherit;text-decoration:underline;}
