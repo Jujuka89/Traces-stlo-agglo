@@ -1920,8 +1920,10 @@ function renderAdminParticipants() {
   document.getElementById('admin-ptable-count').textContent = total ? '(' + total + ')' : '';
   head.innerHTML = '<tr>' + ADMIN_PCOLS.map(c =>
     '<th data-sort="' + c.k + '">' + c.l + (adminPSort.key === c.k ? (adminPSort.dir === 1 ? ' ▲' : ' ▼') : '') + '</th>').join('') + '<th style="cursor:default;"></th></tr>';
+  // Tableau de bord : les 5 derniers inscrits (sauf pendant une recherche)
+  const derniers = new Set([...list].sort((a, b) => (b.inscrit || 0) - (a.inscrit || 0)).slice(0, 5));
   body.innerHTML = list.length ? list.map(p =>
-    '<tr data-uid="' + escHtml(p.uid) + '">' +
+    '<tr data-uid="' + escHtml(p.uid) + '"' + (q || derniers.has(p) ? '' : ' class="dash-old"') + '>' +
       '<td><strong>' + escHtml(p.nom || '(nom inconnu)') + '</strong>' + (ADMIN_UIDS.includes(p.uid) ? ' 🔧' : '') + '</td>' +
       '<td style="text-align:center;">' + (p.niveau ? p.niveau + '/5' : '—') + '</td>' +
       '<td>' + escHtml(fmtBirth(p.naiss)) + '</td>' +
