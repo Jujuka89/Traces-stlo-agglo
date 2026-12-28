@@ -150,6 +150,12 @@
     "distance_km": 26.73
   },
   {
+    "id": "le_d_zert",
+    "name": "Le Dézert",
+    "subtitle": "",
+    "distance_km": 26.93
+  },
+  {
     "id": "le_lorey",
     "name": "Le Lorey",
     "subtitle": "",
@@ -274,6 +280,12 @@
     "name": "Ste Suzanne sur Vire",
     "subtitle": "",
     "distance_km": 28.29
+  },
+  {
+    "id": "st_fromond",
+    "name": "St Fromond",
+    "subtitle": "",
+    "distance_km": 22.48
   },
   {
     "id": "st_georges_d_elle",
