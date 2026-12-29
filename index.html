@@ -3272,7 +3272,7 @@ function renderTaches() {
   const taches = Object.entries(tachesParAdmin).flatMap(([uid, t]) => Object.entries(t).map(([id, v]) => ({ ...v, uid, id })))
     .sort((a, b) => (a.fait - b.fait) || (a.echeance || '9999').localeCompare(b.echeance || '9999') || (a.date - b.date));
   renderChronologie(taches.filter(t => !t.fait && t.echeance));
-  const dernieres = new Set(taches.filter(t => !t.fait).sort((a, b) => b.date - a.date).slice(0, 5));
+  const dernieres = new Set(taches.filter(t => !t.fait).sort((a, b) => b.date - a.date).slice(0, 3));
   liste.innerHTML = taches.map(t =>
     '<div' + (dernieres.has(t) ? '' : ' class="tache-old"') + ' style="display:flex; align-items:flex-start; gap:8px; padding:6px 0; border-top:1px solid var(--line);">' +
     '<input type="checkbox" data-uid="' + escHtml(t.uid) + '" data-id="' + escHtml(t.id) + '" aria-label="Tâche faite" style="width:18px; height:18px; flex:none;"' + (t.fait ? ' checked' : '') + '>' +
@@ -8123,6 +8123,8 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
   /* Remarques et signalements : pas sur le tableau de bord, ils s'ouvrent par le menu */
   #admin-view .dash:not(.single) .dash-p:has(#admin-remarks),
   #admin-view .dash:not(.single) .dash-p:has(#admin-sigs) { display: none; }
+  /* Téléphone, tableau de bord : les tâches passent après le fil d'activité */
+  @media (max-width: 700px) { #admin-view .dash:not(.single) .dash-p:has(#admin-tasks) { order: 1; } }
   .dash.single { display: block; }
   .dash.single .dash-p { display: none; }
   .dash.single .dash-p.current { display: flex; min-height: 60vh; }
