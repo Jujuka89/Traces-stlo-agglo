@@ -2794,10 +2794,10 @@ let participantsIndex = {};
 let lastLeaderboardData = [];
 let leaderboardSortMode = 'points';
 
-/* ---------- ÉVOLUTION DU CLASSEMENT : flèches affichées 20 h après le dernier changement ---------- */
-const EVOLUTION_MS = 20 * 3600000;
+/* ---------- ÉVOLUTION DU CLASSEMENT : places gagnées ou perdues sur les dernières 24 h ---------- */
+const EVOLUTION_MS = 24 * 3600000;
 let rankHistory = []; // { uid, t (ms), pts, count, dist }
-setInterval(() => { if (lastLeaderboardData.length) renderLeaderboard(); }, 10 * 60000); // les flèches s'effacent toutes seules
+setInterval(() => { if (lastLeaderboardData.length) renderLeaderboard(); }, 10 * 60000); // la fenêtre de 24 h avance toute seule
 const rankCompare = (a, b) => leaderboardSortMode === 'gain'
   ? (b.totalGain - a.totalGain) || (b.totalDist - a.totalDist)
   : leaderboardSortMode === 'km'
@@ -2813,18 +2813,13 @@ function ranksWhere(keep) {
   });
   return new Map(Object.values(c).sort(rankCompare).map((r, i) => [r.uid, i + 1]));
 }
-// Places gagnées (+) ou perdues (-) lors du dernier changement ; null s'il n'y en a pas eu depuis 20 h
+// Places gagnées (+) ou perdues (-) par rapport au classement d'il y a 24 h ; null s'il n'y avait encore personne
 function rankEvolution() {
   const limit = Date.now() - EVOLUTION_MS;
-  const times = [...new Set(rankHistory.map(e => e.t).filter(t => t > limit))].sort((a, b) => b - a);
-  for (const T of times) {
-    const before = ranksWhere(t => t < T), after = ranksWhere(t => t <= T);
-    // un nouveau venu part de la dernière place
-    if (![...after].some(([uid, rank]) => (before.get(uid) || before.size + 1) !== rank)) continue;
-    const now = ranksWhere(() => true);
-    return new Map([...now].map(([uid, rank]) => [uid, (before.get(uid) || before.size + 1) - rank]));
-  }
-  return null;
+  const before = ranksWhere(t => t <= limit);
+  if (!before.size) return null;
+  // un nouveau venu part de la dernière place
+  return new Map([...ranksWhere(() => true)].map(([uid, rank]) => [uid, (before.get(uid) || before.size + 1) - rank]));
 }
 
 /* Gains du jour (depuis minuit) à côté des participants et des tracés ; rien s'il n'y en a pas */
