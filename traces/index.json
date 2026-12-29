@@ -264,6 +264,12 @@
     "distance_km": 26.89
   },
   {
+    "id": "saint_andr_de_l_epine",
+    "name": "Saint André de l'Epine",
+    "subtitle": "",
+    "distance_km": 24.88
+  },
+  {
     "id": "st_clair_sur_l_elle",
     "name": "St Clair sur l'Elle",
     "subtitle": "",
@@ -340,6 +346,12 @@
     "name": "St Martin de Bonfossé",
     "subtitle": "",
     "distance_km": 26.75
+  },
+  {
+    "id": "st_pierre_de_semilly",
+    "name": "St Pierre de Semilly",
+    "subtitle": "",
+    "distance_km": 21.18
   },
   {
     "id": "st_vigor_des_monts",
