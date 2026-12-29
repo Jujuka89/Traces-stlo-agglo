@@ -1106,7 +1106,10 @@
       <div id="nav-lock"><button id="nav-unlock" type="button"><div class="fill"></div><span>🔒 Écran verrouillé · maintenez pour déverrouiller</span></button></div>
     </div>
     <div id="sig-box" style="display:none; margin-top:10px; text-align:center;">
-      <button class="btn btn-outline" id="sig-open" type="button" style="width:100%; cursor:pointer;">📍 Signaler</button>
+      <div style="display:flex; gap:8px;">
+        <button class="btn btn-outline" id="sig-open" type="button" style="flex:1; cursor:pointer;">📍 Signaler</button>
+        <button class="btn btn-outline" id="sig-photo" type="button" style="flex:1; cursor:pointer;">📸 Ajouter une photo</button>
+      </div>
       <div id="sig-choices" style="display:none; flex-wrap:wrap; gap:8px; margin-top:8px; justify-content:center;"></div>
       <div id="sig-msg" style="font-size:13px; color:var(--text-dim); margin-top:6px;"></div>
     </div>
@@ -4492,7 +4495,12 @@ function sigChoices(list) {
   box.style.display = 'flex';
   sigEl('sig-open').textContent = 'Annuler';
 }
+// Même envoi que le bouton « Ajouter une photo » du bas de la fiche, avec les messages affichés ici aussi
+sigEl('sig-photo').addEventListener('click', () => { sigReset(); document.getElementById('tp-input').click(); });
+new MutationObserver(() => { sigEl('sig-msg').textContent = document.getElementById('tp-msg').textContent; })
+  .observe(document.getElementById('tp-msg'), { childList: true });
 sigEl('sig-open').addEventListener('click', () => {
+  if (tpCancel) tpCancel();
   if (sigEl('sig-open').textContent === 'Annuler') { sigReset(); return; }
   sigEl('sig-msg').textContent = '';
   sigChoices([['coeur', '', '❤️', 'Coup de cœur'], ['gras', '', '💩', 'Passage gras'], ['danger', '', '⚠️', 'Obstacle / danger']]);
@@ -8113,6 +8121,8 @@ function tpAskPosition() {
     const bar = document.createElement('div');
     const done = (value) => { tpPlace = tpCancel = null; bar.remove(); resolve(value); };
     msg.textContent = '';
+    sigReset();
+    bar.style.textAlign = 'center';
     bar.innerHTML = '<div style="margin:8px 0;">📍 Touchez la carte à l’endroit de la photo.</div>';
     [['Envoyer sans position', null], ['Annuler', false]].forEach(([label, value]) => {
       const b = document.createElement('button');
@@ -8120,7 +8130,7 @@ function tpAskPosition() {
       b.onclick = () => done(value);
       bar.appendChild(b);
     });
-    msg.after(bar);
+    document.getElementById('map-wrap').after(bar);
     tpPlace = (p) => done({ lat: p.lat, lon: p.lng });
     tpCancel = () => done(false);
     document.getElementById('map-wrap').scrollIntoView({ behavior: 'smooth', block: 'center' });
