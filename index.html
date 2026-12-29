@@ -450,6 +450,17 @@
   .leaderboard-name { flex: 1; min-width: 90px; font-weight: 600; color: var(--text); }
   .leaderboard-count { font-family: "Space Grotesk", sans-serif; font-weight: 700; color: var(--text); white-space: nowrap; }
   .leaderboard-dist { font-family: "Space Grotesk", sans-serif; font-weight: 700; color: var(--text-dim); white-space: nowrap; font-size: 13px; }
+  /* Téléphone : classement condensé */
+  @media (max-width: 600px) {
+    #leaderboard-list .leaderboard-row { gap: 6px; padding: 6px 8px; margin-bottom: 4px; border-radius: 9px; font-size: 13px; }
+    #leaderboard-list .leaderboard-rank { font-size: 14px; width: 22px; }
+    #leaderboard-list .leaderboard-name svg { width: 16px; height: 16px; vertical-align: middle; }
+    #leaderboard-list .leaderboard-count { font-size: 13px; }
+    #leaderboard-jerseys { gap: 6px; margin-top: 10px; }
+    #leaderboard-jerseys .jersey-card { padding: 6px; border-radius: 9px; }
+    #leaderboard-jerseys .jersey-card svg { width: 44px; height: 44px; }
+    #leaderboard-jerseys .jersey-card div { font-size: 12px !important; margin-top: 1px !important; }
+  }
 
   .badges-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-bottom: 6px; }
   .badge-item { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 6px 8px; text-align: center; }
