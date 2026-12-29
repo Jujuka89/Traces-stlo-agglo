@@ -1069,7 +1069,7 @@
     <div id="admin-sigs"></div>
     <div class="admin-card" style="margin-top:32px;">
       <div class="section-title" style="margin-top:0;">📰 Fil d'activité <span id="admin-feed-count"></span></div>
-      <div class="page-sub" style="margin-bottom:12px;">Ce que font les participants : inscriptions, parcours validés, notes, remarques, propositions d'événements, départs proposés, inscriptions aux départs et signalements (les plus récents d'abord).</div>
+      <div class="page-sub" style="margin-bottom:12px;">Ce que font les participants : inscriptions, parcours validés, photos ajoutées, notes, remarques, propositions d'événements, départs proposés, inscriptions aux départs et signalements (les plus récents d'abord).</div>
       <div id="admin-feed" style="max-height:420px; overflow-y:auto; padding-right:2px;"></div>
     </div>
   </div>
@@ -1828,9 +1828,16 @@ let unsubFeed = null;
 let feedError = '';
 const feedWritten = new Set();
 const feedDeleted = new Set();
+// Photos ajoutées aux parcours : les 10 dernières de chaque trace, pour le fil d'activité
+let feedPhotos = {};
+let unsubFeedPhotos = [];
 
 function watchActivityFeed() {
   if (unsubFeed || !isAdmin()) return;
+  unsubFeedPhotos = Object.keys(TRACES).map(tid => onSnapshot(
+    query(collection(db, 'traces', tid, 'photos'), orderBy('date', 'desc'), limit(10)),
+    (snap) => { feedPhotos[tid] = snap.docs.map(d => ({ id: d.id, ...d.data() })); renderAdminFeed(); },
+    () => {}));
   unsubFeed = onSnapshot(query(collection(db, 'activite'), orderBy('sec', 'desc'), limit(FEED_MAX)), (snap) => {
     storedFeed = {};
     snap.forEach(d => { storedFeed[d.id] = d.data(); });
@@ -1898,6 +1905,13 @@ function renderAdminFeed() {
     const t = TRACES[x.traceId];
     const quoi = x.type === 'coeur' ? ['❤️', 'un coup de cœur'] : x.type === 'gras' ? ['💩', 'un passage gras'] : x.motif === 'ferme' ? ['❌', 'un chemin fermé'] : ['⚠️', 'un danger'];
     add('sig_' + x._id, x.date.seconds, quoi[0], '<b>' + escHtml(x.nom || 'Anonyme') + '</b> a signalé ' + quoi[1] + ' sur <span style="color:var(--accent);">' + escHtml(t ? t.name : x.traceId) + '</span>');
+  });
+  Object.keys(feedPhotos).forEach(tid => {
+    const t = TRACES[tid];
+    feedPhotos[tid].forEach(p => {
+      if (!(p.date && p.date.seconds)) return;
+      add('photo_' + tid + '_' + p.id + '_' + p.date.seconds, p.date.seconds, '📸', '<b>' + escHtml(p.nom || 'Anonyme') + '</b> a ajouté une photo sur <span style="color:var(--accent);">' + escHtml(t ? t.name : tid) + '</span>');
+    });
   });
   const items = Object.values(byKey).sort((a, b) => b.sec - a.sec);
   const shown = items.slice(0, FEED_MAX);
@@ -7518,7 +7532,7 @@ onAuthStateChanged(auth, async (user) => {
   updateAdminUI();
   if (user) { watchParticipations(); watchAnnulations(); } else { stopParticipationWatchers(); }
   if (!isAdmin() && unsubAdminProposals) { unsubAdminProposals(); unsubAdminProposals = null; }
-  if (!isAdmin() && unsubFeed) { unsubFeed(); unsubFeed = null; storedFeed = {}; storedFeedLoaded = false; }
+  if (!isAdmin() && unsubFeed) { unsubFeed(); unsubFeed = null; storedFeed = {}; storedFeedLoaded = false; unsubFeedPhotos.forEach(u => u()); unsubFeedPhotos = []; feedPhotos = {}; }
   if (!isAdmin() && unsubAdminUsers) { unsubAdminUsers(); unsubAdminUsers = null; adminUsers = {}; }
   if (!isAdmin() && unsubAdminRemarks) { unsubAdminRemarks(); unsubAdminRemarks = null; adminRemarks = {}; }
   if (!isAdmin() && unsubAdminSigs) { unsubAdminSigs(); unsubAdminSigs = null; adminSigs = {}; }
@@ -8084,7 +8098,7 @@ function watchTraceData(traceId) {
 }
 
 /* ---------- PHOTOS (hébergées sur Cloudinary ; Firestore ne garde que l'adresse) ---------- */
-const CLOUD_NAME = 'osuou9ri', UPLOAD_PRESET = 'photos_parcours', PHOTOS_MAX = 3;
+const CLOUD_NAME = 'osuou9ri', UPLOAD_PRESET = 'photos_parcours', PHOTOS_MAX = 5;
 const thumbUrl = (u) => u.replace('/image/upload/', '/image/upload/c_fill,w_300,h_300,q_auto,f_auto/');
 
 // Réduit la photo à 1200 px puis l'envoie ; renvoie son adresse
@@ -8203,7 +8217,7 @@ tpEl('tp-input').addEventListener('change', async (e) => {
       const r = doc(db, 'traces', traceId, 'photos', currentUser.uid + '_' + n);
       if (!(await getDoc(r)).exists()) ref = r;
     }
-    if (!ref) { msg.textContent = 'Vous avez déjà 3 photos sur ce parcours. Supprimez-en une pour en ajouter une autre.'; return; }
+    if (!ref) { msg.textContent = 'Vous avez déjà ' + PHOTOS_MAX + ' photos sur ce parcours. Supprimez-en une pour en ajouter une autre.'; return; }
     const pos = await tpAskPosition();
     if (pos === false || traceId !== currentTraceId) return;
     msg.textContent = 'Envoi…';
