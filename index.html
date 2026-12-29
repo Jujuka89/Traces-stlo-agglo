@@ -3225,18 +3225,19 @@ function majPastilleProfil() {
   badge.style.display = total ? 'block' : 'none';
 }
 // Compte d'après ce qui est réellement enregistré
-async function majPastilleInfos() {
+let unsubInfos = null;
+function majPastilleInfos() {
+  if (unsubInfos) { unsubInfos(); unsubInfos = null; }
   const user = currentUser;
   nbInfosVides = 0; majPastilleProfil();
   if (!user) return;
-  try {
-    const d = (await getDoc(doc(db, 'users', user.uid))).data() || {};
-    if (currentUser?.uid !== user.uid) return;
+  unsubInfos = onSnapshot(doc(db, 'users', user.uid), { includeMetadataChanges: true }, snap => {
+    if (snap.metadata.fromCache) return; // copie locale incomplète : on attend la réponse du serveur
+    const d = snap.data() || {};
     const [prenom, ...reste] = (user.displayName || '').trim().split(/\s+/);
-    const vides = [prenom, reste.join(' '), d.dateNaissance, d.sexe].filter(v => !v).length;
-    nbInfosVides = vides;
+    nbInfosVides = [prenom, reste.join(' '), d.dateNaissance, d.sexe].filter(v => !v).length;
     majPastilleProfil();
-  } catch (e) { console.warn('Informations du profil indisponibles', e); }
+  }, e => console.warn('Informations du profil indisponibles', e));
 }
 // Tâches des admins : chacun enregistre les siennes dans son document « users », la liste les réunit toutes
 const tachesParAdmin = {};
