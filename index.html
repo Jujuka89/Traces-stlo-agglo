@@ -996,6 +996,12 @@
       </label>
       <div class="msg" id="admin-season-msg"></div>
     </div>
+    <div class="admin-card" id="admin-notes-card" style="margin-bottom:22px;">
+      <div class="section-title" style="margin-top:0;">📝 Notes</div>
+      <textarea id="admin-notes" aria-label="Notes" rows="5" disabled placeholder="Vos pense-bêtes, idées, choses à faire…" style="width:100%; box-sizing:border-box; padding:10px 12px; border-radius:10px; border:1px solid var(--line); background:var(--surface-2); color:var(--text); font:inherit; font-size:14px; resize:vertical;"></textarea>
+      <button class="btn btn-primary" id="admin-notes-save" type="button" disabled style="width:auto; margin-top:8px; padding:8px 14px;">Enregistrer</button>
+      <div class="msg" id="admin-notes-msg" role="status"></div>
+    </div>
     <div style="margin-bottom:28px;">
       <div class="section-title" style="margin-top:0;">👥 Participants <span id="admin-ptable-count"></span></div>
       <div class="page-sub" style="margin-bottom:10px;">Cliquez sur une ligne pour voir le détail d'un participant et supprimer un parcours qu'il a effectué. La corbeille 🗑 supprime le participant. Cliquez sur un en-tête pour trier.</div>
@@ -3225,6 +3231,29 @@ async function majPastilleInfos() {
     majPastilleProfil();
   } catch (e) { console.warn('Informations du profil indisponibles', e); }
 }
+// Notes de l'admin : enregistrées dans son propre document « users »
+let notesChargees = null;
+async function loadAdminNotes() {
+  if (!currentUser || notesChargees === currentUser.uid) return;
+  const uid = notesChargees = currentUser.uid;
+  const zone = document.getElementById('admin-notes'), btn = document.getElementById('admin-notes-save'), msg = document.getElementById('admin-notes-msg');
+  zone.disabled = btn.disabled = true; zone.value = ''; msg.textContent = 'Chargement…';
+  try {
+    const snap = await getDoc(doc(db, 'users', uid));
+    if (currentUser?.uid !== uid) return;
+    zone.value = snap.data()?.notesAdmin || '';
+    zone.disabled = btn.disabled = false; msg.textContent = '';
+  } catch (e) { notesChargees = null; msg.textContent = 'Notes indisponibles (' + (e.code || e.message) + '). Rouvrez la page admin.'; }
+}
+document.getElementById('admin-notes-save').addEventListener('click', async () => {
+  const msg = document.getElementById('admin-notes-msg');
+  if (!isAdmin()) return;
+  msg.textContent = 'Enregistrement…';
+  try {
+    await setDoc(doc(db, 'users', currentUser.uid), { notesAdmin: document.getElementById('admin-notes').value }, { merge: true });
+    msg.textContent = '✅ Notes enregistrées.';
+  } catch (e) { msg.textContent = '⚠️ Enregistrement impossible (' + (e.code || e.message) + ').'; }
+});
 async function renderBirth(uid) {
   const box = document.getElementById('participant-birth');
   const nameBox = document.getElementById('participant-identity');
@@ -5098,7 +5127,7 @@ function showAdmin() {
   // en arrivant sur la page admin : toujours le tableau de bord
   if (adminView.style.display !== 'block') adminView.querySelector('.dash-menu button')?.click();
   adminView.classList.add('has-header'); adminView.style.display = 'block';
-  watchAdminProposals(); watchPublicEvents(); renderAdminPublished(); watchAdminUsers(); watchActivityFeed(); renderAdminUsers(); renderAdminGallery(); watchAdminRemarks(); renderAdminRemarks(); watchAdminSigs(); renderAdminSigs(); renderAdminSeason(); try { renderAdminLieux(); } catch (e) { console.error(e); }
+  watchAdminProposals(); watchPublicEvents(); renderAdminPublished(); watchAdminUsers(); watchActivityFeed(); renderAdminUsers(); renderAdminGallery(); watchAdminRemarks(); renderAdminRemarks(); watchAdminSigs(); renderAdminSigs(); renderAdminSeason(); loadAdminNotes(); try { renderAdminLieux(); } catch (e) { console.error(e); }
   try { renderAdminOverview(true); } catch (e) {}
   window.scrollTo(0, 0);
 }
@@ -7909,6 +7938,7 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
   const groups = [
     [Array.from(el('admin-ptable-search').parentElement.children), true],
     [Array.from(el('admin-season-card').children)],
+    [Array.from(el('admin-notes-card').children)],
     [Array.from(cols[0].children)],
     [Array.from(cols[1].children)],
     [range(titleOf('admin-feed-count').parentElement.firstElementChild, el('admin-feed'))],
@@ -7919,7 +7949,7 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
     [range(titleOf('admin-lieux-count'), el('admin-lieux-wrap'))],
     [range(titleOf('admin-traces-count'), el('admin-traces').parentElement)]
   ];
-  const old = [el('admin-season-card'), el('admin-ptable-search').parentElement, content.querySelector('.admin-grid'), el('admin-feed').parentElement];
+  const old = [el('admin-season-card'), el('admin-notes-card'), el('admin-ptable-search').parentElement, content.querySelector('.admin-grid'), el('admin-feed').parentElement];
   const dash = document.createElement('div');
   dash.className = 'dash';
   groups.forEach(([nodes, wide]) => {
