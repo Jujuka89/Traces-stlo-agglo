@@ -1151,6 +1151,18 @@
 
     </div>
 
+    <div id="tp-box" style="display:none;">
+      <div class="section-title">Photos du parcours</div>
+      <div class="chart-card">
+        <label class="btn btn-green" for="tp-input" id="tp-add" style="display:inline-block; cursor:pointer;">Ajouter une photo</label>
+        <input type="file" accept="image/*" id="tp-input" hidden>
+        <div class="msg" id="tp-msg" role="status"></div>
+        <div id="tp-grid" style="display:grid; grid-template-columns:repeat(auto-fill,minmax(96px,1fr)); gap:8px; margin-top:10px;"></div>
+        <button type="button" class="btn" id="tp-more" style="display:none; margin-top:10px;">Voir plus de photos</button>
+        <div style="font-size:12px; color:var(--text-dim); margin-top:8px;">3 photos maximum par personne et par parcours. Les photos sont visibles par les inscrits et hébergées par Cloudinary.</div>
+      </div>
+    </div>
+
     <div class="section-title">Participants ayant validé</div>
     <div class="chart-card">
       <table>
@@ -2539,6 +2551,7 @@ document.getElementById('admin-view').addEventListener('click', async (ev) => {
         for (const t of TRACE_LIST) {
           await deleteDoc(doc(db, 'traces', t.id, 'validations', id));
           await deleteDoc(doc(db, 'traces', t.id, 'votes', id));
+          for (let n = 1; n <= PHOTOS_MAX; n++) await deleteDoc(doc(db, 'traces', t.id, 'photos', id + '_' + n));
         }
         await deleteDoc(doc(db, 'users', id));
       }
@@ -3872,6 +3885,7 @@ function watchGallery() {
   });
 }
 
+let galleryShown = 20;
 function renderGallery(items) {
   const grid = document.getElementById('gallery-grid');
   if (!currentUser) {
@@ -3883,12 +3897,18 @@ function renderGallery(items) {
     grid.innerHTML = '<div style="color:var(--text-dim);">Aucune photo pour le moment.</div>';
     return;
   }
-  grid.innerHTML = items.map(it =>
+  grid.innerHTML = items.slice(0, galleryShown).map(it =>
     '<div class="gallery-item">' +
-      '<img class="thumb gallery-thumb" src="' + it.photo + '" data-full="' + it.photo + '">' +
+      '<img class="thumb gallery-thumb" loading="lazy" src="' + thumbUrl(it.photo) + '" data-full="' + it.photo + '">' +
       '<div class="gallery-caption">' + it.traceName + '<br><span class="gallery-participant">' + it.nom + '</span></div>' +
     '</div>'
   ).join('');
+  if (items.length > galleryShown) {
+    const more = document.createElement('button');
+    more.className = 'btn'; more.textContent = 'Voir plus de photos';
+    more.onclick = () => { galleryShown += 20; renderGallery(items); };
+    grid.appendChild(more);
+  }
 }
 
 /* ---------- COMPTEUR DE VISITES ----------
@@ -6588,6 +6608,7 @@ function openTrace(id) {
   renderTraceDeparts();
   drawChart(trace);
   watchTraceData(id);
+  watchTracePhotos(id);
   Promise.all([loadMyValidation(id), loadMyVote(id)]).then(() => maybeShowVoteModal());
   updatePauseUI();
   showApp();
@@ -7800,7 +7821,7 @@ async function performValidation(source, durationSeconds) {
     const prevEntries = (participantsIndex[currentUser.uid] && participantsIndex[currentUser.uid].entries) || [];
     const alreadyHad = prevEntries.some(e => e.traceId === currentTraceId);
     const payload = { nom: currentUser.displayName || currentUser.email, date: serverTimestamp() };
-    if (photoDataUrl) payload.photo = photoDataUrl;
+    if (photoDataUrl) payload.photo = await sendToCloudinary(photoDataUrl);
     if (source === 'gpx' || source === 'gps') payload.viaGpx = true;
     if (source === 'honneur') payload.surHonneur = true;
     if (durationSeconds) payload.dureeSecondes = durationSeconds;
@@ -8057,6 +8078,80 @@ function watchTraceData(traceId) {
     }
   });
 }
+
+/* ---------- PHOTOS (hébergées sur Cloudinary ; Firestore ne garde que l'adresse) ---------- */
+const CLOUD_NAME = 'osuou9ri', UPLOAD_PRESET = 'photos_parcours', PHOTOS_MAX = 3;
+const thumbUrl = (u) => u.replace('/image/upload/', '/image/upload/c_fill,w_300,h_300,q_auto,f_auto/');
+
+// Réduit la photo à 1200 px puis l'envoie ; renvoie son adresse
+async function sendToCloudinary(source) {
+  const src = typeof source === 'string' ? source : URL.createObjectURL(source);
+  const img = new Image();
+  img.src = src;
+  await img.decode();
+  const k = Math.min(1, 1200 / Math.max(img.width, img.height));
+  const c = document.createElement('canvas');
+  c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  if (typeof source !== 'string') URL.revokeObjectURL(src);
+  const fd = new FormData();
+  fd.append('file', c.toDataURL('image/jpeg', 0.75));
+  fd.append('upload_preset', UPLOAD_PRESET);
+  const res = await fetch('https://api.cloudinary.com/v1_1/' + CLOUD_NAME + '/image/upload', { method: 'POST', body: fd });
+  if (!res.ok) throw new Error('envoi de la photo refusé (' + res.status + ')');
+  return (await res.json()).secure_url;
+}
+
+let tpUnsub = null, tpShown = 12, tpItems = [];
+const tpEl = (id) => document.getElementById(id);
+
+function watchTracePhotos(traceId, reset = true) {
+  if (tpUnsub) { tpUnsub(); tpUnsub = null; }
+  if (reset) { tpShown = 12; tpItems = []; tpEl('tp-grid').innerHTML = ''; tpEl('tp-msg').textContent = ''; }
+  tpEl('tp-box').style.display = currentUser ? 'block' : 'none';
+  if (!currentUser) return;
+  const q = query(collection(db, 'traces', traceId, 'photos'), orderBy('date', 'desc'), limit(tpShown));
+  tpUnsub = onSnapshot(q, (snap) => {
+    tpItems = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    tpEl('tp-more').style.display = tpItems.length >= tpShown ? '' : 'none';
+    tpEl('tp-grid').innerHTML = tpItems.map(p =>
+      '<div><img class="thumb" loading="lazy" alt="Photo de ' + escHtml(p.nom) + '" src="' + escHtml(thumbUrl(p.url)) + '" data-full="' + escHtml(p.url) + '" style="width:100%; aspect-ratio:1; object-fit:cover; border-radius:8px; cursor:pointer;">' +
+      '<div style="font-size:11px; color:var(--text-dim);">' + escHtml(p.nom) + '</div>' +
+      (p.uid === currentUser.uid || isAdmin() ? '<button type="button" data-tp-del="' + escHtml(p.id) + '" style="font-size:11px;">Supprimer</button>' : '') +
+      '</div>').join('') || '<div style="color:var(--text-dim);">Aucune photo pour le moment.</div>';
+  }, (e) => { tpEl('tp-msg').textContent = 'Photos indisponibles : ' + e.code; });
+}
+
+tpEl('tp-more').addEventListener('click', () => { tpShown += 12; watchTracePhotos(currentTraceId, false); });
+
+tpEl('tp-grid').addEventListener('click', async (e) => {
+  const id = e.target.dataset.tpDel;
+  if (!id || !confirm('Supprimer cette photo ?')) return;
+  try { await deleteDoc(doc(db, 'traces', currentTraceId, 'photos', id)); }
+  catch (err) { tpEl('tp-msg').textContent = 'Suppression impossible : ' + err.code; }
+});
+
+tpEl('tp-input').addEventListener('change', async (e) => {
+  const file = e.target.files[0], traceId = currentTraceId, msg = tpEl('tp-msg');
+  e.target.value = '';
+  if (!file || !currentUser || e.target.disabled) return;
+  e.target.disabled = true;
+  try {
+    // 3 emplacements par personne : uid_1, uid_2, uid_3
+    let ref = null;
+    for (let n = 1; n <= PHOTOS_MAX && !ref; n++) {
+      const r = doc(db, 'traces', traceId, 'photos', currentUser.uid + '_' + n);
+      if (!(await getDoc(r)).exists()) ref = r;
+    }
+    if (!ref) { msg.textContent = 'Vous avez déjà 3 photos sur ce parcours. Supprimez-en une pour en ajouter une autre.'; return; }
+    msg.textContent = 'Envoi…';
+    const url = await sendToCloudinary(file);
+    await setDoc(ref, { uid: currentUser.uid, nom: currentUser.displayName || 'Anonyme', url, date: serverTimestamp() });
+    msg.textContent = 'Photo ajoutée.';
+  } catch (err) {
+    msg.textContent = 'La photo n\'a pas été ajoutée : ' + (err.code || err.message);
+  } finally { e.target.disabled = false; }
+});
 
 /* ---------- LIGHTBOX ---------- */
 const lightbox = document.getElementById('lightbox');
