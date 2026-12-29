@@ -8173,6 +8173,7 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
   .dash-menu button[aria-current="page"] { border-color: var(--accent); background: var(--surface-2); font-weight: 700; }
   .menu-badge { min-width: 18px; padding: 0 5px; border-radius: 9px; background: #E5262B; color: #fff; font-size: 11px; line-height: 18px; text-align: center; }
   /* Rubriques absentes du tableau de bord : elles restent accessibles par le menu */
+  #admin-view .dash:not(.single) .dash-p:has(#admin-tasks),
   #admin-view .dash:not(.single) .dash-p:has(#admin-season-status),
   #admin-view .dash:not(.single) .dash-p:has(#admin-photos),
   #admin-view .dash:not(.single) .dash-p:has(#admin-news-list),
@@ -8201,8 +8202,6 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
   /* Remarques et signalements : pas sur le tableau de bord, ils s'ouvrent par le menu */
   #admin-view .dash:not(.single) .dash-p:has(#admin-remarks),
   #admin-view .dash:not(.single) .dash-p:has(#admin-sigs) { display: none; }
-  /* Téléphone, tableau de bord : les tâches passent après le fil d'activité */
-  @media (max-width: 700px) { #admin-view .dash:not(.single) .dash-p:has(#admin-tasks) { order: 1; } }
   .dash.single { display: block; }
   .dash.single .dash-p { display: none; }
   .dash.single .dash-p.current { display: flex; min-height: 60vh; }
