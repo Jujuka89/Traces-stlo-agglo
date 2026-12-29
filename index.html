@@ -3322,7 +3322,7 @@ function renderTaches() {
   if (tacheGlissee) return; // on ne redessine pas la liste pendant un glissement
   const liste = document.getElementById('admin-tasks');
   const taches = Object.entries(tachesParAdmin).flatMap(([uid, t]) => Object.entries(t).map(([id, v]) => ({ ...v, uid, id })))
-    .sort((a, b) => (a.fait - b.fait) || ((a.ordre ?? 1e9) - (b.ordre ?? 1e9)) || (a.echeance || '9999').localeCompare(b.echeance || '9999') || (a.date - b.date));
+    .sort((a, b) => (a.fait - b.fait) || ((a.ordre ?? -1) - (b.ordre ?? -1)) || (b.date - a.date)); // nouvelle tâche (pas encore rangée) en premier
   renderChronologie(taches.filter(t => !t.fait && t.echeance).sort((a, b) => a.echeance.localeCompare(b.echeance)));
   const dernieres = new Set(taches.filter(t => !t.fait).sort((a, b) => b.date - a.date).slice(0, 3));
   liste.innerHTML = taches.map(t =>
