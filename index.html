@@ -1343,8 +1343,23 @@
   <div style="background:var(--surface); border:1px solid var(--accent); border-radius:16px; padding:26px; max-width:460px; width:100%; max-height:88vh; display:flex; flex-direction:column; box-shadow:0 20px 50px rgba(0,0,0,0.5);">
     <div style="font-family:'Space Grotesk',sans-serif; font-size:21px; font-weight:700; margin-bottom:12px; color:var(--text);">📋 Règlement</div>
     <div id="onboard-rules-content" style="font-size:14px; color:var(--text-dim); line-height:1.65; text-align:left; overflow-y:auto; flex:1; margin-bottom:16px;">Chargement…</div>
-    <button class="btn btn-primary" id="onboard-rules-ok" style="width:100%;">J'ai lu le règlement · Commencer l'aventure</button>
+    <button class="btn btn-primary" id="onboard-rules-ok" style="width:100%;">J'ai lu le règlement · Continuer</button>
     <button class="btn btn-grey" id="onboard-rules-back" type="button" style="width:100%; margin-top:8px;">← Changer de parcours</button>
+  </div>
+</div>
+
+<div id="onboard-infos-modal" role="dialog" aria-modal="true" aria-label="Mes informations" style="display:none; position:fixed; inset:0; background:rgba(8,9,11,0.92); z-index:3700; align-items:center; justify-content:center; padding:20px; box-sizing:border-box;">
+  <div style="background:var(--surface); border:1px solid var(--accent); border-radius:16px; padding:26px; max-width:460px; width:100%; max-height:88vh; overflow-y:auto; box-shadow:0 20px 50px rgba(0,0,0,0.5);">
+    <div style="font-family:'Space Grotesk',sans-serif; font-size:21px; font-weight:700; margin-bottom:6px; color:var(--text);">👤 Mes informations</div>
+    <div style="font-size:13px; color:#FFF3A3; margin-bottom:12px;">Les données de vos informations servent uniquement aux classements, et à rien d’autre.</div>
+    <div style="font-size:13px; color:var(--text); margin-bottom:12px;">Vérifiez votre prénom et votre nom, puis complétez le reste.</div>
+    <label style="display:block; font-size:13px; color:var(--text-dim);">Prénom<input type="text" id="ob-firstname" autocomplete="given-name" maxlength="40" style="width:100%; box-sizing:border-box; margin:4px 0 12px; padding:10px 12px; border:1px solid var(--line); border-radius:8px; background:var(--surface-2); color:var(--text); font-size:14px;"></label>
+    <label style="display:block; font-size:13px; color:var(--text-dim);">Nom<input type="text" id="ob-lastname" autocomplete="family-name" maxlength="40" style="width:100%; box-sizing:border-box; margin:4px 0 12px; padding:10px 12px; border:1px solid var(--line); border-radius:8px; background:var(--surface-2); color:var(--text); font-size:14px;"></label>
+    <label style="display:block; font-size:13px; color:var(--text-dim);">Sexe<select id="ob-sex" style="width:100%; box-sizing:border-box; margin:4px 0 12px; padding:10px 12px; border:1px solid var(--line); border-radius:8px; background:var(--surface-2); color:var(--text); font-size:14px;"><option value="">Choisir…</option><option value="F">Femme</option><option value="H">Homme</option></select></label>
+    <label style="display:block; font-size:13px; color:var(--text-dim);">Date de naissance<input type="date" id="ob-birth" min="1920-01-01" style="width:100%; box-sizing:border-box; margin:4px 0 12px; padding:10px 12px; border:1px solid var(--line); border-radius:8px; background:var(--surface-2); color:var(--text); font-size:14px;"></label>
+    <div class="msg err" id="ob-msg" role="status"></div>
+    <button class="btn btn-primary" id="ob-ok" type="button" style="width:100%;">Valider et commencer l'aventure</button>
+    <button class="btn btn-grey" id="ob-back" type="button" style="width:100%; margin-top:8px;">← Revenir au règlement</button>
   </div>
 </div>
 
@@ -1419,7 +1434,7 @@ let justSignedUp = false;
 let unlockedTraces = null; // null = pas encore chargé/choisi ; sinon liste d'ids accessibles
 let chosenStartTraceId = null;
 let firstTracePending = false; // lu dans users/{uid} : compte créé pendant l'attente de la saison, première trace pas encore choisie
-let needsFirstTrace = false;   // true tant que le nouveau participant n'a pas terminé les 3 popups (saison, première trace, règlement)
+let needsFirstTrace = false;   // true tant que le nouveau participant n'a pas terminé les 4 popups (saison, première trace, règlement, informations)
 let onboardingOpen = false;
 const UNLOCK_RADIUS_M = 50; // distance (m) entre deux tracés pour les considérer "collés"
 let currentTraceId = null;
@@ -6033,8 +6048,8 @@ function openStartTraceModal() {
   document.getElementById('start-trace-modal').style.display = 'flex';
 }
 
-/* ---------- PREMIÈRE CONNEXION : 3 popups à la suite ----------
-   1) « La saison commence »  2) choix de la première trace  3) règlement.
+/* ---------- PREMIÈRE CONNEXION : 4 popups à la suite ----------
+   1) « La saison commence »  2) choix de la première trace  3) règlement  4) informations personnelles.
    Rien n'est enregistré avant la validation du dernier popup : si la personne quitte avant, tout recommence à la connexion suivante.
    Tant que la saison n'a pas commencé (hors admin / testeurs), aucun popup : la première trace ne peut pas être choisie. */
 function maybeStartOnboarding() {
@@ -6051,7 +6066,7 @@ function maybeStartOnboarding() {
   document.getElementById('season-start-modal').style.display = 'flex';
 }
 function closeOnboarding() {
-  ['season-start-modal', 'start-trace-modal', 'onboard-rules-modal'].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = 'none'; });
+  ['season-start-modal', 'start-trace-modal', 'onboard-rules-modal', 'onboard-infos-modal'].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = 'none'; });
   onboardingOpen = false;
 }
 
@@ -6084,14 +6099,56 @@ document.getElementById('onboard-rules-back').addEventListener('click', () => {
   document.getElementById('start-trace-modal').style.display = 'flex';
 });
 
-// Popup 3 validé : enregistrement de la première trace, c'est terminé
-const onboardRulesOk = document.getElementById('onboard-rules-ok');
-onboardRulesOk.addEventListener('click', async () => {
+// Popup 3 → popup 4 : prénom, nom, sexe et date de naissance (pré-remplis avec ce qui est déjà connu)
+document.getElementById('onboard-rules-ok').addEventListener('click', async () => {
   if (!chosenStartTraceId || !currentUser) return;
-  const btn = onboardRulesOk;
+  const uid = currentUser.uid;
+  const [prenom, ...reste] = (currentUser.displayName || '').trim().split(/\s+/);
+  document.getElementById('ob-firstname').value = prenom || '';
+  document.getElementById('ob-lastname').value = reste.join(' ');
+  document.getElementById('ob-sex').value = '';
+  document.getElementById('ob-birth').value = '';
+  document.getElementById('ob-birth').max = new Date().toISOString().slice(0, 10);
+  document.getElementById('ob-msg').textContent = '';
+  onboardInfosOk.disabled = true;
+  document.getElementById('onboard-rules-modal').style.display = 'none';
+  document.getElementById('onboard-infos-modal').style.display = 'flex';
+  try {
+    const d = (await getDoc(doc(db, 'users', uid))).data() || {};
+    if (currentUser?.uid !== uid) return;
+    document.getElementById('ob-sex').value = d.sexe || '';
+    document.getElementById('ob-birth').value = d.dateNaissance || '';
+  } catch (e) { console.warn('Informations du profil indisponibles', e); }
+  onboardInfosOk.disabled = false;
+});
+document.getElementById('ob-back').addEventListener('click', () => {
+  document.getElementById('onboard-infos-modal').style.display = 'none';
+  document.getElementById('onboard-rules-modal').style.display = 'flex';
+});
+
+// Popup 4 validé : enregistrement des informations et de la première trace, c'est terminé
+const onboardInfosOk = document.getElementById('ob-ok');
+onboardInfosOk.addEventListener('click', async () => {
+  if (!chosenStartTraceId || !currentUser) return;
+  const btn = onboardInfosOk, msg = document.getElementById('ob-msg');
+  const prenom = capitalizeName(document.getElementById('ob-firstname').value);
+  const nomFamille = capitalizeName(document.getElementById('ob-lastname').value);
+  const sexe = document.getElementById('ob-sex').value;
+  const naissance = document.getElementById('ob-birth');
+  msg.textContent = '';
+  if (!prenom || !nomFamille || !sexe || !naissance.value || naissance.value < naissance.min || naissance.value > naissance.max) {
+    msg.textContent = 'Renseignez votre prénom, votre nom, votre sexe et une date de naissance valide.';
+    return;
+  }
   const label = btn.textContent;
   btn.disabled = true; btn.textContent = 'Enregistrement…';
   try {
+    const nom = prenom + ' ' + nomFamille;
+    await updateProfile(currentUser, { displayName: nom });
+    await setDoc(doc(db, 'users', currentUser.uid), { nom, sexe, dateNaissance: naissance.value }, { merge: true });
+    partagerSexe(sexe);
+    await partagerEligibilite(naissance.value).catch(e => console.warn('Éligibilité au maillot blanc non partagée', e));
+    naissanceChargee = null; // le profil sera relu à sa prochaine ouverture
     // Sécurité : si le serveur a déjà une liste de traces pour ce compte, on la garde (on ne l'écrase jamais par une seule trace)
     const sOn = await getDocFromServer(doc(db, 'users', currentUser.uid));
     const dOn = sOn.exists() ? sOn.data() : {};
