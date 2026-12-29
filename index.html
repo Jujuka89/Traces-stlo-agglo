@@ -357,6 +357,7 @@
   #admin-lieux-list .admin-fold { border-top: 1px solid var(--line); }
   /* Panneaux des parkings un peu plus petits quand la carte est dézoomée */
   .zoom-loin .pk-badge, .zoom-loin .pk-icon { scale: 0.7; }
+  .poi-icon, .map-photo { scale: var(--zk, 1); }
   /* Étiquettes des parkings : gardées droites pendant la navigation */
   .pk-badge, .pk-icon { transition: transform 0.6s linear; }
   #map-wrap.nav-active .pk-badge, #map-wrap.nav-active .pk-icon { transform: rotate(var(--nav-rot, 0deg)); }
@@ -1378,7 +1379,12 @@
 <script>
   // Carte dézoomée : classe « zoom-loin » pour réduire les panneaux des parkings
   if (window.L) L.Map.addInitHook(function () {
-    this.on('zoomend', () => this.getContainer().classList.toggle('zoom-loin', this.getZoom() < 14));
+    this.on('zoomend', () => {
+      const z = this.getZoom();
+      this.getContainer().classList.toggle('zoom-loin', z < 14);
+      // ronds photo et pictos des signalements : taille réelle à partir du zoom 15, puis de plus en plus petits
+      this.getContainer().style.setProperty('--zk', Math.max(0.35, Math.min(1, 1 - (15 - z) * 0.2)).toFixed(2));
+    });
   });
 </script>
 <script src="https://unpkg.com/leaflet-polylinedecorator@1.6.0/dist/leaflet.polylineDecorator.js"></script>
@@ -8156,7 +8162,7 @@ function tpRenderMap() {
   placed.forEach(p => {
     // Miniature ronde de 96 px, légère (affichée en 44 px)
     const mini = escHtml(p.url.replace('/image/upload/', '/image/upload/c_fill,w_96,h_96,q_auto,f_auto/'));
-    const icon = L.divIcon({ className: '', html: '<img src="' + mini + '" alt="Photo de ' + escHtml(p.nom) + '" style="display:block; width:44px; height:44px; box-sizing:border-box; object-fit:cover; border-radius:50%; border:2px solid #fff; box-shadow:0 1px 5px rgba(0,0,0,.5);">', iconSize: [44, 44], iconAnchor: [22, 22] });
+    const icon = L.divIcon({ className: '', html: '<img src="' + mini + '" class="map-photo" alt="Photo de ' + escHtml(p.nom) + '" style="display:block; width:44px; height:44px; box-sizing:border-box; object-fit:cover; border-radius:50%; border:2px solid #fff; box-shadow:0 1px 5px rgba(0,0,0,.5);">', iconSize: [44, 44], iconAnchor: [22, 22] });
     L.marker([p.lat, p.lon], { icon }).bindPopup(() => {
       const box = document.createElement('div');
       const img = document.createElement('img');
