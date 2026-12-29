@@ -578,9 +578,9 @@
 
   #lightbox {
     display: none; position: fixed; inset: 0; background: rgba(8,9,11,0.94);
-    z-index: 3000; align-items: center; justify-content: center; padding: 20px;
+    z-index: 3000; flex-direction: column; align-items: center; justify-content: center; padding: 20px;
   }
-  #lightbox img { max-width: 100%; max-height: 90vh; border-radius: 10px; }
+  #lightbox img { max-width: 100%; max-height: 85vh; border-radius: 10px; }
 
   #loading-screen {
     position: fixed; inset: 0; background: var(--bg); z-index: 4000;
@@ -1208,7 +1208,7 @@
   </div>
 </div>
 
-<div id="lightbox"><img id="lightbox-img" src=""></div>
+<div id="lightbox"><img id="lightbox-img" src=""><div id="lightbox-caption" style="color:#fff; font-size:15px; margin-top:10px; text-align:center;"></div></div>
 
 <div id="vote-modal" style="display:none; position:fixed; inset:0; background:rgba(8,9,11,0.85); z-index:3500; align-items:center; justify-content:center; padding:20px; box-sizing:border-box;">
   <div style="background:var(--surface); border:1px solid var(--accent); border-radius:16px; padding:26px; max-width:380px; width:100%; box-shadow:0 20px 50px rgba(0,0,0,0.4);">
@@ -8150,9 +8150,10 @@ function tpRenderMap() {
       img.style.cssText = 'width:150px; height:150px; display:block; cursor:pointer;';
       img.onclick = () => {
         document.getElementById('lightbox-img').src = p.url;
+        document.getElementById('lightbox-caption').textContent = 'Photo de ' + p.nom;
         document.getElementById('lightbox').style.display = 'flex';
       };
-      box.append(img, document.createTextNode(p.nom));
+      box.append(img, document.createTextNode('Photo de ' + p.nom));
       return box;
     }).addTo(tpLayer);
   });
@@ -8228,6 +8229,8 @@ document.addEventListener('click', (e) => {
   if (e.target.classList.contains('thumb')) {
     if (!currentUser && e.target.closest('#gallery-view')) return; // visiteur : pas d'agrandissement des photos floutées
     document.getElementById('lightbox-img').src = e.target.dataset.full;
+    const who = e.target.closest('.gallery-item')?.querySelector('.gallery-participant')?.textContent;
+    document.getElementById('lightbox-caption').textContent = who ? 'Photo de ' + who : (e.target.alt || '');
     lightbox.style.display = 'flex';
   } else if (e.target === lightbox || e.target.id === 'lightbox-img') {
     lightbox.style.display = 'none';
