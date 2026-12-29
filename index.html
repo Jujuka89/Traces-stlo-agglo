@@ -6727,6 +6727,15 @@ function ouvrirDepart(traceId, pourAmis) {
   document.getElementById('depart-note').value = '';
   fillDepartParkings(trace);
   fillDepartLevels();
+  // Niveau déjà estimé : il est imposé, la liste est bloquée
+  const est = estimateLevel(participantsIndex[currentUser.uid]?.entries);
+  departLevelSel.disabled = !!est;
+  departLevelSel.style.opacity = est ? '0.6' : '';
+  if (est) {
+    departLevelSel.value = String(est.n);
+    const l = DEPART_LEVELS.find(x => x.n === est.n);
+    document.getElementById('depart-level-detail').textContent = 'Votre niveau enregistré : ' + est.n + ' – ' + l.name + '. C’est celui-ci qui sera proposé.';
+  }
   departStatus.textContent = '';
   document.getElementById('depart-send').disabled = false;
   departModalTraceId = traceId; departPourAmis = pourAmis;
