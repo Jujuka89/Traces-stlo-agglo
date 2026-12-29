@@ -409,6 +409,13 @@
     #leaderboard-jerseys .jersey-card:nth-child(odd) { grid-row: 2; }
     #leaderboard-jerseys .jersey-card:nth-child(even) { grid-row: 3; }
   }
+  /* Téléphone et tablette : le titre « Classement » au-dessus des maillots */
+  @media (max-width: 899px) {
+    #leaderboard-view .content { display: flex; flex-direction: column; }
+    #leaderboard-view .lb-main, #leaderboard-view .lb-head { display: contents; }
+    #leaderboard-view .page-title { order: -2; margin-top: 0 !important; }
+    #leaderboard-jerseys { order: -1; }
+  }
   #leaderboard-view.has-header .content { padding-top: calc(var(--header-h, 126px) + 10px); padding-bottom: 70px; }
 
   #participant-view { display: none; }
