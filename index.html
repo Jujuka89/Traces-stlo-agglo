@@ -7611,6 +7611,41 @@ function formatDuration(totalSeconds) {
   return m + ' min';
 }
 
+// Temps passé sur le circuit seulement : plus courte portion de la sortie qui le parcourt,
+// sans compter les détours hors de la trace (liaison, boucle en plus, deuxième tour).
+function dureeSurCircuit(reference, coords, times, tolerance) {
+  const ref = [reference[0]]; // circuit redécoupé en points espacés d'environ 30 m
+  for (let i = 1; i < reference.length; i++) {
+    const [a, b] = [reference[i - 1], reference[i]];
+    const n = Math.max(1, Math.ceil(haversineMeters(a[0], a[1], b[0], b[1]) / 30));
+    for (let k = 1; k <= n; k++) ref.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]);
+  }
+  const marge = tolerance / 100000; // écart en latitude au-delà duquel inutile de calculer
+  const hits = coords.map(([lat, lon]) => {
+    const h = [];
+    ref.forEach((r, i) => { if (Math.abs(r[0] - lat) <= marge && haversineMeters(r[0], r[1], lat, lon) <= tolerance) h.push(i); });
+    return h;
+  });
+  const cible = Math.floor(new Set(hits.flat()).size * 0.98);
+  if (!cible) return null;
+  const vus = new Array(ref.length).fill(0);
+  // temps[i] : secondes cumulées sur le circuit jusqu'au point i
+  const temps = [0];
+  for (let i = 1; i < coords.length; i++) {
+    const dt = (times[i] - times[i - 1]) / 1000;
+    temps.push(temps[i - 1] + (hits[i].length && hits[i - 1].length && dt > 0 ? dt : 0));
+  }
+  let nb = 0, debut = 0, meilleur = Infinity;
+  for (let fin = 0; fin < coords.length; fin++) {
+    hits[fin].forEach(i => { if (!vus[i]++) nb++; });
+    while (nb >= cible) {
+      meilleur = Math.min(meilleur, temps[fin] - temps[debut]);
+      hits[debut++].forEach(i => { if (!--vus[i]) nb--; });
+    }
+  }
+  return meilleur > 0 && meilleur < Infinity ? Math.round(meilleur) : null;
+}
+
 function parseGpxData(gpxText) {
   const xml = new DOMParser().parseFromString(gpxText, 'application/xml');
   if (xml.getElementsByTagName('parsererror').length) return null;
@@ -7632,7 +7667,9 @@ function parseGpxData(gpxText) {
     if (durationSeconds <= 0) durationSeconds = null; // horodatage incohérent, on ignore
   }
 
-  return { coords, durationSeconds };
+  const horaires = pts.map(pt => Date.parse(pt.getElementsByTagName('time')[0]?.textContent || ''));
+
+  return { coords, durationSeconds, horaires };
 }
 
 document.getElementById('gpx-input').addEventListener('change', (e) => {
@@ -7655,9 +7692,10 @@ document.getElementById('gpx-input').addEventListener('change', (e) => {
     }
     const reference = TRACES[currentTraceId].coords;
     const pct = gpxMatchPercentage(reference, parsed.coords, GPX_MATCH_TOLERANCE_M);
-    const hasDuration = !!parsed.durationSeconds;
-    const durationText = hasDuration ? ' · Temps : ' + formatDuration(parsed.durationSeconds) : '';
-    lastGpxDurationSeconds = parsed.durationSeconds;
+    const duree = parsed.durationSeconds && dureeSurCircuit(reference, parsed.coords, parsed.horaires, GPX_MATCH_TOLERANCE_M);
+    const hasDuration = !!duree;
+    const durationText = hasDuration ? ' · Temps sur le circuit : ' + formatDuration(duree) : '';
+    lastGpxDurationSeconds = duree;
 
     if (pct >= GPX_MATCH_THRESHOLD_PCT && hasDuration) {
       msg.className = 'msg ok';
