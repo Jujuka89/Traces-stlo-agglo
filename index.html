@@ -686,7 +686,7 @@
               <div class="hero-stat-box"><div class="hv"><span id="hero-count">0</span></div><div class="hl">Parcours effectués</div></div>
               <div class="hero-stat-box"><div class="hv" id="hero-points">0</div><div class="hl">Points</div></div>
               <div class="hero-stat-box"><div class="hv" id="hero-rank">--</div><div class="hl" id="hero-rank-label">Classement</div></div>
-              <a href="#" class="hero-stat-box hero-profile" id="hero-profile-link"><div class="hv">👤</div><div class="hl">Mon profil →</div><span id="friend-badge" class="reply-badge" style="display:none;"></span><span id="infos-badge" class="reply-badge" style="display:none; right:auto; left:-7px;"></span></a>
+              <a href="#" class="hero-stat-box hero-profile" id="hero-profile-link"><div class="hv">👤</div><div class="hl">Mon profil →</div><span id="friend-badge" class="reply-badge" style="display:none;"></span></a>
             </div>
             <div class="news-ticker" id="news-ticker" style="display:none;" title="Actualités">
               <span class="news-ticker-label">📣</span>
@@ -3085,9 +3085,8 @@ document.getElementById('friends-box').addEventListener('click', async ev => {
 
 function renderFriends() {
   const incoming = myFriends.filter(f => f.statut === 'attente' && f.vers === currentUser?.uid);
-  const badge = document.getElementById('friend-badge');
-  badge.textContent = incoming.length;
-  badge.style.display = incoming.length ? 'block' : 'none';
+  nbDemandesAmis = incoming.length;
+  majPastilleProfil();
   const list = document.getElementById('friends-list');
   list.innerHTML = '';
   if (!currentUser) return;
@@ -3205,19 +3204,25 @@ CASES_INFOS.forEach(id => {
   c.addEventListener('input', marquerCasesVides);
   c.addEventListener('change', marquerCasesVides);
 });
+// Une seule pastille sur « Mon profil » : demandes d'ami + informations à compléter
+var nbDemandesAmis, nbInfosVides;
+function majPastilleProfil() {
+  const badge = document.getElementById('friend-badge'), total = (nbDemandesAmis || 0) + (nbInfosVides || 0);
+  badge.textContent = total;
+  badge.style.display = total ? 'block' : 'none';
+}
 // Compte d'après ce qui est réellement enregistré
 async function majPastilleInfos() {
-  const badge = document.getElementById('infos-badge'), user = currentUser;
-  badge.style.display = 'none';
+  const user = currentUser;
+  nbInfosVides = 0; majPastilleProfil();
   if (!user) return;
   try {
     const d = (await getDoc(doc(db, 'users', user.uid))).data() || {};
     if (currentUser?.uid !== user.uid) return;
     const [prenom, ...reste] = (user.displayName || '').trim().split(/\s+/);
     const vides = [prenom, reste.join(' '), d.dateNaissance, d.sexe].filter(v => !v).length;
-    badge.textContent = vides;
-    badge.title = vides + ' information(s) à compléter dans votre profil';
-    badge.style.display = vides ? 'block' : 'none';
+    nbInfosVides = vides;
+    majPastilleProfil();
   } catch (e) { console.warn('Informations du profil indisponibles', e); }
 }
 async function renderBirth(uid) {
