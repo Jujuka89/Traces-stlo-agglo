@@ -3478,12 +3478,17 @@ function jerseySvg(fond) {
     '<path d="M36 11 V38" stroke="#555" stroke-width="1.2"/><path d="M36 38 v4" stroke="#555" stroke-width="3" stroke-linecap="round"/>' + // fermeture éclair
     '<path d="M3.5 29.5 L14.5 34.5 M68.5 29.5 L57.5 34.5 M17.5 61.5 Q36 65.5 54.5 61.5 M24 9 L18 27 M48 9 L54 27" fill="none" stroke="rgba(0,0,0,0.35)" stroke-width="1"/></svg>'; // manches, bas, coutures
 }
+// Porteur d'un maillot (personne tant que le score est nul)
+function porteurMaillot(j) {
+  const r = lastLeaderboardData.filter(x => (!j.jeune || estJeune(x.uid)) && (!j.femme || genres[x.uid]?.sexe === 'F')).sort((a, b) => (b[j.cle] - a[j.cle]) || (b.totalDist - a.totalDist))[0];
+  return r && r[j.cle] > 0 ? r : null;
+}
 function renderJerseys() {
   const box = document.getElementById('leaderboard-jerseys');
   if (!lastLeaderboardData.length) { box.innerHTML = ''; return; }
   box.innerHTML = JERSEYS.map(j => {
-    const r = lastLeaderboardData.filter(x => (!j.jeune || estJeune(x.uid)) && (!j.femme || genres[x.uid]?.sexe === 'F')).sort((a, b) => (b[j.cle] - a[j.cle]) || (b.totalDist - a.totalDist))[0];
-    const porteur = r && r[j.cle] > 0;
+    const r = porteurMaillot(j);
+    const porteur = !!r;
     return '<div class="jersey-card">' + jerseySvg(j.fond) +
       '<div style="font-weight:700; font-size:13px;">' + j.titre + '</div>' +
       '<div style="margin-top:6px; font-weight:600; font-size:14px;">' + (porteur ? escHtml(r.nom) : '—') + '</div>' +
@@ -3541,6 +3546,7 @@ function renderLeaderboard() {
   const evolution = rankEvolution();
   const medals = ['🥇', '🥈', '🥉'];
   list.innerHTML = '';
+  const porteurs = JERSEYS.map(j => ({ j, uid: porteurMaillot(j)?.uid }));
   sorted.forEach((r, i) => {
     const rankLabel = medals[i] || (i + 1);
     const row = document.createElement('div');
@@ -3557,7 +3563,9 @@ function renderLeaderboard() {
       (leaderboardFilter === 'tout' && evolution ? '<div style="min-width:30px; text-align:center; flex-shrink:0;">' + evolutionBadge(evolution, r.uid) + '</div>' : '') +
       '<div class="leaderboard-name">' + escHtml(String(r.nom).split(' ')[0]) +
         (genres[r.uid]?.sexe === 'F' ? ' <span title="Femme" aria-label="Femme" style="color:#ff5fa2;">♥</span>' : '') +
-        escHtml(String(r.nom).slice(String(r.nom).split(' ')[0].length)) + '</div>' +
+        escHtml(String(r.nom).slice(String(r.nom).split(' ')[0].length)) +
+        porteurs.filter(p => p.uid === r.uid).map(p => '<span title="' + p.j.nom + '" style="margin-left:4px; vertical-align:middle;">' +
+          jerseySvg(p.j.fond).replace('width="76" height="76"', 'width="22" height="22"') + '</span>').join('') + '</div>' +
       primaryHtml;
     const friendBtn = friendButton(r);
     if (friendBtn) { const t = { '+👥': 'Demander en ami', '⏳': 'Demande envoyée (toucher pour annuler)', '💚': 'Ami', '✅': 'Accepter la demande d’ami' }[friendBtn.textContent]; friendBtn.title = t; friendBtn.setAttribute('aria-label', t); }
