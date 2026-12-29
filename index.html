@@ -3254,6 +3254,18 @@ function loadAdminNotes() {
     renderTaches();
   }, e => { unsubTaches = []; document.getElementById('admin-notes-msg').textContent = 'Tâches indisponibles (' + (e.code || e.message) + ').'; }));
 }
+const jourCourt = d => new Date(d + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+function renderChronologie(taches) {
+  const n = new Date(), jour = new Date(n - n.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  document.getElementById('admin-timeline').innerHTML = taches.map(t => {
+    const couleur = t.echeance < jour ? '#FF6B6B' : 'var(--accent)';
+    return '<div style="flex:1 0 120px; max-width:180px; text-align:center;">' +
+      '<div style="font-size:12px; font-weight:700; color:' + couleur + ';">' + jourCourt(t.echeance) + (t.echeance < jour ? ' · en retard' : '') + '</div>' +
+      '<div style="position:relative; height:18px;"><span style="position:absolute; left:0; right:0; top:8px; height:2px; background:var(--line);"></span>' +
+      '<span style="position:absolute; left:calc(50% - 6px); top:3px; width:12px; height:12px; border-radius:50%; background:' + couleur + ';"></span></div>' +
+      '<div style="font-size:12px; padding:0 4px; overflow-wrap:anywhere;">' + escHtml(t.texte) + '</div></div>';
+  }).join('') || '<div style="font-size:13px; color:var(--text-dim);">Ajoutez une date prévue à une tâche pour la voir ici.</div>';
+}
 function renderTaches() {
   const liste = document.getElementById('admin-tasks');
   const taches = Object.entries(tachesParAdmin).flatMap(([uid, t]) => Object.entries(t).map(([id, v]) => ({ ...v, uid, id })))
