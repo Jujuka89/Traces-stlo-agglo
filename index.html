@@ -1123,15 +1123,10 @@
     </div>
 
     <div id="tp-box" style="display:none;">
-      <div class="section-title">Photos du parcours</div>
-      <div class="chart-card">
-        <label class="btn btn-green" for="tp-input" id="tp-add" style="display:inline-block; cursor:pointer;">Ajouter une photo</label>
-        <input type="file" accept="image/*" id="tp-input" hidden>
-        <div class="msg" id="tp-msg" role="status"></div>
-        <div id="tp-grid" style="display:grid; grid-template-columns:repeat(auto-fill,minmax(96px,1fr)); gap:8px; margin-top:10px;"></div>
-        <button type="button" class="btn" id="tp-more" style="display:none; margin-top:10px;">Voir plus de photos</button>
-        <div style="font-size:12px; color:var(--text-dim); margin-top:8px;">3 photos maximum par personne et par parcours. Les photos sont visibles par les inscrits et hébergées par Cloudinary.</div>
-      </div>
+      <input type="file" accept="image/*" id="tp-input" hidden>
+      <div class="msg" id="tp-msg" role="status"></div>
+      <div id="tp-grid" class="gallery-grid"></div>
+      <button type="button" class="btn" id="tp-more" style="display:none; margin-top:10px;">Voir plus de photos</button>
     </div>
 
     <div id="trace-pause-banner" style="display:none; margin-top:12px; padding:12px 14px; border-radius:12px; border:1px solid var(--accent); background:var(--accent-soft); font-size:13.5px; line-height:1.5; color:var(--text);"></div>
@@ -8178,9 +8173,10 @@ function watchTracePhotos(traceId, reset = true) {
     tpRenderMap();
     tpEl('tp-more').style.display = tpItems.length >= tpShown ? '' : 'none';
     tpEl('tp-grid').innerHTML = tpItems.map(p =>
-      '<div><img class="thumb" loading="lazy" alt="Photo de ' + escHtml(p.nom) + '" src="' + escHtml(thumbUrl(p.url)) + '" data-full="' + escHtml(p.url) + '" style="width:100%; aspect-ratio:1; object-fit:cover; border-radius:8px; cursor:pointer;">' +
-      '<div style="font-size:11px; color:var(--text-dim);">' + escHtml(p.nom) + '</div>' +
-      (p.uid === currentUser.uid || isAdmin() ? '<button type="button" data-tp-del="' + escHtml(p.id) + '" style="font-size:11px;">Supprimer</button>' : '') +
+      '<div class="gallery-item" style="position:relative;">' +
+        '<img class="thumb gallery-thumb" loading="lazy" alt="Photo de ' + escHtml(p.nom) + '" src="' + escHtml(thumbUrl(p.url)) + '" data-full="' + escHtml(p.url) + '">' +
+        '<div class="gallery-caption"><span class="gallery-participant">' + escHtml(p.nom) + '</span></div>' +
+        (p.uid === currentUser.uid || isAdmin() ? '<button type="button" data-tp-del="' + escHtml(p.id) + '" aria-label="Supprimer la photo" style="position:absolute; top:3px; right:3px; width:22px; height:22px; border:0; border-radius:50%; background:rgba(0,0,0,0.6); color:#fff; font-size:12px; cursor:pointer;">✕</button>' : '') +
       '</div>').join('') || '<div style="color:var(--text-dim);">Aucune photo pour le moment.</div>';
   }, (e) => { tpEl('tp-msg').textContent = 'Photos indisponibles : ' + e.code; });
 }
