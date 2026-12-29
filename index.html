@@ -998,7 +998,7 @@
     </div>
     <div class="admin-card" id="admin-notes-card" style="margin-bottom:22px;">
       <div class="section-title" style="margin-top:0;">✅ Tâches à effectuer</div>
-      <style>#admin-view .dash:not(.single) #admin-timeline { display:none !important; }</style>
+      <style>#admin-view .dash:not(.single) :is(#admin-timeline, .tache-old) { display:none !important; }</style>
       <div id="admin-timeline" style="display:flex; overflow-x:auto; margin-bottom:12px; padding-bottom:6px;"></div>
       <div style="display:flex; flex-wrap:wrap; gap:8px;">
         <input type="text" id="admin-task-input" aria-label="Nouvelle tâche" placeholder="Nouvelle tâche…" maxlength="200" style="flex:1; min-width:160px; padding:8px 10px; border-radius:10px; border:1px solid var(--line); background:var(--surface-2); color:var(--text); font:inherit; font-size:14px;">
@@ -1616,7 +1616,6 @@ function watchAdminUsers() {
     adminUsers = {};
     snap.forEach(d => { adminUsers[d.id] = { ...d.data(), _id: d.id }; });
     renderAdminUsers();
-    renderDerniersInscrits();
   }, (e) => {
     const pb = document.getElementById('admin-ptable-body');
     if (pb) pb.innerHTML = '<tr><td colspan="14" style="color:#FF6B6B;">Lecture des inscrits impossible (' + escHtml(e.code || e.message) + '). Vérifiez vos règles Firestore.</td></tr>';
@@ -1970,8 +1969,8 @@ function renderAdminParticipants() {
   document.getElementById('admin-ptable-count').textContent = total ? '(' + total + ')' : '';
   head.innerHTML = '<tr>' + ADMIN_PCOLS.map(c =>
     '<th data-sort="' + c.k + '">' + c.l + (adminPSort.key === c.k ? (adminPSort.dir === 1 ? ' ▲' : ' ▼') : '') + '</th>').join('') + '<th style="cursor:default;"></th></tr>';
-  // Tableau de bord : les 5 derniers inscrits (sauf pendant une recherche)
-  const derniers = new Set([...list].sort((a, b) => (b.inscrit || 0) - (a.inscrit || 0)).slice(0, 5));
+  // Tableau de bord : les 3 derniers inscrits (sauf pendant une recherche)
+  const derniers = new Set([...list].sort((a, b) => (b.inscrit || 0) - (a.inscrit || 0)).slice(0, 3));
   body.innerHTML = list.length ? list.map(p =>
     '<tr data-uid="' + escHtml(p.uid) + '"' + (q || derniers.has(p) ? '' : ' class="dash-old"') + '>' +
       '<td><strong>' + escHtml(p.nom || '(nom inconnu)') + '</strong>' + (ADMIN_UIDS.includes(p.uid) ? ' 🔧' : '') +
@@ -3248,45 +3247,20 @@ function loadAdminNotes() {
     renderTaches();
   }, e => { unsubTaches = []; document.getElementById('admin-notes-msg').textContent = 'Tâches indisponibles (' + (e.code || e.message) + ').'; }));
 }
-function renderDerniersInscrits() {
-  const box = document.getElementById('resume-inscrits');
-  if (!box) return;
-  box.innerHTML = Object.values(adminUsers)
-    .filter(u => u.dateInscription?.seconds && !ADMIN_UIDS.includes(u._id))
-    .sort((a, b) => b.dateInscription.seconds - a.dateInscription.seconds)
-    .slice(0, 3)
-    .map(u => '<div>' + escHtml(u.nom || u.email || 'Sans nom') + ' <span style="color:var(--text-dim);">· ' + new Date(u.dateInscription.seconds * 1000).toLocaleDateString('fr-FR') + '</span></div>')
-    .join('') || 'Aucun inscrit.';
-}
-const jourCourt = d => new Date(d + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
-function renderChronologie(taches) {
-  const n = new Date(), jour = new Date(n - n.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-  document.getElementById('admin-timeline').innerHTML = taches.map(t => {
-    const couleur = t.echeance < jour ? '#FF6B6B' : 'var(--accent)';
-    return '<div style="flex:1 0 120px; max-width:180px; text-align:center;">' +
-      '<div style="font-size:12px; font-weight:700; color:' + couleur + ';">' + jourCourt(t.echeance) + (t.echeance < jour ? ' · en retard' : '') + '</div>' +
-      '<div style="position:relative; height:18px;"><span style="position:absolute; left:0; right:0; top:8px; height:2px; background:var(--line);"></span>' +
-      '<span style="position:absolute; left:calc(50% - 6px); top:3px; width:12px; height:12px; border-radius:50%; background:' + couleur + ';"></span></div>' +
-      '<div style="font-size:12px; padding:0 4px; overflow-wrap:anywhere;">' + escHtml(t.texte) + '</div></div>';
-  }).join('') || '<div style="font-size:13px; color:var(--text-dim);">Ajoutez une date prévue à une tâche pour la voir ici.</div>';
-}
 function renderTaches() {
   const liste = document.getElementById('admin-tasks');
   const taches = Object.entries(tachesParAdmin).flatMap(([uid, t]) => Object.entries(t).map(([id, v]) => ({ ...v, uid, id })))
     .sort((a, b) => (a.fait - b.fait) || (a.echeance || '9999').localeCompare(b.echeance || '9999') || (a.date - b.date));
   renderChronologie(taches.filter(t => !t.fait && t.echeance));
+  const dernieres = new Set(taches.filter(t => !t.fait).sort((a, b) => b.date - a.date).slice(0, 5));
   liste.innerHTML = taches.map(t =>
-    '<div style="display:flex; align-items:flex-start; gap:8px; padding:6px 0; border-top:1px solid var(--line);">' +
+    '<div' + (dernieres.has(t) ? '' : ' class="tache-old"') + ' style="display:flex; align-items:flex-start; gap:8px; padding:6px 0; border-top:1px solid var(--line);">' +
     '<input type="checkbox" data-uid="' + escHtml(t.uid) + '" data-id="' + escHtml(t.id) + '" aria-label="Tâche faite" style="width:18px; height:18px; flex:none;"' + (t.fait ? ' checked' : '') + '>' +
     '<div style="flex:1; min-width:0; overflow-wrap:anywhere;"><div style="font-size:14px;' + (t.fait ? ' text-decoration:line-through; opacity:0.6;' : '') + '">' + escHtml(t.texte) + '</div>' +
     '<div style="font-size:12px; color:var(--text-dim);">Créée par ' + escHtml(t.nom) + ' · ' + new Date(t.date).toLocaleDateString('fr-FR') + '</div>' +
     '<label style="font-size:12px; color:var(--text-dim);">Prévue le <input type="date" data-echeance data-uid="' + escHtml(t.uid) + '" data-id="' + escHtml(t.id) + '" value="' + escHtml(t.echeance || '') + '" style="background:var(--surface-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:2px 6px; font:inherit;"></label></div>' +
     '<button type="button" data-suppr data-uid="' + escHtml(t.uid) + '" data-id="' + escHtml(t.id) + '" aria-label="Supprimer la tâche" style="background:none; border:0; cursor:pointer;">🗑</button></div>'
   ).join('') || '<div style="font-size:13px; color:var(--text-dim);">Aucune tâche.</div>';
-  const resume = document.getElementById('resume-taches');
-  if (resume) resume.innerHTML = taches.filter(t => !t.fait).slice(0, 5)
-    .map(t => '<div>• ' + escHtml(t.texte) + ' <span style="color:var(--text-dim);">· ' + (t.echeance ? jourCourt(t.echeance) + ' · ' : '') + escHtml(t.nom) + '</span></div>')
-    .join('') || 'Aucune tâche à faire.';
 }
 async function ecrireTache(action) {
   const msg = document.getElementById('admin-notes-msg');
@@ -8160,11 +8134,7 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
   kpis.className = 'dash-kpis';
   kpis.innerHTML = '<div class="dash-kpi"><b id="kpi-inscrits">--</b><span>Inscrits</span><em id="kpi-new-inscrits" title="Nouveaux sur les dernières 24 h"></em></div>' +
     '<div class="dash-kpi"><b id="kpi-participants">--</b><span>Participants</span><em id="kpi-new-participants" title="Nouveaux sur les dernières 24 h"></em></div>';
-  const resume = document.createElement('div');
-  resume.style.cssText = 'display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:8px; margin-bottom:8px;';
-  resume.innerHTML = [['3 derniers inscrits', 'resume-inscrits'], ['5 prochaines tâches', 'resume-taches']].map(([titre, id]) =>
-    '<div class="admin-card" style="margin:0; font-size:13px;"><strong>' + titre + '</strong><div id="' + id + '" style="margin-top:4px; line-height:1.7; overflow-wrap:anywhere;">Chargement…</div></div>').join('');
-  main.append(kpis, resume, dash);
+  main.append(kpis, dash);
   wrap.append(main, menu);
   const panels = Array.from(dash.children);
   const items = [null].concat(panels).map(panel => {
@@ -8177,7 +8147,6 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
   function open(item) {
     dash.classList.toggle('single', !!item.panel);
     kpis.hidden = !!item.panel; // les carrés ne concernent que le tableau de bord
-    resume.style.display = item.panel ? 'none' : 'grid';
     panels.forEach(p => { p.classList.toggle('current', p === item.panel); });
     items.forEach(i => { if (i === item) i.btn.setAttribute('aria-current', 'page'); else i.btn.removeAttribute('aria-current'); });
     window.dispatchEvent(new Event('resize')); // les cartes se redimensionnent
