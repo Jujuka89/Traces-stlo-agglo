@@ -1006,6 +1006,7 @@
         <button class="btn btn-primary" id="admin-task-add" type="button" style="width:auto; padding:8px 14px;">Ajouter</button>
       </div>
       <div id="admin-tasks" style="margin-top:8px;"></div>
+      <div id="admin-old-notes" style="display:none; margin-top:10px; padding:8px 10px; border:1px dashed var(--line); border-radius:8px; white-space:pre-wrap; overflow-wrap:anywhere;"></div>
       <div class="msg" id="admin-notes-msg" role="status"></div>
     </div>
     <div style="margin-bottom:28px;">
@@ -3244,6 +3245,12 @@ function loadAdminNotes() {
   if (unsubTaches.length) return;
   unsubTaches = ADMIN_UIDS.map(uid => onSnapshot(doc(db, 'users', uid), snap => {
     tachesParAdmin[uid] = snap.data()?.tachesAdmin || {};
+    // Texte saisi dans l'ancienne zone « Notes » : toujours enregistré, on le réaffiche
+    if (uid === currentUser?.uid) {
+      const ancien = document.getElementById('admin-old-notes'), texte = (snap.data()?.notesAdmin || '').trim();
+      ancien.textContent = texte ? 'Anciennes notes :\n' + texte : '';
+      ancien.style.display = texte ? 'block' : 'none';
+    }
     renderTaches();
   }, e => { unsubTaches = []; document.getElementById('admin-notes-msg').textContent = 'Tâches indisponibles (' + (e.code || e.message) + ').'; }));
 }
