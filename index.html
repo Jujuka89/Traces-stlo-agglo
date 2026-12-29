@@ -1613,6 +1613,7 @@ function watchAdminUsers() {
     adminUsers = {};
     snap.forEach(d => { adminUsers[d.id] = { ...d.data(), _id: d.id }; });
     renderAdminUsers();
+    renderDerniersInscrits();
   }, (e) => {
     const pb = document.getElementById('admin-ptable-body');
     if (pb) pb.innerHTML = '<tr><td colspan="14" style="color:#FF6B6B;">Lecture des inscrits impossible (' + escHtml(e.code || e.message) + '). Vérifiez vos règles Firestore.</td></tr>';
@@ -3244,6 +3245,16 @@ function loadAdminNotes() {
     renderTaches();
   }, e => { unsubTaches = []; document.getElementById('admin-notes-msg').textContent = 'Tâches indisponibles (' + (e.code || e.message) + ').'; }));
 }
+function renderDerniersInscrits() {
+  const box = document.getElementById('resume-inscrits');
+  if (!box) return;
+  box.innerHTML = Object.values(adminUsers)
+    .filter(u => u.dateInscription?.seconds && !ADMIN_UIDS.includes(u._id))
+    .sort((a, b) => b.dateInscription.seconds - a.dateInscription.seconds)
+    .slice(0, 3)
+    .map(u => '<div>' + escHtml(u.nom || u.email || 'Sans nom') + ' <span style="color:var(--text-dim);">· ' + new Date(u.dateInscription.seconds * 1000).toLocaleDateString('fr-FR') + '</span></div>')
+    .join('') || 'Aucun inscrit.';
+}
 function renderTaches() {
   const liste = document.getElementById('admin-tasks');
   const taches = Object.entries(tachesParAdmin).flatMap(([uid, t]) => Object.entries(t).map(([id, v]) => ({ ...v, uid, id })))
@@ -3255,6 +3266,10 @@ function renderTaches() {
     '<div style="font-size:12px; color:var(--text-dim);">Créée par ' + escHtml(t.nom) + ' · ' + new Date(t.date).toLocaleDateString('fr-FR') + '</div></div>' +
     '<button type="button" data-suppr data-uid="' + escHtml(t.uid) + '" data-id="' + escHtml(t.id) + '" aria-label="Supprimer la tâche" style="background:none; border:0; cursor:pointer;">🗑</button></div>'
   ).join('') || '<div style="font-size:13px; color:var(--text-dim);">Aucune tâche.</div>';
+  const resume = document.getElementById('resume-taches');
+  if (resume) resume.innerHTML = taches.filter(t => !t.fait).slice(0, 5)
+    .map(t => '<div>• ' + escHtml(t.texte) + ' <span style="color:var(--text-dim);">· ' + escHtml(t.nom) + '</span></div>')
+    .join('') || 'Aucune tâche à faire.';
 }
 async function ecrireTache(action) {
   const msg = document.getElementById('admin-notes-msg');
@@ -8125,7 +8140,11 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
   kpis.className = 'dash-kpis';
   kpis.innerHTML = '<div class="dash-kpi"><b id="kpi-inscrits">--</b><span>Inscrits</span><em id="kpi-new-inscrits" title="Nouveaux sur les dernières 24 h"></em></div>' +
     '<div class="dash-kpi"><b id="kpi-participants">--</b><span>Participants</span><em id="kpi-new-participants" title="Nouveaux sur les dernières 24 h"></em></div>';
-  main.append(kpis, dash);
+  const resume = document.createElement('div');
+  resume.style.cssText = 'display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:8px; margin-bottom:8px;';
+  resume.innerHTML = [['3 derniers inscrits', 'resume-inscrits'], ['5 prochaines tâches', 'resume-taches']].map(([titre, id]) =>
+    '<div class="admin-card" style="margin:0; font-size:13px;"><strong>' + titre + '</strong><div id="' + id + '" style="margin-top:4px; line-height:1.7; overflow-wrap:anywhere;">Chargement…</div></div>').join('');
+  main.append(kpis, resume, dash);
   wrap.append(main, menu);
   const panels = Array.from(dash.children);
   const items = [null].concat(panels).map(panel => {
@@ -8138,6 +8157,7 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
   function open(item) {
     dash.classList.toggle('single', !!item.panel);
     kpis.hidden = !!item.panel; // les carrés ne concernent que le tableau de bord
+    resume.style.display = item.panel ? 'none' : 'grid';
     panels.forEach(p => { p.classList.toggle('current', p === item.panel); });
     items.forEach(i => { if (i === item) i.btn.setAttribute('aria-current', 'page'); else i.btn.removeAttribute('aria-current'); });
     window.dispatchEvent(new Event('resize')); // les cartes se redimensionnent
