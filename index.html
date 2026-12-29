@@ -1122,6 +1122,18 @@
       <div id="elev-legend" style="display:flex; flex-wrap:wrap; gap:10px; margin-top:10px; font-size:11px; color:var(--text-dim);"></div>
     </div>
 
+    <div id="tp-box" style="display:none;">
+      <div class="section-title">Photos du parcours</div>
+      <div class="chart-card">
+        <label class="btn btn-green" for="tp-input" id="tp-add" style="display:inline-block; cursor:pointer;">Ajouter une photo</label>
+        <input type="file" accept="image/*" id="tp-input" hidden>
+        <div class="msg" id="tp-msg" role="status"></div>
+        <div id="tp-grid" style="display:grid; grid-template-columns:repeat(auto-fill,minmax(96px,1fr)); gap:8px; margin-top:10px;"></div>
+        <button type="button" class="btn" id="tp-more" style="display:none; margin-top:10px;">Voir plus de photos</button>
+        <div style="font-size:12px; color:var(--text-dim); margin-top:8px;">3 photos maximum par personne et par parcours. Les photos sont visibles par les inscrits et hébergées par Cloudinary.</div>
+      </div>
+    </div>
+
     <div id="trace-pause-banner" style="display:none; margin-top:12px; padding:12px 14px; border-radius:12px; border:1px solid var(--accent); background:var(--accent-soft); font-size:13.5px; line-height:1.5; color:var(--text);"></div>
     <button class="btn btn-primary" id="nav-start-btn" type="button" style="width:100%; margin-top:12px; padding:13px; font-size:15px;">🧭 Naviguer sur le tracé</button>
     <div style="font-size:11.5px; color:var(--text-dim); margin:6px 0 2px; text-align:center;">🔋 La navigation garde l'écran allumé : pensez à bien charger votre téléphone.</div>
@@ -1153,18 +1165,6 @@
       <button class="btn btn-green" id="validate-btn" disabled>J'ai validé mon parcours ✓</button>
       <div class="msg" id="validate-msg"></div>
 
-    </div>
-
-    <div id="tp-box" style="display:none;">
-      <div class="section-title">Photos du parcours</div>
-      <div class="chart-card">
-        <label class="btn btn-green" for="tp-input" id="tp-add" style="display:inline-block; cursor:pointer;">Ajouter une photo</label>
-        <input type="file" accept="image/*" id="tp-input" hidden>
-        <div class="msg" id="tp-msg" role="status"></div>
-        <div id="tp-grid" style="display:grid; grid-template-columns:repeat(auto-fill,minmax(96px,1fr)); gap:8px; margin-top:10px;"></div>
-        <button type="button" class="btn" id="tp-more" style="display:none; margin-top:10px;">Voir plus de photos</button>
-        <div style="font-size:12px; color:var(--text-dim); margin-top:8px;">3 photos maximum par personne et par parcours. Les photos sont visibles par les inscrits et hébergées par Cloudinary.</div>
-      </div>
     </div>
 
     <div class="section-title">Participants ayant validé</div>
