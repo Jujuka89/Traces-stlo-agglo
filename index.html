@@ -686,7 +686,7 @@
               <div class="hero-stat-box"><div class="hv"><span id="hero-count">0</span></div><div class="hl">Parcours effectués</div></div>
               <div class="hero-stat-box"><div class="hv" id="hero-points">0</div><div class="hl">Points</div></div>
               <div class="hero-stat-box"><div class="hv" id="hero-rank">--</div><div class="hl" id="hero-rank-label">Classement</div></div>
-              <a href="#" class="hero-stat-box hero-profile" id="hero-profile-link"><div class="hv">👤</div><div class="hl">Mon profil →</div><span id="friend-badge" class="reply-badge" style="display:none;"></span></a>
+              <a href="#" class="hero-stat-box hero-profile" id="hero-profile-link"><div class="hv">👤</div><div class="hl">Mon profil →</div><span id="friend-badge" class="reply-badge" style="display:none;"></span><span id="infos-badge" class="reply-badge" style="display:none; right:auto; left:-7px;"></span></a>
             </div>
             <div class="news-ticker" id="news-ticker" style="display:none;" title="Actualités">
               <span class="news-ticker-label">📣</span>
@@ -3184,6 +3184,7 @@ document.getElementById('name-save').addEventListener('click', async () => {
     const entries = participantsIndex[uid]?.entries || [];
     await Promise.all(entries.map(e => updateDoc(doc(db, 'traces', e.traceId, 'validations', uid), { nom })));
     msg.textContent = '✅ Informations enregistrées.';
+    majPastilleInfos();
     if (document.getElementById('birth-input').value) await saveBirth();
   } catch (e) {
     console.warn('Nom non enregistré', e);
@@ -3191,6 +3192,34 @@ document.getElementById('name-save').addEventListener('click', async () => {
   }
   btn.disabled = false;
 });
+// Pastilles rouges : « 1 » sur chaque case vide de « Mes informations », total sur le bouton « Mon profil »
+const CASES_INFOS = ['firstname-input', 'lastname-input', 'birth-input', 'sex-input'];
+function marquerCasesVides() {
+  CASES_INFOS.forEach(id => { const c = document.getElementById(id); c.parentNode.querySelector('.reply-badge').style.display = c.value.trim() ? 'none' : 'block'; });
+}
+CASES_INFOS.forEach(id => {
+  const c = document.getElementById(id), cadre = document.createElement('span'), rond = document.createElement('span');
+  cadre.style.cssText = 'position:relative; display:flex; flex:1; min-width:' + (c.style.minWidth || '130px') + ';';
+  rond.className = 'reply-badge'; rond.textContent = '1'; rond.style.display = 'none';
+  c.before(cadre); cadre.append(c, rond);
+  c.addEventListener('input', marquerCasesVides);
+  c.addEventListener('change', marquerCasesVides);
+});
+// Compte d'après ce qui est réellement enregistré
+async function majPastilleInfos() {
+  const badge = document.getElementById('infos-badge'), user = currentUser;
+  badge.style.display = 'none';
+  if (!user) return;
+  try {
+    const d = (await getDoc(doc(db, 'users', user.uid))).data() || {};
+    if (currentUser?.uid !== user.uid) return;
+    const [prenom, ...reste] = (user.displayName || '').trim().split(/\s+/);
+    const vides = [prenom, reste.join(' '), d.dateNaissance, d.sexe].filter(v => !v).length;
+    badge.textContent = vides;
+    badge.title = vides + ' information(s) à compléter dans votre profil';
+    badge.style.display = vides ? 'block' : 'none';
+  } catch (e) { console.warn('Informations du profil indisponibles', e); }
+}
 async function renderBirth(uid) {
   const box = document.getElementById('participant-birth');
   const nameBox = document.getElementById('participant-identity');
@@ -3208,8 +3237,10 @@ async function renderBirth(uid) {
     const date = snap.exists() ? snap.data().dateNaissance : '';
     if (currentUser?.uid !== uid) return;
     document.getElementById('sex-input').value = snap.data()?.sexe || '';
+    input.value = date || '';
+    marquerCasesVides();
     if (!date) return;
-    input.value = date; msg.textContent = messageNaissance(date);
+    msg.textContent = messageNaissance(date);
     await partagerEligibilite(date); // remet à jour d'une saison à l'autre
   } catch (e) { naissanceChargee = null; console.warn('Date de naissance indisponible', e); }
 }
@@ -3222,6 +3253,7 @@ async function saveBirth() {
     await setDoc(doc(db, 'users', currentUser.uid), { dateNaissance: date }, { merge: true });
     await partagerEligibilite(date);
     msg.textContent = messageNaissance(date);
+    majPastilleInfos();
   } catch (e) { msg.textContent = '⚠️ Enregistrement impossible (' + (e.code || e.message) + ').'; }
 }
 
@@ -7232,7 +7264,7 @@ onAuthStateChanged(auth, async (user) => {
     return;
   }
   gateView.classList.remove('verify-mode');
-  watchMyRemarks(user); watchFriends(user); watchDepartsAmis(user); if (lastLeaderboardData.length) renderLeaderboard(); // met à jour ma ligne du classement
+  majPastilleInfos(); watchMyRemarks(user); watchFriends(user); watchDepartsAmis(user); if (lastLeaderboardData.length) renderLeaderboard(); // met à jour ma ligne du classement
   // Premier accès via Google / Facebook : compte tout juste créé (date de création = date de connexion)
   const socialNew = !!(user && socialPending && !justSignedUp && user.metadata && user.metadata.creationTime === user.metadata.lastSignInTime);
   if (socialNew) justSignedUp = true;
