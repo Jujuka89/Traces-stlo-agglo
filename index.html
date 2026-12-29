@@ -8188,18 +8188,29 @@ function watchTracePhotos(traceId, reset = true) {
   if (reset) { if (tpCancel) tpCancel(); tpShown = 12; tpItems = []; tpRenderMap(); tpEl('tp-grid').innerHTML = ''; tpEl('tp-msg').textContent = ''; }
   tpEl('tp-box').style.display = currentUser ? 'block' : 'none';
   if (!currentUser) return;
-  const q = query(collection(db, 'traces', traceId, 'photos'), orderBy('date', 'desc'), limit(tpShown));
-  tpUnsub = onSnapshot(q, (snap) => {
-    tpItems = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  // Photos de cette trace, plus celles des autres traces prises à moins de 50 m de celle-ci
+  const parTrace = {};
+  const coords = TRACES[traceId].coords, cum = navBuildCum(coords);
+  const afficher = () => {
+    const toutes = Object.entries(parTrace).flatMap(([tid, l]) => l.filter(p => tid === traceId ||
+      (Number.isFinite(p.lat) && Number.isFinite(p.lon) && navLocate(coords, cum, p.lat, p.lon, 0, coords.length - 2).d <= 50)));
+    const secondes = p => p.date?.seconds ?? Infinity; // photo tout juste envoyée : en premier
+    toutes.sort((a, b) => secondes(b) - secondes(a));
+    tpItems = toutes.slice(0, tpShown);
     tpRenderMap();
-    tpEl('tp-more').style.display = tpItems.length >= tpShown ? '' : 'none';
+    tpEl('tp-more').style.display = toutes.length > tpShown ? '' : 'none';
     tpEl('tp-grid').innerHTML = tpItems.map(p =>
       '<div class="gallery-item" style="position:relative;">' +
         '<img class="thumb gallery-thumb" loading="lazy" alt="Photo de ' + escHtml(p.nom) + '" src="' + escHtml(thumbUrl(p.url)) + '" data-full="' + escHtml(p.url) + '">' +
         '<div class="gallery-caption"><span class="gallery-participant">' + escHtml(p.nom) + '</span></div>' +
-        (p.uid === currentUser.uid || isAdmin() ? '<button type="button" data-tp-del="' + escHtml(p.id) + '" aria-label="Supprimer la photo" style="position:absolute; top:3px; right:3px; width:22px; height:22px; border:0; border-radius:50%; background:rgba(0,0,0,0.6); color:#fff; font-size:12px; cursor:pointer;">✕</button>' : '') +
+        (p.uid === currentUser.uid || isAdmin() ? '<button type="button" data-tp-del="' + escHtml(p.id) + '" data-tp-trace="' + escHtml(p.traceId) + '" aria-label="Supprimer la photo" style="position:absolute; top:3px; right:3px; width:22px; height:22px; border:0; border-radius:50%; background:rgba(0,0,0,0.6); color:#fff; font-size:12px; cursor:pointer;">✕</button>' : '') +
       '</div>').join('') || '<div style="color:var(--text-dim);">Aucune photo pour le moment.</div>';
-  }, (e) => { tpEl('tp-msg').textContent = 'Photos indisponibles : ' + e.code; });
+  };
+  const unsubs = Object.keys(TRACES).map(tid => onSnapshot(
+    query(collection(db, 'traces', tid, 'photos'), orderBy('date', 'desc'), limit(tid === traceId ? tpShown + 1 : 30)),
+    (snap) => { parTrace[tid] = snap.docs.map(d => ({ id: d.id, ...d.data(), traceId: tid })); afficher(); },
+    (e) => { if (tid === traceId) tpEl('tp-msg').textContent = 'Photos indisponibles : ' + e.code; }));
+  tpUnsub = () => unsubs.forEach(u => u());
 }
 
 tpEl('tp-more').addEventListener('click', () => { tpShown += 12; watchTracePhotos(currentTraceId, false); });
@@ -8207,7 +8218,7 @@ tpEl('tp-more').addEventListener('click', () => { tpShown += 12; watchTracePhoto
 tpEl('tp-grid').addEventListener('click', async (e) => {
   const id = e.target.dataset.tpDel;
   if (!id || !confirm('Supprimer cette photo ?')) return;
-  try { await deleteDoc(doc(db, 'traces', currentTraceId, 'photos', id)); }
+  try { await deleteDoc(doc(db, 'traces', e.target.dataset.tpTrace, 'photos', id)); }
   catch (err) { tpEl('tp-msg').textContent = 'Suppression impossible : ' + err.code; }
 });
 
