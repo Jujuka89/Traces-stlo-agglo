@@ -833,6 +833,8 @@
       <select id="leaderboard-filter" aria-label="Participants affichés" style="flex:none; padding:11px 12px; border:1px solid var(--line); border-radius:8px; background:var(--surface-2); color:var(--text); font-family:'Inter',sans-serif; font-size:14px; ">
         <option value="tout">Tout</option>
         <option value="amis">Amis</option>
+        <option value="F">Femmes</option>
+        <option value="H">Hommes</option>
       </select>
     </div>
     <div id="leaderboard-points-legend" style="display:none; font-size:12px; color:var(--text-dim); margin:-4px 0 16px;">
@@ -2842,6 +2844,7 @@ setInterval(renderTodayGains, 60000); // remise à zéro à minuit
 
 function watchLeaderboard() {
   watchJeunes();
+  watchGenres();
   if (unsubLeaderboard) unsubLeaderboard();
   unsubLeaderboard = onSnapshot(collectionGroup(db, 'validations'), (snap) => {
     const counts = {};
@@ -3157,6 +3160,21 @@ function watchJeunes() {
     if (lastLeaderboardData.length) renderLeaderboard();
   }, e => console.warn('Meilleur jeune indisponible (règles Firestore ?)', e));
 }
+/* Classement Femmes / Hommes : seul le sexe est partagé entre membres, dans la collection « genres » */
+let genres = {}; // uid → { sexe }
+let unsubGenres = null;
+function watchGenres() {
+  if (unsubGenres) unsubGenres();
+  unsubGenres = onSnapshot(collection(db, 'genres'), snap => {
+    genres = {};
+    snap.forEach(d => { genres[d.id] = d.data(); });
+    if (lastLeaderboardData.length) renderLeaderboard();
+  }, e => console.warn('Classement Femmes / Hommes indisponible (règles Firestore ?)', e));
+}
+function partagerSexe(sexe) {
+  if (sexe !== 'F' && sexe !== 'H') return;
+  setDoc(doc(db, 'genres', currentUser.uid), { sexe }).catch(e => console.warn('Sexe non partagé (règles Firestore ?)', e));
+}
 function messageNaissance(date) {
   return ageAu1erJanvier(date) <= AGE_MAX_JEUNE
     ? '✅ Vous concourez pour le maillot blanc en ' + anneeCourse() + '.'
@@ -3237,6 +3255,7 @@ function majPastilleInfos() {
     const d = snap.data() || {};
     const [prenom, ...reste] = (user.displayName || '').trim().split(/\s+/);
     nbInfosVides = [prenom, reste.join(' '), d.dateNaissance, d.sexe].filter(v => !v).length;
+    partagerSexe(d.sexe); // aussi pour les profils remplis avant ce classement
     majPastilleProfil();
   }, e => console.warn('Informations du profil indisponibles', e));
 }
@@ -3463,7 +3482,7 @@ function afficherNouveauLeader(r) {
   document.body.appendChild(fond);
 }
 
-let leaderboardFriendsOnly = false; // liste « Tout / Amis »
+let leaderboardFilter = 'tout'; // liste « Tout / Amis / Femmes / Hommes »
 function renderLeaderboard() {
   renderJerseys();
   const list = document.getElementById('leaderboard-list');
@@ -3477,7 +3496,7 @@ function renderLeaderboard() {
   // « Amis » : mes amis acceptés et moi, classés entre nous
   const friendUids = new Set(myFriends.filter(f => f.statut === 'accepte').flatMap(f => f.uids));
   if (currentUser) friendUids.add(currentUser.uid);
-  const sorted = lastLeaderboardData.filter(r => !leaderboardFriendsOnly || friendUids.has(r.uid)).sort(rankCompare);
+  const sorted = lastLeaderboardData.filter(r => leaderboardFilter === 'tout' || (leaderboardFilter === 'amis' ? friendUids.has(r.uid) : genres[r.uid]?.sexe === leaderboardFilter)).sort(rankCompare);
   // La flèche d'évolution porte sur le classement général : masquée entre amis
   const evolution = rankEvolution();
   const medals = ['🥇', '🥈', '🥉'];
@@ -3495,7 +3514,7 @@ function renderLeaderboard() {
       : '<div class="leaderboard-count">' + r.count + ' parcours</div>';
     row.innerHTML =
       '<div class="leaderboard-rank">' + rankLabel + '</div>' +
-      '<div class="leaderboard-name">' + escHtml(r.nom) + (leaderboardFriendsOnly ? '' : evolutionBadge(evolution, r.uid)) + '</div>' +
+      '<div class="leaderboard-name">' + escHtml(r.nom) + (leaderboardFilter === 'tout' ? evolutionBadge(evolution, r.uid) : '') + '</div>' +
       primaryHtml;
     const friendBtn = friendButton(r);
     if (friendBtn) { const t = { '+👥': 'Demander en ami', '⏳': 'Demande envoyée (toucher pour annuler)', '💚': 'Ami', '✅': 'Accepter la demande d’ami' }[friendBtn.textContent]; friendBtn.title = t; friendBtn.setAttribute('aria-label', t); }
@@ -3505,7 +3524,10 @@ function renderLeaderboard() {
     }
     list.appendChild(row);
   });
-  if (leaderboardFriendsOnly && !myFriends.some(f => f.statut === 'accepte')) {
+  if ((leaderboardFilter === 'F' || leaderboardFilter === 'H') && !sorted.length) {
+    list.innerHTML = '<div style="font-size:13px; color:var(--text-dim);">Personne dans ce classement pour le moment. Le sexe se renseigne dans « Mon profil ».</div>';
+  }
+  if (leaderboardFilter === 'amis' && !myFriends.some(f => f.statut === 'accepte')) {
     list.insertAdjacentHTML('beforeend', '<div style="font-size:13px; color:var(--text-dim); margin-top:8px;">Pas encore d\'amis. Choisissez « Tout », puis touchez +👥.</div>');
   }
 }
@@ -5075,7 +5097,7 @@ document.getElementById('parcours-sort').addEventListener('change', (e) => {
 });
 
 document.getElementById('leaderboard-filter').addEventListener('change', (e) => {
-  leaderboardFriendsOnly = e.target.value === 'amis';
+  leaderboardFilter = e.target.value;
   renderLeaderboard();
 });
 document.getElementById('leaderboard-sort').addEventListener('change', (e) => {
