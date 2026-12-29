@@ -1143,6 +1143,7 @@
       <img id="photo-preview" style="display:none; max-width:100%; border-radius:8px; margin-bottom:12px;">
       <div class="msg" id="validate-lock-msg" style="color:var(--text-dim); margin-bottom:10px;">🔒 Importez une photo ou une trace GPX reconnue à 90%, ou cochez la case ci-dessous, pour débloquer la validation.</div>
       <label id="honor-box" style="display:flex; gap:8px; align-items:flex-start; font-size:13px; color:var(--text-dim); margin:2px 0 12px; cursor:pointer;"><input type="checkbox" id="honor-check" style="margin-top:3px;"><span>👥 Pas de GPS ni de photo (avec le roadbook, par exemple) ? Je certifie sur l'honneur avoir réalisé ce parcours.</span></label>
+      <div class="msg" id="preuve-delai-msg" style="display:none; color:var(--text-dim); margin-bottom:10px;"></div>
       <button class="btn btn-green" id="validate-btn" disabled>J'ai validé mon parcours ✓</button>
       <div class="msg" id="validate-msg"></div>
 
@@ -1240,7 +1241,7 @@
         <li>Notez le parcours (difficulté et appréciation) pour aider les autres vététistes à choisir.</li>
       </ol>
       <h3 style="font-size:15px; color:var(--text); margin:20px 0 6px;">Points, classement et badges</h3>
-      <p style="margin:8px 0;">Chaque parcours validé rapporte 20 points, avec un bonus pour une photo partagée et un autre pour une trace GPX reconnue. Les participants sont classés selon le nombre de parcours effectués ou selon leurs points, et des badges récompensent la distance, le dénivelé et la régularité. Les photos de la galerie et les événements proposés par la communauté font vivre le challenge tout au long de la saison.</p>
+      <p style="margin:8px 0;">Chaque parcours validé rapporte 20 points, avec un bonus pour une photo partagée et un autre pour une trace GPX reconnue. La photo et la trace GPX doivent être ajoutées dans les 7 jours suivant la validation du parcours. Les participants sont classés selon le nombre de parcours effectués ou selon leurs points, et des badges récompensent la distance, le dénivelé et la régularité. Les photos de la galerie et les événements proposés par la communauté font vivre le challenge tout au long de la saison.</p>
       <h3 style="font-size:15px; color:var(--text); margin:20px 0 6px;">Un territoire à découvrir à VTT</h3>
       <p style="margin:8px 0;">Autour de Saint-Lô, dans la Manche en Normandie, les sentiers longent la vallée de la Vire et traversent le bocage normand, ses chemins creux, ses bois et ses villages. Que vous soyez vététiste débutant ou confirmé, chaque parcours est une occasion de sortir des itinéraires habituels et de rouler différemment : le challenge Ride to Saint-Lô vous invite à explorer l'agglomération commune après commune.</p>
       <p style="margin:12px 0;">Choisissez un parcours, téléchargez la trace GPX, partez à l'aventure et découvrez les chemins, villages et paysages de l'Agglo.</p>
@@ -6208,6 +6209,7 @@ document.getElementById('nav-validate').addEventListener('click', async () => {
   const traceId = currentTraceId, key = checkKey();
   stopNav();
   if (isValidatedForCurrentTrace) { // déjà validé avec une photo : on ajoute la preuve GPS sans changer la date
+    if (delaiDepasse()) { validateMsg.className = 'msg err'; validateMsg.textContent = MSG_DELAI; validateMsg.scrollIntoView({ block: 'center' }); return; }
     try {
       await updateDoc(doc(db, 'traces', traceId, 'validations', currentUser.uid), { viaGpx: true, ajoutLe: serverTimestamp(), ajoutPts: POINTS_GPX });
       showProofState(savedProof.photo, true);
@@ -7521,6 +7523,7 @@ function resetValidationForm() {
   gpxVerified = false;
   lastGpxDurationSeconds = null;
   isValidatedForCurrentTrace = false;
+  limitePreuve = null;
   showProofState(false, false);
   validateBtn.textContent = "J'ai validé mon parcours ✓";
   validateBtn.disabled = true;
@@ -7537,7 +7540,7 @@ function showHonorBox(show) { const b = document.getElementById('honor-box'); if
 
 function updateValidateButtonState() {
   if (isValidatedForCurrentTrace) { // déjà validé : le bouton ne sert plus qu'à ajouter ce qui manque
-    const photo = !!photoDataUrl && !savedProof.photo, gpx = gpxVerified && !savedProof.gpx;
+    const photo = !delaiDepasse() && !!photoDataUrl && !savedProof.photo, gpx = !delaiDepasse() && gpxVerified && !savedProof.gpx;
     validateBtn.disabled = !photo && !gpx;
     validateBtn.textContent = photo && gpx ? 'Ajouter ma photo et ma trace GPX' : photo ? 'Ajouter ma photo' : gpx ? 'Ajouter ma trace GPX' : 'Parcours validé ✓';
     document.getElementById('validate-lock-msg').style.display = 'none';
@@ -7552,12 +7555,27 @@ function updateValidateButtonState() {
 
 /* ---------- PHOTO / GPX DÉJÀ ENREGISTRÉS : on bloque ce qui est fait, on laisse ajouter le reste ---------- */
 let savedProof = { photo: false, gpx: false };
+// Après la validation, 7 jours pour ajouter la photo ou la trace GPX
+const DELAI_PREUVE_MS = 7 * 24 * 3600 * 1000;
+let limitePreuve = null; // fin du délai pour le parcours affiché (null : pas encore validé)
+const delaiDepasse = () => limitePreuve !== null && Date.now() > limitePreuve;
+const MSG_DELAI = '⏱ Délai dépassé : une photo ou une trace GPX ne peut être ajoutée que dans les 7 jours suivant la validation.';
+
+function showDelai() {
+  const m = document.getElementById('preuve-delai-msg');
+  const manque = limitePreuve !== null && !(savedProof.photo && savedProof.gpx);
+  m.style.display = manque ? 'block' : 'none';
+  if (!manque) return;
+  m.textContent = delaiDepasse() ? MSG_DELAI
+    : '⏱ Vous avez jusqu\'au ' + new Date(limitePreuve).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) + ' pour ajouter ce qui manque (photo ou trace GPX).';
+}
 
 function showProofState(photo, gpx) {
   savedProof = { photo: !!photo, gpx: !!gpx };
-  document.getElementById('photo-input').disabled = savedProof.photo;
+  document.getElementById('photo-input').disabled = savedProof.photo || delaiDepasse();
   document.getElementById('photo-done-msg').style.display = savedProof.photo ? 'block' : 'none';
-  document.getElementById('gpx-input').disabled = savedProof.gpx;
+  document.getElementById('gpx-input').disabled = savedProof.gpx || delaiDepasse();
+  showDelai();
   if (savedProof.gpx) {
     const m = document.getElementById('gpx-check-msg');
     m.className = 'msg ok'; m.textContent = '✓ Vous avez déjà validé avec une trace GPX.';
@@ -7565,6 +7583,7 @@ function showProofState(photo, gpx) {
 }
 
 async function addProof() {
+  if (delaiDepasse()) { showProofState(savedProof.photo, savedProof.gpx); updateValidateButtonState(); return; }
   const payload = {};
   if (photoDataUrl && !savedProof.photo) payload.photo = photoDataUrl;
   if (gpxVerified && !savedProof.gpx) {
@@ -7681,6 +7700,8 @@ async function loadMyValidation(traceId) {
       document.getElementById('validate-lock-msg').style.display = 'none';
       validateMsg.className = 'msg ok';
       validateMsg.textContent = 'Votre tracé apparaît en vert.';
+      const valideLe = snap.data().date?.seconds;
+      limitePreuve = valideLe ? valideLe * 1000 + DELAI_PREUVE_MS : null;
       showProofState(snap.data().photo, snap.data().viaGpx);
       updateValidateButtonState();
       showHonorBox(false);
@@ -7720,12 +7741,13 @@ async function performValidation(source, durationSeconds) {
     validateMsg.className = 'msg ok';
     validateMsg.textContent = source === 'gps' ? 'Parcours validé grâce au GPS de votre téléphone !'
       : source === 'gpx'
-      ? 'Validé automatiquement via votre trace GPX !' + (photoDataUrl ? '' : ' Vous pourrez ajouter ce qui manque (photo ou trace GPX) plus tard depuis la fiche de ce parcours.')
+      ? 'Validé automatiquement via votre trace GPX !' + (photoDataUrl ? '' : ' Vous pourrez ajouter ce qui manque (photo ou trace GPX) dans les 7 jours depuis la fiche de ce parcours.')
       : (source === 'honneur'
-          ? 'Validation enregistrée sur l\'honneur ! Vous pourrez ajouter ce qui manque (photo ou trace GPX) plus tard depuis la fiche de ce parcours.'
+          ? 'Validation enregistrée sur l\'honneur ! Vous pourrez ajouter ce qui manque (photo ou trace GPX) dans les 7 jours depuis la fiche de ce parcours.'
           : 'Validation enregistrée !');
     isValidatedForCurrentTrace = true;
     showHonorBox(false);
+    limitePreuve = Date.now() + DELAI_PREUVE_MS;
     showProofState(photoDataUrl, source === 'gpx' || source === 'gps');
     updateValidateButtonState();
     unlockNearbyTraces(currentTraceId);
