@@ -3514,7 +3514,8 @@ function renderLeaderboard() {
       : '<div class="leaderboard-count">' + r.count + ' parcours</div>';
     row.innerHTML =
       '<div class="leaderboard-rank">' + rankLabel + '</div>' +
-      '<div class="leaderboard-name">' + escHtml(r.nom) + (leaderboardFilter === 'tout' ? evolutionBadge(evolution, r.uid) : '') + '</div>' +
+      (leaderboardFilter === 'tout' && evolution ? '<div style="min-width:30px; text-align:center; flex-shrink:0;">' + evolutionBadge(evolution, r.uid) + '</div>' : '') +
+      '<div class="leaderboard-name">' + escHtml(r.nom) + '</div>' +
       primaryHtml;
     const friendBtn = friendButton(r);
     if (friendBtn) { const t = { '+👥': 'Demander en ami', '⏳': 'Demande envoyée (toucher pour annuler)', '💚': 'Ami', '✅': 'Accepter la demande d’ami' }[friendBtn.textContent]; friendBtn.title = t; friendBtn.setAttribute('aria-label', t); }
