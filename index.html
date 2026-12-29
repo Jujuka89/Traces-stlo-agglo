@@ -998,7 +998,8 @@
     </div>
     <div class="admin-card" id="admin-notes-card" style="margin-bottom:22px;">
       <div class="section-title" style="margin-top:0;">✅ Tâches à effectuer</div>
-      <style>#admin-view .dash:not(.single) :is(#admin-timeline, .tache-old) { display:none !important; }</style>
+      <style>#admin-view .dash:not(.single) :is(#admin-timeline, .tache-old, .tache-grip) { display:none !important; }
+        #admin-tasks .tache-grip { flex:none; touch-action:none; user-select:none; cursor:grab; background:none; border:0; color:var(--text-dim); font-size:20px; line-height:1; padding:0 6px; }</style>
       <div id="admin-timeline" style="display:flex; overflow-x:auto; margin-bottom:12px; padding-bottom:6px;"></div>
       <div style="display:flex; flex-wrap:wrap; gap:8px;">
         <input type="text" id="admin-task-input" aria-label="Nouvelle tâche" placeholder="Nouvelle tâche…" maxlength="200" style="flex:1; min-width:160px; padding:8px 10px; border-radius:10px; border:1px solid var(--line); background:var(--surface-2); color:var(--text); font:inherit; font-size:14px;">
@@ -3260,14 +3261,17 @@ function renderChronologie(taches) {
       '<div style="font-size:12px; padding:0 4px; overflow-wrap:anywhere;">' + escHtml(t.texte) + '</div></div>';
   }).join('') || '<div style="font-size:13px; color:var(--text-dim);">Ajoutez une date prévue à une tâche pour la voir ici.</div>';
 }
+let tacheGlissee = null; // ligne en cours de déplacement
 function renderTaches() {
+  if (tacheGlissee) return; // on ne redessine pas la liste pendant un glissement
   const liste = document.getElementById('admin-tasks');
   const taches = Object.entries(tachesParAdmin).flatMap(([uid, t]) => Object.entries(t).map(([id, v]) => ({ ...v, uid, id })))
-    .sort((a, b) => (a.fait - b.fait) || (a.echeance || '9999').localeCompare(b.echeance || '9999') || (a.date - b.date));
-  renderChronologie(taches.filter(t => !t.fait && t.echeance));
+    .sort((a, b) => (a.fait - b.fait) || ((a.ordre ?? 1e9) - (b.ordre ?? 1e9)) || (a.echeance || '9999').localeCompare(b.echeance || '9999') || (a.date - b.date));
+  renderChronologie(taches.filter(t => !t.fait && t.echeance).sort((a, b) => a.echeance.localeCompare(b.echeance)));
   const dernieres = new Set(taches.filter(t => !t.fait).sort((a, b) => b.date - a.date).slice(0, 3));
   liste.innerHTML = taches.map(t =>
-    '<div' + (dernieres.has(t) ? '' : ' class="tache-old"') + ' style="display:flex; align-items:flex-start; gap:8px; padding:6px 0; border-top:1px solid var(--line);">' +
+    '<div data-tache data-fait="' + (t.fait ? 1 : 0) + '" data-uid="' + escHtml(t.uid) + '" data-id="' + escHtml(t.id) + '"' + (dernieres.has(t) ? '' : ' class="tache-old"') + ' style="display:flex; align-items:flex-start; gap:8px; padding:6px 0; border-top:1px solid var(--line);">' +
+    (t.fait ? '' : '<button type="button" class="tache-grip" aria-label="Déplacer la tâche (glisser, ou flèches haut et bas)" title="Glisser pour ranger">⠿</button>') +
     '<input type="checkbox" data-uid="' + escHtml(t.uid) + '" data-id="' + escHtml(t.id) + '" aria-label="Tâche faite" style="width:18px; height:18px; flex:none;"' + (t.fait ? ' checked' : '') + '>' +
     '<div style="flex:1; min-width:0; overflow-wrap:anywhere;"><div style="font-size:14px;' + (t.fait ? ' text-decoration:line-through; opacity:0.6;' : '') + '">' + escHtml(t.texte) + '</div>' +
     '<div style="font-size:12px; color:var(--text-dim);">Créée par ' + escHtml(t.nom) + ' · ' + new Date(t.date).toLocaleDateString('fr-FR') + '</div>' +
@@ -3290,6 +3294,65 @@ async function ajouterTache() {
   const ok = await ecrireTache(() => setDoc(doc(db, 'users', currentUser.uid), { tachesAdmin: { ['t' + tache.date]: tache } }, { merge: true }));
   if (!ok) champ.value = texte; else document.getElementById('admin-task-date').value = '';
 }
+// Rangement des tâches par glisser-déposer : l'ordre (champ « ordre ») est partagé entre les admins
+const lignesAFaire = () => Array.from(document.querySelectorAll('#admin-tasks [data-tache][data-fait="0"]'));
+function enregistrerOrdre() {
+  const parAdmin = {};
+  lignesAFaire().forEach((l, i) => {
+    const { uid, id } = l.dataset;
+    if (tachesParAdmin[uid]?.[id]?.ordre !== i) (parAdmin[uid] ||= {})['tachesAdmin.' + id + '.ordre'] = i;
+  });
+  const envois = Object.entries(parAdmin);
+  if (envois.length) ecrireTache(() => Promise.all(envois.map(([uid, champs]) => updateDoc(doc(db, 'users', uid), champs))));
+}
+function glisserTache(e) {
+  if (!tacheGlissee) return;
+  const autres = lignesAFaire().filter(l => l !== tacheGlissee);
+  const suivante = autres.find(l => { const r = l.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; });
+  // on déplace les autres lignes autour de celle qu'on tient (elle reste sous le doigt)
+  autres.forEach(l => {
+    const avant = !suivante || autres.indexOf(l) < autres.indexOf(suivante);
+    const estAvant = !!(l.compareDocumentPosition(tacheGlissee) & Node.DOCUMENT_POSITION_FOLLOWING);
+    if (avant && !estAvant) tacheGlissee.before(l);
+  });
+  autres.slice().reverse().forEach(l => {
+    const apres = suivante && autres.indexOf(l) >= autres.indexOf(suivante);
+    const estApres = !!(l.compareDocumentPosition(tacheGlissee) & Node.DOCUMENT_POSITION_PRECEDING);
+    if (apres && !estApres) tacheGlissee.after(l);
+  });
+  if (e.clientY < 80) window.scrollBy(0, -12); else if (e.clientY > window.innerHeight - 80) window.scrollBy(0, 12);
+}
+function lacherTache() {
+  if (!tacheGlissee) return;
+  tacheGlissee.style.background = '';
+  tacheGlissee = null;
+  window.removeEventListener('pointermove', glisserTache);
+  window.removeEventListener('pointerup', lacherTache);
+  window.removeEventListener('pointercancel', lacherTache);
+  enregistrerOrdre();
+  renderTaches();
+}
+document.getElementById('admin-tasks').addEventListener('pointerdown', e => {
+  const poignee = e.target.closest('.tache-grip');
+  if (!poignee || e.button !== 0) return;
+  e.preventDefault();
+  tacheGlissee = poignee.closest('[data-tache]');
+  tacheGlissee.style.background = 'var(--surface-2)';
+  window.addEventListener('pointermove', glisserTache);
+  window.addEventListener('pointerup', lacherTache);
+  window.addEventListener('pointercancel', lacherTache);
+});
+document.getElementById('admin-tasks').addEventListener('keydown', e => {
+  if (!e.target.classList.contains('tache-grip') || !['ArrowUp', 'ArrowDown'].includes(e.key)) return;
+  e.preventDefault();
+  const ligne = e.target.closest('[data-tache]'), lignes = lignesAFaire();
+  const voisine = lignes[lignes.indexOf(ligne) + (e.key === 'ArrowUp' ? -1 : 1)];
+  if (!voisine) return;
+  if (e.key === 'ArrowUp') voisine.before(ligne); else voisine.after(ligne);
+  const { id } = ligne.dataset;
+  enregistrerOrdre();
+  document.querySelector('#admin-tasks [data-tache][data-id="' + id + '"] .tache-grip')?.focus();
+});
 document.getElementById('admin-task-add').addEventListener('click', ajouterTache);
 document.getElementById('admin-task-input').addEventListener('keydown', e => { if (e.key === 'Enter') ajouterTache(); });
 document.getElementById('admin-tasks').addEventListener('change', e => {
