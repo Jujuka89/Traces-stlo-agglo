@@ -997,9 +997,12 @@
       <div class="msg" id="admin-season-msg"></div>
     </div>
     <div class="admin-card" id="admin-notes-card" style="margin-bottom:22px;">
-      <div class="section-title" style="margin-top:0;">📝 Notes</div>
-      <textarea id="admin-notes" aria-label="Notes" rows="5" disabled placeholder="Vos pense-bêtes, idées, choses à faire…" style="width:100%; box-sizing:border-box; padding:10px 12px; border-radius:10px; border:1px solid var(--line); background:var(--surface-2); color:var(--text); font:inherit; font-size:14px; resize:vertical;"></textarea>
-      <button class="btn btn-primary" id="admin-notes-save" type="button" disabled style="width:auto; margin-top:8px; padding:8px 14px;">Enregistrer</button>
+      <div class="section-title" style="margin-top:0;">✅ Tâches à effectuer</div>
+      <div style="display:flex; gap:8px;">
+        <input type="text" id="admin-task-input" aria-label="Nouvelle tâche" placeholder="Nouvelle tâche…" maxlength="200" style="flex:1; min-width:0; padding:8px 10px; border-radius:10px; border:1px solid var(--line); background:var(--surface-2); color:var(--text); font:inherit; font-size:14px;">
+        <button class="btn btn-primary" id="admin-task-add" type="button" style="width:auto; padding:8px 14px;">Ajouter</button>
+      </div>
+      <div id="admin-tasks" style="margin-top:8px;"></div>
       <div class="msg" id="admin-notes-msg" role="status"></div>
     </div>
     <div style="margin-bottom:28px;">
@@ -3231,28 +3234,51 @@ async function majPastilleInfos() {
     majPastilleProfil();
   } catch (e) { console.warn('Informations du profil indisponibles', e); }
 }
-// Notes de l'admin : enregistrées dans son propre document « users »
-let notesChargees = null;
-async function loadAdminNotes() {
-  if (!currentUser || notesChargees === currentUser.uid) return;
-  const uid = notesChargees = currentUser.uid;
-  const zone = document.getElementById('admin-notes'), btn = document.getElementById('admin-notes-save'), msg = document.getElementById('admin-notes-msg');
-  zone.disabled = btn.disabled = true; zone.value = ''; msg.textContent = 'Chargement…';
-  try {
-    const snap = await getDoc(doc(db, 'users', uid));
-    if (currentUser?.uid !== uid) return;
-    zone.value = snap.data()?.notesAdmin || '';
-    zone.disabled = btn.disabled = false; msg.textContent = '';
-  } catch (e) { notesChargees = null; msg.textContent = 'Notes indisponibles (' + (e.code || e.message) + '). Rouvrez la page admin.'; }
+// Tâches des admins : chacun enregistre les siennes dans son document « users », la liste les réunit toutes
+const tachesParAdmin = {};
+let unsubTaches = [];
+function loadAdminNotes() {
+  if (unsubTaches.length) return;
+  unsubTaches = ADMIN_UIDS.map(uid => onSnapshot(doc(db, 'users', uid), snap => {
+    tachesParAdmin[uid] = snap.data()?.tachesAdmin || {};
+    renderTaches();
+  }, e => { unsubTaches = []; document.getElementById('admin-notes-msg').textContent = 'Tâches indisponibles (' + (e.code || e.message) + ').'; }));
 }
-document.getElementById('admin-notes-save').addEventListener('click', async () => {
+function renderTaches() {
+  const liste = document.getElementById('admin-tasks');
+  const taches = Object.entries(tachesParAdmin).flatMap(([uid, t]) => Object.entries(t).map(([id, v]) => ({ ...v, uid, id })))
+    .sort((a, b) => (a.fait - b.fait) || (a.date - b.date));
+  liste.innerHTML = taches.map(t =>
+    '<div style="display:flex; align-items:flex-start; gap:8px; padding:6px 0; border-top:1px solid var(--line);">' +
+    '<input type="checkbox" data-uid="' + escHtml(t.uid) + '" data-id="' + escHtml(t.id) + '" aria-label="Tâche faite" style="width:18px; height:18px; flex:none;"' + (t.fait ? ' checked' : '') + '>' +
+    '<div style="flex:1; min-width:0; overflow-wrap:anywhere;"><div style="font-size:14px;' + (t.fait ? ' text-decoration:line-through; opacity:0.6;' : '') + '">' + escHtml(t.texte) + '</div>' +
+    '<div style="font-size:12px; color:var(--text-dim);">Créée par ' + escHtml(t.nom) + ' · ' + new Date(t.date).toLocaleDateString('fr-FR') + '</div></div>' +
+    '<button type="button" data-suppr data-uid="' + escHtml(t.uid) + '" data-id="' + escHtml(t.id) + '" aria-label="Supprimer la tâche" style="background:none; border:0; cursor:pointer;">🗑</button></div>'
+  ).join('') || '<div style="font-size:13px; color:var(--text-dim);">Aucune tâche.</div>';
+}
+async function ecrireTache(action) {
   const msg = document.getElementById('admin-notes-msg');
-  if (!isAdmin()) return;
-  msg.textContent = 'Enregistrement…';
-  try {
-    await setDoc(doc(db, 'users', currentUser.uid), { notesAdmin: document.getElementById('admin-notes').value }, { merge: true });
-    msg.textContent = '✅ Notes enregistrées.';
-  } catch (e) { msg.textContent = '⚠️ Enregistrement impossible (' + (e.code || e.message) + ').'; }
+  msg.textContent = '';
+  try { await action(); return true; }
+  catch (e) { msg.textContent = '⚠️ Enregistrement impossible (' + (e.code || e.message) + ').'; renderTaches(); return false; }
+}
+async function ajouterTache() {
+  const champ = document.getElementById('admin-task-input'), texte = champ.value.trim();
+  if (!texte || !isAdmin()) return;
+  champ.value = '';
+  const tache = { texte, fait: false, date: Date.now(), nom: currentUser.displayName || currentUser.email };
+  const ok = await ecrireTache(() => setDoc(doc(db, 'users', currentUser.uid), { tachesAdmin: { ['t' + tache.date]: tache } }, { merge: true }));
+  if (!ok) champ.value = texte;
+}
+document.getElementById('admin-task-add').addEventListener('click', ajouterTache);
+document.getElementById('admin-task-input').addEventListener('keydown', e => { if (e.key === 'Enter') ajouterTache(); });
+document.getElementById('admin-tasks').addEventListener('change', e => {
+  const { uid, id } = e.target.dataset;
+  if (id) ecrireTache(() => updateDoc(doc(db, 'users', uid), { ['tachesAdmin.' + id + '.fait']: e.target.checked }));
+});
+document.getElementById('admin-tasks').addEventListener('click', e => {
+  const b = e.target.closest('[data-suppr]');
+  if (b && confirm('Supprimer cette tâche ?')) ecrireTache(() => updateDoc(doc(db, 'users', b.dataset.uid), { ['tachesAdmin.' + b.dataset.id]: deleteField() }));
 });
 async function renderBirth(uid) {
   const box = document.getElementById('participant-birth');
