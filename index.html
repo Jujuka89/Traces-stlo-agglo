@@ -2909,6 +2909,36 @@ function renderTodayGains() {
 }
 setInterval(renderTodayGains, 60000); // remise à zéro à minuit
 
+/* Lecture unique de toutes les validations, partagée par le classement, la galerie et les compteurs */
+const valAbonnes = new Set();
+let valStop = null, valDernier = null;
+function ecouterValidations(suivant, erreur, avecMeta) {
+  const a = { suivant, erreur, avecMeta, vu: false };
+  valAbonnes.add(a);
+  const envoyer = (x, snap) => {
+    if (!valAbonnes.has(x) || (x.vu && !x.avecMeta && !snap.docChanges().length)) return;
+    x.vu = true;
+    try { x.suivant(snap); } catch (e) { console.error(e); }
+  };
+  if (!valStop) {
+    valStop = onSnapshot(collectionGroup(db, 'validations'), { includeMetadataChanges: true }, (snap) => {
+      valDernier = snap;
+      [...valAbonnes].forEach(x => envoyer(x, snap));
+    }, (e) => {
+      const liste = [...valAbonnes];
+      arreterValidations();
+      liste.forEach(x => x.erreur(e));
+    });
+  } else if (valDernier) {
+    queueMicrotask(() => { if (valDernier && !a.vu) envoyer(a, valDernier); });
+  }
+  return () => { if (valAbonnes.delete(a) && !valAbonnes.size) arreterValidations(); };
+}
+function arreterValidations() {
+  if (valStop) valStop();
+  valStop = null; valDernier = null; valAbonnes.clear();
+}
+
 function watchLeaderboard() {
   watchJeunes();
   watchGenres();
@@ -2916,7 +2946,7 @@ function watchLeaderboard() {
   if (unsubLeaderboard) unsubLeaderboard();
   saisonChargee = false;
   // includeMetadataChanges : on est prévenu quand le serveur confirme les données, même si rien ne change
-  unsubLeaderboard = onSnapshot(collectionGroup(db, 'validations'), { includeMetadataChanges: true }, (snap) => {
+  unsubLeaderboard = ecouterValidations((snap) => {
     if (!snap.metadata.fromCache) saisonChargee = true; // avant cela, la copie locale peut être vide ou incomplète
     const counts = {};
     const index = {};
@@ -2989,7 +3019,7 @@ function watchLeaderboard() {
     document.getElementById('leaderboard-list').innerHTML = currentUser
       ? '<div style="color:var(--brick);">Erreur de chargement du classement : ' + e.code + '</div>'
       : '<div style="color:var(--text-dim);">Connectez-vous pour voir le classement.</div>';
-  });
+  }, true);
 }
 
 function renderRecentActivity(entries) {
@@ -3926,7 +3956,7 @@ let unsubGallery = null;
 
 function watchGallery() {
   if (unsubGallery) unsubGallery();
-  unsubGallery = onSnapshot(collectionGroup(db, 'validations'), (snap) => {
+  unsubGallery = ecouterValidations((snap) => {
     const items = [];
     snap.forEach(docSnap => {
       const data = docSnap.data();
@@ -5281,25 +5311,44 @@ function watchAllSignalCounts() {
   );
 }
 
+function majParcours(t, nb, valide) {
+  t.participants = nb;
+  t._valKnown = true;
+  t.validated = valide;
+  updateTraceLabel(t); // ✓ devant le nom si validé
+  if (t._polygon && !t._preview) {
+    t._polygon.setStyle(t.validated
+      ? { color: '#3DDC84', fillColor: '#3DDC84', fillOpacity: 0.4 }
+      : { color: '#FF5A1F', fillColor: '#FF5A1F', fillOpacity: 0.22 });
+  }
+}
+function rafraichirParcours() {
+  renderEvents(); renderTraceDeparts();
+  try { renderAdminTraces(); } catch (e) {}
+  restackHomeTraces();
+  renderTraceList();
+}
+
 function watchAllParticipantCounts() {
   unsubHomeCounts.forEach(u => u());
-  unsubHomeCounts = TRACE_LIST.map(t =>
-    onSnapshot(collection(db, 'traces', t.id, 'validations'), (snap) => {
-      t.participants = snap.size;
-      t._valKnown = true;
-      t.validated = currentUser ? snap.docs.some(d => d.id === currentUser.uid) : false;
-      renderEvents(); renderTraceDeparts();
-      updateTraceLabel(t); // ✓ devant le nom si validé
-      try { renderAdminTraces(); } catch (e) {}
-      if (t._polygon && !t._preview) {
-        t._polygon.setStyle(t.validated
-          ? { color: '#3DDC84', fillColor: '#3DDC84', fillOpacity: 0.4 }
-          : { color: '#FF5A1F', fillColor: '#FF5A1F', fillOpacity: 0.22 });
-        restackHomeTraces();
-      }
-      renderTraceList();
-    }, (e) => { /* ignore les erreurs de lecture ici, la fiche du parcours les affichera */ })
-  );
+  unsubHomeCounts = [ecouterValidations((snap) => {
+    const nb = {}, miens = new Set();
+    snap.forEach(d => {
+      const id = d.ref.parent.parent.id;
+      nb[id] = (nb[id] || 0) + 1;
+      if (currentUser && d.id === currentUser.uid) miens.add(id);
+    });
+    TRACE_LIST.forEach(t => majParcours(t, nb[t.id] || 0, miens.has(t.id)));
+    rafraichirParcours();
+  }, () => {
+    // Lecture groupée refusée (visiteur, selon les règles) : on revient à une lecture par parcours
+    unsubHomeCounts = TRACE_LIST.map(t =>
+      onSnapshot(collection(db, 'traces', t.id, 'validations'), (snap) => {
+        majParcours(t, snap.size, currentUser ? snap.docs.some(d => d.id === currentUser.uid) : false);
+        rafraichirParcours();
+      }, () => { /* la fiche du parcours affichera l'erreur */ })
+    );
+  })];
 }
 
 let unsubRatings = null;
@@ -7734,6 +7783,7 @@ async function enterVisitorMode() {
 }
 
 onAuthStateChanged(auth, async (user) => {
+  arreterValidations(); // repart avec les droits du compte (connexion / déconnexion)
   if (user) { try { watchParkings(); watchLieux(); } catch (e) {} } // relit les parkings une fois connecté (règle : lecture réservée aux connectés)
   currentUser = user;
   // Mémorise si l'adresse e-mail est vérifiée (lisible par l'admin dans la liste des participants ; Firebase Auth n'est pas lisible côté site)
