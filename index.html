@@ -3634,6 +3634,9 @@ function renderLeaderboard() {
   list.innerHTML = '';
   const porteurs = JERSEYS.map(j => ({ j, uid: porteurMaillot(j)?.uid }));
   sorted.forEach((r, i) => {
+    // Seuls les 10 premiers sont affichés, plus le compte connecté s'il est plus loin (avec son vrai rang)
+    if (i >= 10 && r.uid !== currentUser?.uid) return;
+    if (i > 10) list.insertAdjacentHTML('beforeend', '<div style="text-align:center; color:var(--text-dim);">⋯</div>');
     const rankLabel = medals[i] || (i + 1);
     const row = document.createElement('div');
     row.className = 'leaderboard-row' + (currentUser && r.uid === currentUser.uid ? ' is-me' : ''); // ma ligne mise en évidence
