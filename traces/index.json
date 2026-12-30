@@ -1,5 +1,10 @@
 [
-
+  {
+    "id": "agneaux",
+    "name": "Agneaux",
+    "subtitle": "",
+    "distance_km": 32.0
+  },
   {
     "id": "airel",
     "name": "Airel",
@@ -64,7 +69,7 @@
     "id": "carantilly",
     "name": "Carantilly",
     "subtitle": "",
-    "distance_km": 25.8
+    "distance_km": 28.84
   },
   {
     "id": "cavigny",
@@ -166,7 +171,7 @@
     "id": "le_mesnil_eury",
     "name": "Le Mesnil Eury",
     "subtitle": "",
-    "distance_km": 28.19
+    "distance_km": 27.95
   },
   {
     "id": "le_mesnil_rouxelin",
@@ -202,7 +207,7 @@
     "id": "montreuil_sur_lozon",
     "name": "Montreuil sur Lozon",
     "subtitle": "",
-    "distance_km": 24.09
+    "distance_km": 29.35
   },
   {
     "id": "moon_sur_elle",
@@ -226,7 +231,7 @@
     "id": "quibou",
     "name": "Quibou",
     "subtitle": "",
-    "distance_km": 24.86
+    "distance_km": 24.47
   },
   {
     "id": "rampan",
@@ -304,7 +309,7 @@
     "id": "st_gilles",
     "name": "St Gilles",
     "subtitle": "",
-    "distance_km": 27.59
+    "distance_km": 29.24
   },
   {
     "id": "st_jean_de_daye",
@@ -364,7 +369,7 @@
     "id": "th_r_val",
     "name": "Théréval",
     "subtitle": "",
-    "distance_km": 29.75
+    "distance_km": 30.68
   },
   {
     "id": "torigny_les_villes_1",
