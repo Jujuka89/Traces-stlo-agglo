@@ -3587,11 +3587,15 @@ function renderCourse() {
   box.style.display = max > 0 ? '' : 'none';
   if (!(max > 0)) return;
   const ECHELLE = 600; // pixels entre le premier et le départ (0)
-  const groupes = []; // les coureurs trop proches forment un peloton
-  liste.forEach(r => {
-    const x = (max - Math.max(0, r[cle])) / max * ECHELLE;
-    const g = groupes[groupes.length - 1];
-    if (g && x - g.x < 60) g.coureurs.push(r); else groupes.push({ x, coureurs: [r] });
+  // Bandeau : les 10 premiers, la première féminine, le maillot blanc et le compte connecté
+  const femme = liste.find(r => genres[r.uid]?.sexe === 'F')?.uid;
+  const blanc = porteurMaillot(JERSEYS.find(j => j.jeune))?.uid;
+  const choisis = liste.filter((r, i) => i < 10 || r.uid === femme || r.uid === blanc || r.uid === currentUser?.uid);
+  const groupes = []; // un vélo par coureur, décalé d'au moins 60 px pour que les prénoms restent lisibles
+  choisis.forEach(r => {
+    const reel = (max - Math.max(0, r[cle])) / max * ECHELLE;
+    const avant = groupes[groupes.length - 1];
+    groupes.push({ x: avant ? Math.max(reel, avant.x + 60) : reel, coureurs: [r] });
   });
   const longueur = Math.round(groupes[groupes.length - 1].x) + 140;
   const velos = groupes.map((g, i) => {
@@ -3636,9 +3640,6 @@ function renderLeaderboard() {
   list.innerHTML = '';
   const porteurs = JERSEYS.map(j => ({ j, uid: porteurMaillot(j)?.uid }));
   sorted.forEach((r, i) => {
-    // Seuls les 10 premiers sont affichés, plus le compte connecté s'il est plus loin (avec son vrai rang)
-    if (i >= 10 && r.uid !== currentUser?.uid) return;
-    if (i > 10) list.insertAdjacentHTML('beforeend', '<div style="text-align:center; color:var(--text-dim);">⋯</div>');
     const rankLabel = medals[i] || (i + 1);
     const row = document.createElement('div');
     row.className = 'leaderboard-row' + (currentUser && r.uid === currentUser.uid ? ' is-me' : ''); // ma ligne mise en évidence
