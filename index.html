@@ -1120,7 +1120,6 @@
     <div id="sig-box" style="display:none; margin-top:10px; text-align:center;">
       <div style="display:flex; gap:8px;">
         <button class="btn btn-outline" id="sig-open" type="button" style="flex:1; cursor:pointer;">📍 Signaler</button>
-        <button class="btn btn-outline" id="sig-photo" type="button" style="flex:1; cursor:pointer;">📸 Ajouter une photo</button>
       </div>
       <div id="sig-choices" style="display:none; flex-wrap:wrap; gap:8px; margin-top:8px; justify-content:center;"></div>
       <div id="sig-msg" style="font-size:13px; color:var(--text-dim); margin-top:6px;"></div>
@@ -1133,10 +1132,7 @@
     </div>
 
     <div id="tp-box" style="display:none;">
-      <input type="file" accept="image/*" id="tp-input" hidden>
-      <div class="msg" id="tp-msg" role="status"></div>
       <div id="tp-grid" class="gallery-grid"></div>
-      <button type="button" class="btn" id="tp-more" style="display:none; margin-top:10px;">Voir plus de photos</button>
     </div>
 
     <div id="trace-pause-banner" style="display:none; margin-top:12px; padding:12px 14px; border-radius:12px; border:1px solid var(--accent); background:var(--accent-soft); font-size:13.5px; line-height:1.5; color:var(--text);"></div>
@@ -1845,14 +1841,9 @@ const feedWritten = new Set();
 const feedDeleted = new Set();
 // Photos ajoutées aux parcours : les 10 dernières de chaque trace, pour le fil d'activité
 let feedPhotos = {};
-let unsubFeedPhotos = [];
 
 function watchActivityFeed() {
   if (unsubFeed || !isAdmin()) return;
-  unsubFeedPhotos = Object.keys(TRACES).map(tid => onSnapshot(
-    query(collection(db, 'traces', tid, 'photos'), orderBy('date', 'desc'), limit(10)),
-    (snap) => { feedPhotos[tid] = snap.docs.map(d => ({ id: d.id, ...d.data() })); renderAdminFeed(); },
-    () => {}));
   unsubFeed = onSnapshot(query(collection(db, 'activite'), orderBy('sec', 'desc'), limit(FEED_MAX)), (snap) => {
     storedFeed = {};
     snap.forEach(d => { storedFeed[d.id] = d.data(); });
@@ -4490,12 +4481,7 @@ function sigChoices(list) {
   box.style.display = 'flex';
   sigEl('sig-open').textContent = 'Annuler';
 }
-// Même envoi que le bouton « Ajouter une photo » du bas de la fiche, avec les messages affichés ici aussi
-sigEl('sig-photo').addEventListener('click', () => { sigReset(); document.getElementById('tp-input').click(); });
-new MutationObserver(() => { sigEl('sig-msg').textContent = document.getElementById('tp-msg').textContent; })
-  .observe(document.getElementById('tp-msg'), { childList: true });
 sigEl('sig-open').addEventListener('click', () => {
-  if (tpCancel) tpCancel();
   if (sigEl('sig-open').textContent === 'Annuler') { sigReset(); return; }
   sigEl('sig-msg').textContent = '';
   sigChoices([['coeur', '', '❤️', 'Coup de cœur'], ['gras', '', '💩', 'Passage gras'], ['danger', '', '⚠️', 'Obstacle / danger']]);
@@ -6749,7 +6735,7 @@ function openTrace(id) {
   renderTraceDeparts();
   drawChart(trace);
   watchTraceData(id);
-  watchTracePhotos(id);
+  showTracePhotos(id);
   Promise.all([loadMyValidation(id), loadMyVote(id)]).then(() => maybeShowVoteModal());
   updatePauseUI();
   showApp();
@@ -6761,7 +6747,7 @@ function openTrace(id) {
 function initOrUpdateMap(trace) {
   if (!map) {
     map = L.map('map');
-    map.on('click', (e) => tpPlace ? tpPlace(e.latlng.wrap()) : sigMapClick(e));
+    map.on('click', (e) => sigMapClick(e));
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
@@ -7666,7 +7652,7 @@ onAuthStateChanged(auth, async (user) => {
   updateAdminUI();
   if (user) { watchParticipations(); watchAnnulations(); } else { stopParticipationWatchers(); }
   if (!isAdmin() && unsubAdminProposals) { unsubAdminProposals(); unsubAdminProposals = null; }
-  if (!isAdmin() && unsubFeed) { unsubFeed(); unsubFeed = null; storedFeed = {}; storedFeedLoaded = false; unsubFeedPhotos.forEach(u => u()); unsubFeedPhotos = []; feedPhotos = {}; }
+  if (!isAdmin() && unsubFeed) { unsubFeed(); unsubFeed = null; storedFeed = {}; storedFeedLoaded = false; feedPhotos = {}; }
   if (!isAdmin() && unsubAdminUsers) { unsubAdminUsers(); unsubAdminUsers = null; adminUsers = {}; }
   if (!isAdmin() && unsubAdminRemarks) { unsubAdminRemarks(); unsubAdminRemarks = null; adminRemarks = {}; }
   if (!isAdmin() && unsubAdminSigs) { unsubAdminSigs(); unsubAdminSigs = null; adminSigs = {}; }
@@ -8254,133 +8240,30 @@ async function sendToCloudinary(source) {
   return (await res.json()).secure_url;
 }
 
-let tpUnsub = null, tpShown = 12, tpItems = [];
-let tpPlace = null, tpCancel = null, tpLayer = null, tpControl = null;
-
-// Attend que la personne touche la carte. Renvoie la position, null (sans position) ou false (annulé)
-function tpAskPosition() {
-  if (!map) return Promise.resolve(null);
-  return new Promise((resolve) => {
-    const msg = document.getElementById('tp-msg');
-    const bar = document.createElement('div');
-    const done = (value) => { tpPlace = tpCancel = null; bar.remove(); resolve(value); };
-    msg.textContent = '';
-    sigReset();
-    bar.style.textAlign = 'center';
-    bar.innerHTML = '<div style="margin:8px 0;">📍 Touchez la carte à l’endroit de la photo.</div>';
-    [['Envoyer sans position', null], ['Annuler', false]].forEach(([label, value]) => {
-      const b = document.createElement('button');
-      b.type = 'button'; b.className = 'btn'; b.textContent = label; b.style.marginRight = '8px';
-      b.onclick = () => done(value);
-      bar.appendChild(b);
-    });
-    document.getElementById('map-wrap').after(bar);
-    tpPlace = (p) => done({ lat: p.lat, lon: p.lng });
-    tpCancel = () => done(false);
-    document.getElementById('map-wrap').scrollIntoView({ behavior: 'smooth', block: 'center' });
+/* Photos des parcours, ajoutées par l'organisateur dans le dossier « photos » du site :
+   photos/<identifiant>-1.jpg et photos/<identifiant>-2.jpg (aucune lecture Firebase) */
+function showTracePhotos(traceId) {
+  const box = document.getElementById('tp-box'), grid = document.getElementById('tp-grid');
+  box.style.display = 'none';
+  grid.innerHTML = '';
+  const nom = (TRACES[traceId] && TRACES[traceId].name) || '';
+  [1, 2].forEach(n => {
+    const img = new Image();
+    img.className = 'thumb gallery-thumb';
+    img.alt = nom;
+    img.style.order = n;
+    img.onload = () => {
+      if (traceId !== currentTraceId) return; // autre fiche ouverte entre-temps
+      const item = document.createElement('div');
+      item.className = 'gallery-item';
+      item.style.order = n;
+      item.appendChild(img);
+      grid.appendChild(item);
+      box.style.display = 'block';
+    };
+    img.src = img.dataset.full = 'photos/' + encodeURIComponent(traceId) + '-' + n + '.jpg';
   });
 }
-
-// Miniatures rondes sur la carte ; la grande image ne se charge qu'à la demande
-function tpRenderMap() {
-  if (!map) return;
-  if (!tpLayer) tpLayer = L.layerGroup().addTo(map);
-  tpLayer.clearLayers();
-  const placed = tpItems.filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lon));
-  placed.forEach(p => {
-    // Miniature ronde de 96 px, légère (affichée en 44 px)
-    const mini = escHtml(p.url.replace('/image/upload/', '/image/upload/c_fill,w_96,h_96,q_auto,f_auto/'));
-    const icon = L.divIcon({ className: '', html: '<img src="' + mini + '" class="map-photo" alt="Photo de ' + escHtml(p.nom) + '" style="display:block; width:44px; height:44px; box-sizing:border-box; object-fit:cover; border-radius:50%; border:2px solid #fff; box-shadow:0 1px 5px rgba(0,0,0,.5);">', iconSize: [44, 44], iconAnchor: [22, 22] });
-    L.marker([p.lat, p.lon], { icon }).bindPopup(() => {
-      const box = document.createElement('div');
-      const img = document.createElement('img');
-      img.src = thumbUrl(p.url); img.alt = 'Photo de ' + p.nom;
-      img.style.cssText = 'width:150px; height:150px; display:block; cursor:pointer;';
-      img.onclick = () => {
-        document.getElementById('lightbox-img').src = p.url;
-        document.getElementById('lightbox-caption').textContent = 'Photo de ' + p.nom;
-        document.getElementById('lightbox').style.display = 'flex';
-      };
-      box.append(img, document.createTextNode('Photo de ' + p.nom));
-      return box;
-    }).addTo(tpLayer);
-  });
-  // Case à cocher pour masquer les photos
-  if (placed.length && !tpControl) tpControl = L.control.layers(null, { '📸 Photos': tpLayer }, { collapsed: false }).addTo(map);
-  else if (!placed.length && tpControl) { tpControl.remove(); tpControl = null; }
-}
-const tpEl = (id) => document.getElementById(id);
-
-function watchTracePhotos(traceId, reset = true) {
-  if (tpUnsub) { tpUnsub(); tpUnsub = null; }
-  if (reset) { if (tpCancel) tpCancel(); tpShown = 12; tpItems = []; tpRenderMap(); tpEl('tp-grid').innerHTML = ''; tpEl('tp-msg').textContent = ''; }
-  tpEl('tp-box').style.display = currentUser ? 'block' : 'none';
-  if (!currentUser) return;
-  // Photos de cette trace, plus celles des autres traces prises à moins de 50 m de celle-ci
-  const parTrace = {};
-  const coords = TRACES[traceId].coords, cum = navBuildCum(coords);
-  const afficher = () => {
-    const toutes = Object.entries(parTrace).flatMap(([tid, l]) => l.filter(p => tid === traceId ||
-      (Number.isFinite(p.lat) && Number.isFinite(p.lon) && navLocate(coords, cum, p.lat, p.lon, 0, coords.length - 2).d <= 50)));
-    const secondes = p => p.date?.seconds ?? Infinity; // photo tout juste envoyée : en premier
-    toutes.sort((a, b) => secondes(b) - secondes(a));
-    tpItems = toutes.slice(0, tpShown);
-    tpRenderMap();
-    tpEl('tp-more').style.display = toutes.length > tpShown ? '' : 'none';
-    tpEl('tp-grid').innerHTML = tpItems.map(p =>
-      '<div class="gallery-item" style="position:relative;">' +
-        '<img class="thumb gallery-thumb" loading="lazy" alt="Photo de ' + escHtml(p.nom) + '" src="' + escHtml(thumbUrl(p.url)) + '" data-full="' + escHtml(p.url) + '">' +
-        '<div class="gallery-caption"><span class="gallery-participant">' + escHtml(p.nom) + '</span></div>' +
-        (p.uid === currentUser.uid || isAdmin() ? '<button type="button" data-tp-del="' + escHtml(p.id) + '" data-tp-trace="' + escHtml(p.traceId) + '" aria-label="Supprimer la photo" style="position:absolute; top:3px; right:3px; width:22px; height:22px; border:0; border-radius:50%; background:rgba(0,0,0,0.6); color:#fff; font-size:12px; cursor:pointer;">✕</button>' : '') +
-      '</div>').join('') || '<div style="color:var(--text-dim);">Aucune photo pour le moment.</div>';
-  };
-  const unsubs = Object.keys(TRACES).map(tid => onSnapshot(
-    query(collection(db, 'traces', tid, 'photos'), orderBy('date', 'desc'), limit(tid === traceId ? tpShown + 1 : 30)),
-    (snap) => { parTrace[tid] = snap.docs.map(d => ({ id: d.id, ...d.data(), traceId: tid })); afficher(); },
-    (e) => { if (tid === traceId) tpEl('tp-msg').textContent = 'Photos indisponibles : ' + e.code; }));
-  tpUnsub = () => unsubs.forEach(u => u());
-}
-
-tpEl('tp-more').addEventListener('click', () => { tpShown += 12; watchTracePhotos(currentTraceId, false); });
-
-tpEl('tp-grid').addEventListener('click', async (e) => {
-  const id = e.target.dataset.tpDel;
-  if (!id || !confirm('Supprimer cette photo ?')) return;
-  try { await deleteDoc(doc(db, 'traces', e.target.dataset.tpTrace, 'photos', id)); }
-  catch (err) { tpEl('tp-msg').textContent = 'Suppression impossible : ' + err.code; }
-});
-
-tpEl('tp-input').addEventListener('change', async (e) => {
-  const file = e.target.files[0], traceId = currentTraceId, msg = tpEl('tp-msg');
-  e.target.value = '';
-  if (!file || !currentUser || e.target.disabled) return;
-  e.target.disabled = true;
-  try {
-    // 3 emplacements par personne : uid_1, uid_2, uid_3
-    let ref = null;
-    for (let n = 1; n <= PHOTOS_MAX && !ref; n++) {
-      const r = doc(db, 'traces', traceId, 'photos', currentUser.uid + '_' + n);
-      if (!(await getDoc(r)).exists()) ref = r;
-    }
-    if (!ref) { msg.textContent = 'Vous avez déjà ' + PHOTOS_MAX + ' photos sur ce parcours. Supprimez-en une pour en ajouter une autre.'; return; }
-    const pos = await tpAskPosition();
-    if (pos === false || traceId !== currentTraceId) return;
-    msg.textContent = 'Envoi…';
-    const url = await sendToCloudinary(file);
-    const data = { uid: currentUser.uid, nom: currentUser.displayName || 'Anonyme', url, date: serverTimestamp() };
-    let done = 'Photo ajoutée.';
-    try { await setDoc(ref, { ...data, ...pos }); }
-    catch (e1) {
-      // Règles Firestore qui refusent la position : on enregistre quand même la photo
-      if (!pos || e1.code !== 'permission-denied') throw e1;
-      await setDoc(ref, data);
-      done = 'Photo ajoutée sans position : les règles Firestore la refusent.';
-    }
-    msg.textContent = done;
-  } catch (err) {
-    msg.textContent = 'La photo n\'a pas été ajoutée : ' + (err.code || err.message);
-  } finally { e.target.disabled = false; }
-});
 
 /* ---------- LIGHTBOX ---------- */
 const lightbox = document.getElementById('lightbox');
