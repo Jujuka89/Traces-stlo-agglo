@@ -862,6 +862,9 @@
       <div id="amis-departs"></div>
     </div>
 
+    <div class="section-title">Maillots · <span id="participant-jerseys-season">Saison 1</span></div>
+    <div id="participant-jerseys" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(96px, 1fr)); gap:8px; margin-bottom:20px;"></div>
+
     <div class="section-title">Badges · <span id="participant-badges-season">Saison 1</span> <span id="participant-badges-count" style="color:var(--text-dim); font-weight:500; text-transform:none; letter-spacing:0;"></span></div>
     <div class="badges-grid" id="participant-badges" style="margin-bottom:20px;"></div>
 
@@ -5508,6 +5511,51 @@ function renderLevelEstimate(uid, entries) {
     '<div style="font-size:13px; color:var(--text-dim); margin-top:6px;">Estimation indicative d\'après vos ' + est.count + ' dernière' + (est.count > 1 ? 's' : '') + ' sortie' + (est.count > 1 ? 's' : '') + ' avec durée (distance et dénivelé rapportés au temps).</div>';
 }
 
+/* Maillots portés pendant la saison : on rejoue le classement gain après gain (dates des validations)
+   et on additionne le temps pendant lequel ce participant était le porteur de chaque maillot. */
+function dureesMaillots(uid, maintenant) {
+  const debutSaison = seasonStartMs();
+  const debut = debutSaison <= maintenant ? debutSaison : 0; // saison pas encore commencée (essais) : on compte tout
+  const events = rankHistory.filter(e => e.t && e.t <= maintenant).sort((a, b) => a.t - b.t);
+  const cumul = new Map(lastLeaderboardData.map(r => [r.uid, { uid: r.uid, points: 0, totalGain: 0, totalDist: 0 }])); // même ordre qu'au classement (égalités)
+  const res = JERSEYS.map(j => ({ j, ms: 0, porte: false, actuel: false }));
+  events.forEach((e, i) => {
+    const c = cumul.get(e.uid);
+    if (c) { c.points += e.pts || 0; c.totalGain += e.gain || 0; c.totalDist += e.dist || 0; }
+    const suivant = events[i + 1];
+    if (suivant && suivant.t === e.t) return;
+    const duree = Math.max(0, (suivant ? suivant.t : maintenant) - Math.max(e.t, debut));
+    res.forEach(x => {
+      let best = null;
+      cumul.forEach(r => {
+        if ((x.j.jeune && !estJeune(r.uid)) || (x.j.femme && genres[r.uid]?.sexe !== 'F')) return;
+        if (!best || r[x.j.cle] > best[x.j.cle] || (r[x.j.cle] === best[x.j.cle] && r.totalDist > best.totalDist)) best = r;
+      });
+      if (!best || !(best[x.j.cle] > 0) || best.uid !== uid) return;
+      if (duree > 0) { x.ms += duree; x.porte = true; }
+      if (!suivant) { x.porte = true; x.actuel = true; }
+    });
+  });
+  return res.filter(x => x.porte);
+}
+function dureeMaillotTexte(ms) {
+  const min = Math.floor(ms / 60000), j = Math.floor(min / 1440), h = Math.floor(min % 1440 / 60);
+  if (j) return j + ' j ' + h + ' h';
+  if (h) return h + ' h ' + (min % 60) + ' min';
+  return min ? min + ' min' : 'moins d’une minute';
+}
+function renderParticipantJerseys(uid) {
+  const box = document.getElementById('participant-jerseys');
+  const liste = dureesMaillots(uid, Date.now());
+  document.getElementById('participant-jerseys-season').textContent = SEASON_LABEL;
+  box.innerHTML = liste.length ? liste.map(x =>
+    '<div class="jersey-card">' + jerseySvg(x.j.fond).replaceAll('pois', 'pois-profil').replace('width="76" height="76"', 'width="46" height="46"') +
+    '<div style="font-weight:700; font-size:12px;">' + x.j.nom + '</div>' +
+    '<div style="font-size:13px; font-weight:600; margin-top:4px;">⏱ ' + dureeMaillotTexte(x.ms) + '</div>' +
+    (x.actuel ? '<div style="font-size:11px; color:var(--accent); font-weight:600;">Porté actuellement</div>' : '') + '</div>'
+  ).join('') : '<div style="grid-column:1/-1; font-size:13px; color:var(--text-dim);">Aucun maillot porté pour le moment.</div>';
+}
+
 function openParticipant(uid) {
   let p = participantsIndex[uid];
   if (!p && currentUser && uid === currentUser.uid) {
@@ -5558,6 +5606,7 @@ function openParticipant(uid) {
     '<div>📷 ' + photoCount + ' photo' + (photoCount > 1 ? 's' : '') + ' × ' + POINTS_PHOTO + ' pts = <strong style="color:var(--text);">' + photoPts + ' pts</strong></div>' +
     '<div>🛰️ ' + gpxCount + ' trace' + (gpxCount > 1 ? 's' : '') + ' GPX × ' + POINTS_GPX + ' pts = <strong style="color:var(--text);">' + gpxPts + ' pts</strong></div>';
 
+  renderParticipantJerseys(uid);
   renderParticipantBadges(p.entries);
   renderLevelEstimate(uid, p.entries);
   renderBirth(uid);
