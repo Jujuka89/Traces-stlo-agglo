@@ -5611,10 +5611,8 @@ function archiverMaillots() {
   });
 }
 function dureeMaillotTexte(ms) {
-  const min = Math.floor(ms / 60000), j = Math.floor(min / 1440), h = Math.floor(min % 1440 / 60);
-  if (j) return j + ' j ' + h + ' h';
-  if (h) return h + ' h ' + (min % 60) + ' min';
-  return min ? min + ' min' : 'moins d’une minute';
+  const j = Math.floor(ms / 86400000); // jours entiers uniquement
+  return j ? j + (j > 1 ? ' jours' : ' jour') : 'moins d’un jour';
 }
 function renderParticipantJerseys(uid) {
   const box = document.getElementById('participant-jerseys');
