@@ -471,7 +471,10 @@
   /* La course : bandeau défilant (comme l'accueil) au-dessus du classement */
   #leaderboard-course { margin: 0 0 10px; padding: 4px 10px; flex: none; color: #F4F4F2; }
   body.is-visitor #leaderboard-course { display: none !important; }
-  #leaderboard-course .news-ticker-track > .course-copie { position: relative; display: block; height: 58px; padding: 0; }
+  #leaderboard-course .news-ticker-track > .course-copie { position: relative; display: block; height: 58px; padding: 0; min-width: 0; }
+  /* Un seul passage à la fois : la course entre par la droite et ne revient qu'une fois le dernier sorti à gauche */
+  #leaderboard-course .news-ticker-track { animation-name: course-defile; }
+  @keyframes course-defile { from { transform: translateX(100cqw); } to { transform: translateX(-100%); } }
   .course-velo { position: absolute; top: 0; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; line-height: 1.2; font-size: 10px; }
   .course-peloton { display: flex; }
   .course-peloton > svg { transform: scaleX(-1); }
@@ -3628,8 +3631,13 @@ function renderCourse() {
   if (copie === dernierBandeauCourse) return; // rien de changé : le défilement continue sans repartir
   dernierBandeauCourse = copie;
   const track = box.querySelector('.news-ticker-track');
-  track.innerHTML = copie + copie;
-  const ajuster = () => { const l = track.firstElementChild.offsetWidth; track.style.animationDuration = Math.max(10, Math.round((l || longueur) / 45)) + 's'; }; // ~45 px/s, comme l'accueil
+  track.innerHTML = copie;
+  const ajuster = () => {
+    const vue = box.querySelector('.news-ticker-view').clientWidth || 600;
+    const l = track.firstElementChild.offsetWidth || longueur;
+    track.style.animationDuration = (vue + l) / 45 + 's'; // ~45 px/s, comme l'accueil
+    track.style.animationDelay = -vue / 45 + 's'; // à l'ouverture, le premier est déjà à gauche
+  };
   ajuster(); requestAnimationFrame(ajuster);
 }
 function renderLeaderboard() {
