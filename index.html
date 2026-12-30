@@ -2884,6 +2884,8 @@ const POINTS_PHOTO = 2;     // par photo envoyée
 
 let unsubLeaderboard = null;
 let participantsIndex = {};
+let saisonChargee = false; // vrai quand le serveur a renvoyé toutes les validations
+let profilOuvert = null;   // profil affiché, à redessiner quand les données arrivent
 let lastLeaderboardData = [];
 let leaderboardSortMode = 'points';
 
@@ -2935,7 +2937,10 @@ function watchLeaderboard() {
   watchGenres();
   watchMaillots();
   if (unsubLeaderboard) unsubLeaderboard();
-  unsubLeaderboard = onSnapshot(collectionGroup(db, 'validations'), (snap) => {
+  saisonChargee = false;
+  // includeMetadataChanges : on est prévenu quand le serveur confirme les données, même si rien ne change
+  unsubLeaderboard = onSnapshot(collectionGroup(db, 'validations'), { includeMetadataChanges: true }, (snap) => {
+    if (!snap.metadata.fromCache) saisonChargee = true; // avant cela, la copie locale peut être vide ou incomplète
     const counts = {};
     const index = {};
     const allEntries = [];
@@ -2989,6 +2994,7 @@ function watchLeaderboard() {
     renderTodayGains();
     renderTopParticipant();
     renderLeaderboard();
+    if (profilOuvert && participantView.style.display === 'block') openParticipant(profilOuvert, true);
 
     const recent = allEntries.sort((a, b) => b.seconds - a.seconds).slice(0, 3);
     renderRecentActivity(recent);
@@ -5759,7 +5765,8 @@ function renderParticipantJerseys(uid) {
   ).join('') : '<div style="grid-column:1/-1; font-size:13px; color:var(--text-dim);">Aucun maillot porté pour le moment.</div>';
 }
 
-function openParticipant(uid) {
+function openParticipant(uid, rafraichir) {
+  profilOuvert = uid;
   let p = participantsIndex[uid];
   if (!p && currentUser && uid === currentUser.uid) {
     // Pas encore de parcours validé : on affiche quand même un profil vide plutôt que rien.
@@ -5809,9 +5816,14 @@ function openParticipant(uid) {
     '<div>📷 ' + photoCount + ' photo' + (photoCount > 1 ? 's' : '') + ' × ' + POINTS_PHOTO + ' pts = <strong style="color:var(--text);">' + photoPts + ' pts</strong></div>' +
     '<div>🛰️ ' + gpxCount + ' trace' + (gpxCount > 1 ? 's' : '') + ' GPX × ' + POINTS_GPX + ' pts = <strong style="color:var(--text);">' + gpxPts + ' pts</strong></div>';
 
-  renderParticipantJerseys(uid);
-  renderParticipantBadges(p.entries);
-  renderLevelEstimate(uid, p.entries);
+  if (saisonChargee) {
+    renderParticipantJerseys(uid);
+    renderParticipantBadges(p.entries);
+    renderLevelEstimate(uid, p.entries);
+  } else { // données pas encore arrivées : surtout ne pas afficher une saison à zéro
+    document.querySelectorAll('#participant-stats .stat-value').forEach(v => { v.textContent = '…'; });
+    document.getElementById('participant-points-detail').textContent = '⏳ Chargement de votre saison…';
+  }
   renderBirth(uid);
 
   const galleryTitle = document.getElementById('participant-gallery-title');
@@ -5827,7 +5839,7 @@ function openParticipant(uid) {
     galleryEl.style.display = 'none';
   }
 
-  showParticipant();
+  if (!rafraichir) showParticipant();
 }
 
 document.getElementById('nav-home-link').addEventListener('click', (e) => { e.preventDefault(); showHome(); });
