@@ -7419,15 +7419,24 @@ function drawChart(trace) {
   const yBase = padT + plotH;
   let fills = '';
   let linePath = 'M ' + x(dist[0]) + ' ' + y(eles[0]);
-  for (let i = 1; i < dist.length; i++) {
-    const horizM = (dist[i] - dist[i - 1]) * 1000;
-    const slopePct = horizM > 0 ? ((eles[i] - eles[i - 1]) / horizM) * 100 : 0;
-    const color = gradeColor(slopePct);
-    const x1 = x(dist[i - 1]), x2 = x(dist[i]), y1 = y(eles[i - 1]), y2 = y(eles[i]);
-    fills += '<polygon points="' + x1 + ',' + yBase + ' ' + x1 + ',' + y1 + ' ' + x2 + ',' + y2 + ' ' + x2 + ',' + yBase +
-      '" fill="' + color + '" opacity="0.55"></polygon>';
-    linePath += ' L ' + x2 + ' ' + y2;
+  for (let i = 1; i < dist.length; i++) linePath += ' L ' + x(dist[i]) + ' ' + y(eles[i]);
+
+  // Aucune bande de couleur de moins de 50 m : les points proches sont réunis (pente moyenne du tronçon)
+  const MIN_KM = 0.05;
+  const zones = [];
+  for (let debut = 0, i = 1; i < dist.length; i++) {
+    if (dist[i] - dist[debut] < MIN_KM - 1e-9 && i < dist.length - 1) continue;
+    if (dist[i] - dist[debut] < MIN_KM - 1e-9 && zones.length) zones[zones.length - 1].fin = i; // petit reste à la fin
+    else zones.push({ debut, fin: i });
+    debut = i;
   }
+  zones.forEach(z => {
+    const horizM = (dist[z.fin] - dist[z.debut]) * 1000;
+    const color = gradeColor(horizM > 0 ? ((eles[z.fin] - eles[z.debut]) / horizM) * 100 : 0);
+    let points = x(dist[z.debut]) + ',' + yBase;
+    for (let i = z.debut; i <= z.fin; i++) points += ' ' + x(dist[i]) + ',' + y(eles[i]);
+    fills += '<polygon points="' + points + ' ' + x(dist[z.fin]) + ',' + yBase + '" fill="' + color + '" opacity="0.55"></polygon>';
+  });
 
   svg.innerHTML =
     fills +
