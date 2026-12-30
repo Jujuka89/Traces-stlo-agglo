@@ -468,26 +468,6 @@
     #leaderboard-jerseys .jersey-card div { font-size: 13px !important; margin-top: 4px !important; }
   }
 
-  /* La course : bandeau défilant (comme l'accueil) au-dessus du classement */
-  #leaderboard-course { margin: 0 0 10px; padding: 4px 10px; flex: none; color: #F4F4F2; }
-  body.is-visitor #leaderboard-course { display: none !important; }
-  #leaderboard-course .news-ticker-track > .course-copie { position: relative; display: block; height: 58px; padding: 0; min-width: 0; }
-  /* Un seul passage à la fois : la course entre par la droite et ne revient qu'une fois le dernier sorti à gauche */
-  #leaderboard-course .news-ticker-track { animation-name: course-defile; }
-  @keyframes course-defile { from { transform: translateX(100cqw); } to { transform: translateX(-100%); } }
-  .course-velo { position: absolute; top: 0; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; line-height: 1.2; font-size: 10px; }
-  .course-peloton { display: flex; }
-  .course-peloton > svg { transform: scaleX(-1); }
-  .course-peloton > svg + svg { margin-left: -20px; }
-  .course-peloton > svg:nth-child(even) { position: relative; top: 2px; } /* les vélos roulent vers la gauche */
-  .course-velo .is-me { color: var(--accent); }
-  .course-nom { font-weight: 700; font-size: 11px; white-space: nowrap; }
-  .course-nom svg { vertical-align: middle; }
-  .course-ecart { opacity: 0.75; }
-  .course-roue { transform-box: fill-box; transform-origin: center; animation: course-tour 0.8s linear infinite; }
-  @keyframes course-tour { to { transform: rotate(360deg); } }
-  @media (prefers-reduced-motion: reduce) { #leaderboard-course .news-ticker-track, .course-roue { animation: none; } #leaderboard-course .news-ticker-view { overflow-x: auto; } }
-
   .badges-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-bottom: 6px; }
   .badge-item { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 6px 8px; text-align: center; }
   .badge-item.is-unlocked { border-color: rgba(255,90,31,0.45); background: linear-gradient(160deg, var(--accent-soft), var(--surface)); }
@@ -1017,10 +997,6 @@
 
 <div id="admin-view">
   <div class="content">
-    <div id="admin-course-card">
-      <div class="section-title" style="margin-top:0;">🚴 Course (bandeau)</div>
-      <div class="news-ticker" id="leaderboard-course" title="Course en direct" style="display:none;"><div class="news-ticker-view"><div class="news-ticker-track"></div></div></div>
-    </div>
     <div class="admin-card" id="admin-season-card" style="margin-bottom:22px;">
       <div class="section-title" style="margin-top:0;">🚦 Saison</div>
       <div id="admin-season-status" style="font-size:14px; color:var(--text); margin-bottom:12px; line-height:1.5;"></div>
@@ -3593,68 +3569,7 @@ function afficherNouveauLeader(r) {
 }
 
 let leaderboardFilter = 'tout'; // liste « Tout / Amis / Femmes / Hommes »
-/* La course : même bandeau défilant que sur l'accueil. Les vélos avancent vers la gauche, le premier en tête,
-   espacés selon les vrais écarts. */
-let dernierBandeauCourse = '';
-function renderCourse() {
-  const box = document.getElementById('leaderboard-course');
-  const cle = leaderboardSortMode === 'gain' ? 'totalGain' : leaderboardSortMode === 'km' ? 'totalDist' : leaderboardSortMode === 'points' ? 'points' : 'count';
-  const unite = { totalGain: ' m', totalDist: ' km', points: ' pts', count: ' parc.' }[cle];
-  const fmt = v => (cle === 'totalDist' ? v.toFixed(1) : Math.round(v)) + unite;
-  const liste = lastLeaderboardData.filter(r => leaderboardFilter === 'tout' || (leaderboardFilter === 'amis' ? friendUids.has(r.uid) : genres[r.uid]?.sexe === leaderboardFilter)).sort(rankCompare);
-  const max = liste.length ? liste[0][cle] : 0;
-  box.style.display = max > 0 ? '' : 'none';
-  if (!(max > 0)) return;
-  const ECHELLE = 600; // pixels entre le premier et le départ (0)
-  // Bandeau : les 10 premiers, la première féminine, le maillot blanc et le compte connecté
-  const femme = liste.find(r => genres[r.uid]?.sexe === 'F')?.uid;
-  const blanc = porteurMaillot(JERSEYS.find(j => j.jeune))?.uid;
-  const choisis = liste.filter((r, i) => i < 10 || r.uid === femme || r.uid === blanc || r.uid === currentUser?.uid);
-  const groupes = []; // les ex æquo forment un peloton
-  choisis.forEach(r => {
-    const g = groupes[groupes.length - 1];
-    if (g && fmt(g.coureurs[0][cle]) === fmt(r[cle])) g.coureurs.push(r); else groupes.push({ coureurs: [r] });
-  });
-  // Largeur estimée de chaque groupe (prénoms + maillots, ou vélos) pour que les voisins ne se chevauchent pas
-  const prenom = r => String(r.nom).split(' ')[0];
-  const maillots = r => JERSEYS.filter(j => porteurMaillot(j)?.uid === r.uid);
-  groupes.forEach((g, i) => {
-    g.w = Math.max(52 + 14 * (g.coureurs.length - 1), g.coureurs.reduce((t, r) => t + prenom(r).length * 7 + maillots(r).length * 16 + 10, 0));
-    const reel = (max - Math.max(0, g.coureurs[0][cle])) / max * ECHELLE + Math.max(40, groupes[0].w / 2);
-    const avant = groupes[i - 1];
-    g.x = avant ? Math.max(reel, avant.x + (avant.w + g.w) / 2 + 8) : reel;
-  });
-  const dernier = groupes[groupes.length - 1];
-  const longueur = Math.round(dernier.x + dernier.w / 2) + 60;
-  const moi = r => currentUser && r.uid === currentUser.uid ? ' is-me' : '';
-  const velo = '<svg viewBox="0 0 48 32" width="34" height="23" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">' +
-    '<g class="course-roue"><circle cx="10" cy="22" r="8"/><path d="M10 14v16M2 22h16" stroke-width="1"/></g><g class="course-roue"><circle cx="38" cy="22" r="8"/><path d="M38 14v16M30 22h16" stroke-width="1"/></g>' +
-    '<path d="M10 22L18 11H32L24 22H10M18 11L24 22M38 22L31 7H36M15 8h7"/></svg>';
-  const velos = groupes.map((g, i) => {
-    const detail = g.coureurs.map(c => c.nom + ' : ' + fmt(c[cle])).join('\n');
-    const noms = g.coureurs.map(r => '<span class="course-coureur' + moi(r) + '">' + escHtml(prenom(r)) +
-      maillots(r).map(j => '<span title="' + j.nom + '" style="margin-left:2px; vertical-align:middle;">' +
-        jerseySvg(j.fond).replace('width="76" height="76"', 'width="14" height="14"') + '</span>').join('') + '</span>').join(' · ');
-    return '<span class="course-velo" style="left:' + Math.round(g.x) + 'px;" title="' + escHtml(detail) + '">' +
-      '<span class="course-nom">' + noms + '</span>' +
-      '<span class="course-peloton">' + g.coureurs.map(r => velo.replace('<svg ', '<svg class="' + moi(r).trim() + '" ')).join('') + '</span>' +
-      '<span class="course-ecart">' + (i ? '−' + fmt(max - g.coureurs[0][cle]) : fmt(max)) + '</span></span>';
-  }).join('');
-  const copie = '<span class="course-copie" style="width:' + longueur + 'px;">' + velos + '</span>';
-  if (copie === dernierBandeauCourse) return; // rien de changé : le défilement continue sans repartir
-  dernierBandeauCourse = copie;
-  const track = box.querySelector('.news-ticker-track');
-  track.innerHTML = copie;
-  const ajuster = () => {
-    const vue = box.querySelector('.news-ticker-view').clientWidth || 600;
-    const l = track.firstElementChild.offsetWidth || longueur;
-    track.style.animationDuration = (vue + l) / 45 + 's'; // ~45 px/s, comme l'accueil
-    track.style.animationDelay = -vue / 45 + 's'; // à l'ouverture, le premier est déjà à gauche
-  };
-  ajuster(); requestAnimationFrame(ajuster);
-}
 function renderLeaderboard() {
-  renderCourse();
   renderJerseys();
   archiverMaillots();
   const list = document.getElementById('leaderboard-list');
@@ -8657,10 +8572,9 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
     [range(titleOf('admin-sigs-count'), el('admin-sigs'))],
     [range(titleOf('admin-overview-count'), el('admin-overview-map').parentElement)],
     [range(titleOf('admin-lieux-count'), el('admin-lieux-wrap'))],
-    [range(titleOf('admin-traces-count'), el('admin-traces').parentElement)],
-    [Array.from(el('admin-course-card').children)] // en dernier : les pastilles rouges suivent l'ordre des carrés
+    [range(titleOf('admin-traces-count'), el('admin-traces').parentElement)]
   ];
-  const old = [el('admin-season-card'), el('admin-notes-card'), el('admin-ptable-search').parentElement, content.querySelector('.admin-grid'), el('admin-feed').parentElement, el('admin-course-card')];
+  const old = [el('admin-season-card'), el('admin-notes-card'), el('admin-ptable-search').parentElement, content.querySelector('.admin-grid'), el('admin-feed').parentElement];
   const dash = document.createElement('div');
   dash.className = 'dash';
   groups.forEach(([nodes, wide]) => {
