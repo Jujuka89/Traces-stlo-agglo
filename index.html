@@ -876,7 +876,7 @@
     <div id="leaderboard-points-legend" style="display:none; font-size:12px; color:var(--text-dim); margin:-4px 0 16px;">
       20 pts par parcours validé · +2 pts si photo envoyée · +5 pts si trace GPX envoyée
     </div>
-    <div class="news-ticker" id="leaderboard-course" title="Course en direct" style="display:none;"><div class="news-ticker-view"><div class="news-ticker-track"></div></div></div>
+    
     </div>
     <div id="leaderboard-list"><div style="color:var(--moss);">Chargement…</div></div>
     </div>
@@ -1017,6 +1017,10 @@
 
 <div id="admin-view">
   <div class="content">
+    <div id="admin-course-card">
+      <div class="section-title" style="margin-top:0;">🚴 Course (bandeau)</div>
+      <div class="news-ticker" id="leaderboard-course" title="Course en direct" style="display:none;"><div class="news-ticker-view"><div class="news-ticker-track"></div></div></div>
+    </div>
     <div class="admin-card" id="admin-season-card" style="margin-bottom:22px;">
       <div class="section-title" style="margin-top:0;">🚦 Saison</div>
       <div id="admin-season-status" style="font-size:14px; color:var(--text); margin-bottom:12px; line-height:1.5;"></div>
@@ -8573,9 +8577,10 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
     [range(titleOf('admin-sigs-count'), el('admin-sigs'))],
     [range(titleOf('admin-overview-count'), el('admin-overview-map').parentElement)],
     [range(titleOf('admin-lieux-count'), el('admin-lieux-wrap'))],
-    [range(titleOf('admin-traces-count'), el('admin-traces').parentElement)]
+    [range(titleOf('admin-traces-count'), el('admin-traces').parentElement)],
+    [Array.from(el('admin-course-card').children)] // en dernier : les pastilles rouges suivent l'ordre des carrés
   ];
-  const old = [el('admin-season-card'), el('admin-notes-card'), el('admin-ptable-search').parentElement, content.querySelector('.admin-grid'), el('admin-feed').parentElement];
+  const old = [el('admin-season-card'), el('admin-notes-card'), el('admin-ptable-search').parentElement, content.querySelector('.admin-grid'), el('admin-feed').parentElement, el('admin-course-card')];
   const dash = document.createElement('div');
   dash.className = 'dash';
   groups.forEach(([nodes, wide]) => {
