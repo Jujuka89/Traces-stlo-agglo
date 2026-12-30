@@ -2195,6 +2195,7 @@ document.getElementById('admin-participant-modal').addEventListener('click', asy
     if (!confirm('Réinitialiser la saison de « ' + resetBtn.dataset.name + ' » ?\n\nToutes ses validations (photos, traces GPX, temps, points) et ses notes seront effacées, et ses traces visibles retirées. Il repartira de 0 (choix de la première trace + règlement). Cette action est définitive.')) return;
     resetBtn.disabled = true; resetBtn.textContent = 'Réinitialisation…';
     try {
+      await deleteDoc(doc(db, 'maillots', maillotDocId(uid))).catch(e => console.warn('Mémoire des maillots non effacée', e));
       await Promise.all(TRACE_LIST.flatMap(t => [
         deleteDoc(doc(db, 'traces', t.id, 'validations', uid)),
         deleteDoc(doc(db, 'traces', t.id, 'votes', uid))
@@ -2897,6 +2898,7 @@ setInterval(renderTodayGains, 60000); // remise à zéro à minuit
 function watchLeaderboard() {
   watchJeunes();
   watchGenres();
+  watchMaillots();
   if (unsubLeaderboard) unsubLeaderboard();
   unsubLeaderboard = onSnapshot(collectionGroup(db, 'validations'), (snap) => {
     const counts = {};
@@ -3201,6 +3203,7 @@ const AGE_MAX_JEUNE = 25;
 const anneeCourse = () => Number(String(seasonState.startDate || SEASON_START_DEFAULT).slice(0, 4));
 const ageAu1erJanvier = date => anneeCourse() - Number(date.slice(0, 4)) - (date.slice(5) === '01-01' ? 0 : 1);
 let jeunes = {}; // uid → { saison }
+let jeunesLus = false, genresLus = false;
 let unsubJeunes = null;
 let naissanceChargee = null; // évite d'écraser la saisie à chaque rafraîchissement du profil
 const estJeune = uid => jeunes[uid]?.saison === anneeCourse();
@@ -3209,6 +3212,7 @@ function watchJeunes() {
   unsubJeunes = onSnapshot(collection(db, 'jeunes'), snap => {
     jeunes = {};
     snap.forEach(d => { jeunes[d.id] = d.data(); });
+    jeunesLus = true;
     if (lastLeaderboardData.length) renderLeaderboard();
   }, e => console.warn('Meilleur jeune indisponible (règles Firestore ?)', e));
 }
@@ -3220,6 +3224,7 @@ function watchGenres() {
   unsubGenres = onSnapshot(collection(db, 'genres'), snap => {
     genres = {};
     snap.forEach(d => { genres[d.id] = d.data(); });
+    genresLus = true;
     if (lastLeaderboardData.length) renderLeaderboard();
   }, e => console.warn('Classement Femmes / Hommes indisponible (règles Firestore ?)', e));
 }
@@ -3548,6 +3553,7 @@ function afficherNouveauLeader(r) {
 let leaderboardFilter = 'tout'; // liste « Tout / Amis / Femmes / Hommes »
 function renderLeaderboard() {
   renderJerseys();
+  archiverMaillots();
   const list = document.getElementById('leaderboard-list');
   const legend = document.getElementById('leaderboard-points-legend');
   if (legend) legend.style.display = (leaderboardSortMode === 'points') ? 'block' : 'none';
@@ -5526,31 +5532,75 @@ function renderLevelEstimate(uid, entries) {
 
 /* Maillots portés pendant la saison : on rejoue le classement gain après gain (dates des validations)
    et on additionne le temps pendant lequel ce participant était le porteur de chaque maillot. */
-function dureesMaillots(uid, maintenant) {
+function rejouerMaillots(maintenant) {
   const debutSaison = seasonStartMs();
   const debut = debutSaison <= maintenant ? debutSaison : 0; // saison pas encore commencée (essais) : on compte tout
   const events = rankHistory.filter(e => e.t && e.t <= maintenant).sort((a, b) => a.t - b.t);
   const cumul = new Map(lastLeaderboardData.map(r => [r.uid, { uid: r.uid, points: 0, totalGain: 0, totalDist: 0 }])); // même ordre qu'au classement (égalités)
-  const res = JERSEYS.map(j => ({ j, ms: 0, porte: false, actuel: false }));
+  const parUid = new Map(); // uid → un suivi par maillot
+  const suivi = uid => {
+    if (!parUid.has(uid)) parUid.set(uid, JERSEYS.map(j => ({ j, ms: 0, porte: false, actuel: false, depuis: null })));
+    return parUid.get(uid);
+  };
+  const porteurs = JERSEYS.map(() => null);
   events.forEach((e, i) => {
     const c = cumul.get(e.uid);
     if (c) { c.points += e.pts || 0; c.totalGain += e.gain || 0; c.totalDist += e.dist || 0; }
     const suivant = events[i + 1];
     if (suivant && suivant.t === e.t) return;
     const duree = Math.max(0, (suivant ? suivant.t : maintenant) - Math.max(e.t, debut));
-    res.forEach(x => {
+    JERSEYS.forEach((j, k) => {
       let best = null;
       cumul.forEach(r => {
-        if ((x.j.jeune && !estJeune(r.uid)) || (x.j.femme && genres[r.uid]?.sexe !== 'F')) return;
-        if (!best || r[x.j.cle] > best[x.j.cle] || (r[x.j.cle] === best[x.j.cle] && r.totalDist > best.totalDist)) best = r;
+        if ((j.jeune && !estJeune(r.uid)) || (j.femme && genres[r.uid]?.sexe !== 'F')) return;
+        if (!best || r[j.cle] > best[j.cle] || (r[j.cle] === best[j.cle] && r.totalDist > best.totalDist)) best = r;
       });
-      if (!best || !(best[x.j.cle] > 0) || best.uid !== uid) { x.depuis = null; return; } // maillot perdu : le compteur repart
+      const uid = best && best[j.cle] > 0 ? best.uid : null;
+      if (porteurs[k] && porteurs[k] !== uid) suivi(porteurs[k])[k].depuis = null; // maillot perdu : le compteur repart
+      porteurs[k] = uid;
+      if (!uid) return;
+      const x = suivi(uid)[k];
       if (x.depuis == null) x.depuis = Math.max(e.t, debut);
       if (duree > 0) { x.ms += duree; x.porte = true; }
       if (!suivant) { x.porte = true; x.actuel = true; }
     });
   });
-  return res.filter(x => x.porte);
+  return parUid;
+}
+function dureesMaillots(uid, maintenant) {
+  return (rejouerMaillots(maintenant).get(uid) || []).filter(x => x.porte);
+}
+
+/* Mémoire des maillots portés : collection « maillots », un document par saison et par participant.
+   Seul l'administrateur écrit ; une durée enregistrée ne diminue jamais (même si une validation est supprimée). */
+let maillotsArchive = null; // id → { saison, uid, nom, durees: { 'Maillot jaune': ms, … } }
+let unsubMaillots = null;
+const maillotDocId = uid => anneeCourse() + '_' + uid;
+function watchMaillots() {
+  if (unsubMaillots) unsubMaillots();
+  unsubMaillots = onSnapshot(collection(db, 'maillots'), snap => {
+    const data = {};
+    snap.forEach(d => { data[d.id] = d.data(); });
+    maillotsArchive = data;
+  }, e => console.warn('Mémoire des maillots indisponible (règles Firestore ?)', e));
+}
+function archiverMaillots() {
+  const maintenant = Date.now();
+  // rien avant le début de la saison, ni tant que les données d'éligibilité ne sont pas lues
+  if (!isAdmin() || !maillotsArchive || !genresLus || !jeunesLus || !(seasonStartMs() <= maintenant)) return;
+  rejouerMaillots(maintenant).forEach((liste, uid) => {
+    const id = maillotDocId(uid);
+    const durees = { ...(maillotsArchive[id]?.durees || {}) };
+    let change = false;
+    liste.filter(x => x.porte).forEach(x => {
+      const avant = durees[x.j.nom];
+      if (avant === undefined || x.ms - avant >= 3600000) { durees[x.j.nom] = x.ms; change = true; } // au plus une écriture par heure portée
+    });
+    if (!change) return;
+    const nom = lastLeaderboardData.find(r => r.uid === uid)?.nom || 'Anonyme';
+    setDoc(doc(db, 'maillots', id), { saison: anneeCourse(), uid, nom, durees })
+      .catch(e => console.warn('Maillots non enregistrés (règles Firestore ?)', e));
+  });
 }
 function dureeMaillotTexte(ms) {
   const min = Math.floor(ms / 60000), j = Math.floor(min / 1440), h = Math.floor(min % 1440 / 60);
@@ -5560,7 +5610,14 @@ function dureeMaillotTexte(ms) {
 }
 function renderParticipantJerseys(uid) {
   const box = document.getElementById('participant-jerseys');
-  const liste = dureesMaillots(uid, Date.now());
+  const direct = dureesMaillots(uid, Date.now());
+  const memoire = maillotsArchive?.[maillotDocId(uid)]?.durees || {};
+  const liste = JERSEYS.map(j => {
+    const x = direct.find(m => m.j === j);
+    const garde = memoire[j.nom];
+    if (!x && garde === undefined) return null;
+    return { j, ms: Math.max(x ? x.ms : 0, garde || 0), actuel: !!x && x.actuel };
+  }).filter(Boolean);
   document.getElementById('participant-jerseys-season').textContent = SEASON_LABEL;
   box.innerHTML = liste.length ? liste.map(x =>
     '<div class="jersey-card">' + jerseySvg(x.j.fond).replaceAll('pois', 'pois-profil').replace('width="76" height="76"', 'width="46" height="46"') +
