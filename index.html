@@ -468,20 +468,18 @@
     #leaderboard-jerseys .jersey-card div { font-size: 13px !important; margin-top: 4px !important; }
   }
 
-  /* La course : bandeau animé au-dessus du classement */
-  #leaderboard-course { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 10px; overflow: hidden; color: var(--text); }
+  /* La course : bandeau défilant (comme l'accueil) au-dessus du classement */
+  #leaderboard-course { margin: 0 0 10px; padding: 4px 10px; flex: none; color: #F4F4F2; }
   body.is-visitor #leaderboard-course { display: none !important; }
-  .course-piste { position: relative; height: 108px; margin: 0 38px 0 32px; }
-  .course-piste::before { content: ""; position: absolute; left: -32px; right: -38px; bottom: 6px; height: 3px; background: repeating-linear-gradient(90deg, var(--text-dim) 0 14px, transparent 14px 28px); animation: course-route 0.6s linear infinite; }
-  .course-velo { position: absolute; bottom: 8px; transform: translateX(-50%); text-align: center; white-space: nowrap; line-height: 0; }
+  #leaderboard-course .news-ticker-track > .course-copie { position: relative; display: block; height: 58px; padding: 0; }
+  .course-velo { position: absolute; top: 0; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; line-height: 1.2; font-size: 10px; }
+  .course-velo svg { transform: scaleX(-1); } /* les vélos roulent vers la gauche */
   .course-velo.is-me { color: var(--accent); }
-  .course-nom { font-size: 10px; line-height: 1.25; font-weight: 700; margin-bottom: 2px; }
-  .course-nom span { font-weight: 500; color: var(--text-dim); }
-  .course-velo.haut .course-nom { margin-bottom: 30px; }
+  .course-nom { font-weight: 700; font-size: 11px; }
+  .course-ecart { opacity: 0.75; }
   .course-roue { transform-box: fill-box; transform-origin: center; animation: course-tour 0.8s linear infinite; }
-  @keyframes course-route { to { background-position: -28px 0; } }
   @keyframes course-tour { to { transform: rotate(360deg); } }
-  @media (prefers-reduced-motion: reduce) { .course-piste::before, .course-roue { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { #leaderboard-course .news-ticker-track, .course-roue { animation: none; } #leaderboard-course .news-ticker-view { overflow-x: auto; } }
 
   .badges-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-bottom: 6px; }
   .badge-item { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 6px 8px; text-align: center; }
@@ -872,7 +870,7 @@
       20 pts par parcours validé · +2 pts si photo envoyée · +5 pts si trace GPX envoyée
     </div>
     </div>
-    <div id="leaderboard-course" aria-label="Course en direct" style="display:none;"></div>
+    <div class="news-ticker" id="leaderboard-course" title="Course en direct" style="display:none;"><span class="news-ticker-label">🚴</span><div class="news-ticker-view"><div class="news-ticker-track"></div></div></div>
     <div id="leaderboard-list"><div style="color:var(--moss);">Chargement…</div></div>
     </div>
   </div>
@@ -3575,7 +3573,9 @@ function afficherNouveauLeader(r) {
 }
 
 let leaderboardFilter = 'tout'; // liste « Tout / Amis / Femmes / Hommes »
-/* La course en direct : une route qui défile, les vélos placés selon les vrais écarts (départ = 0, à droite = le premier) */
+/* La course : même bandeau défilant que sur l'accueil. Les vélos avancent vers la gauche, le premier en tête,
+   espacés selon les vrais écarts. */
+let dernierBandeauCourse = '';
 function renderCourse() {
   const box = document.getElementById('leaderboard-course');
   const cle = leaderboardSortMode === 'gain' ? 'totalGain' : leaderboardSortMode === 'km' ? 'totalDist' : leaderboardSortMode === 'points' ? 'points' : 'count';
@@ -3585,27 +3585,33 @@ function renderCourse() {
   const max = liste.length ? liste[0][cle] : 0;
   box.style.display = max > 0 ? '' : 'none';
   if (!(max > 0)) return;
-  const largeur = (box.clientWidth || Math.min(window.innerWidth, 640) - 40) - 70; // place pour les noms aux deux bouts
-  // Les coureurs trop proches pour être dessinés séparément forment un peloton
-  const groupes = [];
+  const ECHELLE = 600; // pixels entre le premier et le départ (0)
+  const groupes = []; // les coureurs trop proches forment un peloton
   liste.forEach(r => {
-    const x = Math.max(0, r[cle]) / max;
+    const x = (max - Math.max(0, r[cle])) / max * ECHELLE;
     const g = groupes[groupes.length - 1];
-    if (g && (g.x - x) * largeur < 34) g.coureurs.push(r); else groupes.push({ x, coureurs: [r] });
+    if (g && x - g.x < 60) g.coureurs.push(r); else groupes.push({ x, coureurs: [r] });
   });
-  box.innerHTML = '<div class="course-piste">' + groupes.map((g, i) => {
+  const longueur = Math.round(groupes[groupes.length - 1].x) + 140;
+  const velos = groupes.map((g, i) => {
     const r = g.coureurs[0];
     const moi = currentUser && g.coureurs.some(c => c.uid === currentUser.uid);
-    const ecart = i ? '−' + fmt(max - r[cle]) : fmt(max);
     const detail = g.coureurs.map(c => c.nom + ' : ' + fmt(c[cle])).join('\n');
-    return '<div class="course-velo' + (moi ? ' is-me' : '') + (i % 2 ? ' haut' : '') + '" style="left:' + (g.x * 100).toFixed(2) + '%; z-index:' + (groupes.length - i) + ';" title="' + escHtml(detail) + '">' +
-      '<div class="course-nom">' + escHtml(String(r.nom).split(' ')[0]) + (g.coureurs.length > 1 ? ' +' + (g.coureurs.length - 1) : '') + '<br><span>' + ecart + '</span></div>' +
+    return '<span class="course-velo' + (moi ? ' is-me' : '') + '" style="left:' + Math.round(g.x + 40) + 'px;" title="' + escHtml(detail) + '">' +
+      '<span class="course-nom">' + escHtml(String(r.nom).split(' ')[0]) + (g.coureurs.length > 1 ? ' +' + (g.coureurs.length - 1) : '') + '</span>' +
       '<svg viewBox="0 0 48 32" width="34" height="23" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">' +
       '<g class="course-roue"><circle cx="10" cy="22" r="8"/><path d="M10 14v16M2 22h16" stroke-width="1"/></g><g class="course-roue"><circle cx="38" cy="22" r="8"/><path d="M38 14v16M30 22h16" stroke-width="1"/></g>' +
-      '<path d="M10 22L18 11H32L24 22H10M18 11L24 22M38 22L31 7H36M15 8h7"/></svg></div>';
-  }).join('') + '</div>';
+      '<path d="M10 22L18 11H32L24 22H10M18 11L24 22M38 22L31 7H36M15 8h7"/></svg>' +
+      '<span class="course-ecart">' + (i ? '−' + fmt(max - r[cle]) : fmt(max)) + '</span></span>';
+  }).join('');
+  const copie = '<span class="course-copie" style="width:' + longueur + 'px;">' + velos + '</span>';
+  if (copie === dernierBandeauCourse) return; // rien de changé : le défilement continue sans repartir
+  dernierBandeauCourse = copie;
+  const track = box.querySelector('.news-ticker-track');
+  track.innerHTML = copie + copie;
+  const ajuster = () => { const l = track.firstElementChild.offsetWidth; track.style.animationDuration = Math.max(10, Math.round((l || longueur) / 45)) + 's'; }; // ~45 px/s, comme l'accueil
+  ajuster(); requestAnimationFrame(ajuster);
 }
-window.addEventListener('resize', () => { if (lastLeaderboardData.length) renderCourse(); });
 function renderLeaderboard() {
   renderCourse();
   renderJerseys();
