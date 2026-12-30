@@ -452,12 +452,12 @@
   #leaderboard-jerseys .jersey-card { padding: 4px 2px; border-radius: 8px; line-height: 1.2; }
   #leaderboard-jerseys .jersey-card svg { width: 34px; height: 34px; }
   #leaderboard-jerseys .jersey-card div { font-size: 10px !important; margin-top: 1px !important; }
-  /* PC : grands maillots en 2 × 2 (téléphone et tablette inchangés) */
+  /* PC : maillots en 2 × 2, cases de taille moyenne (téléphone et tablette inchangés) */
   @media (min-width: 900px) {
-    #leaderboard-jerseys { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 14px 0; }
-    #leaderboard-jerseys .jersey-card { padding: 14px 10px; border-radius: 12px; }
-    #leaderboard-jerseys .jersey-card svg { width: 120px; height: 120px; }
-    #leaderboard-jerseys .jersey-card div { font-size: 16px !important; margin-top: 4px !important; }
+    #leaderboard-jerseys { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%; max-width: 420px; align-self: center; margin: 10px 0; }
+    #leaderboard-jerseys .jersey-card { padding: 8px 6px; border-radius: 10px; }
+    #leaderboard-jerseys .jersey-card svg { width: 72px; height: 72px; }
+    #leaderboard-jerseys .jersey-card div { font-size: 13px !important; margin-top: 2px !important; }
   }
 
   .badges-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-bottom: 6px; }
