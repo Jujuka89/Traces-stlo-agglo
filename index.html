@@ -7398,30 +7398,40 @@ function drawChart(trace) {
   const W = 600, H = 150, padL = 38, padR = 10, padT = 10, padB = 24;
   const plotW = W - padL - padR, plotH = H - padT - padB;
   const maxD = dist[dist.length - 1];
-  const minE = Math.min(...eles), maxE = Math.max(...eles);
-  const eRange = (maxE - minE) || 1;
+  // Échelle fixe 0–200 m pour comparer les parcours ; le haut ne monte que si un parcours dépasse 200 m
+  const minE = 0, maxE = Math.max(200, Math.ceil(Math.max(...eles) / 50) * 50);
+  const eRange = maxE - minE;
   const x = d => padL + (d / maxD) * plotW;
   const y = e => padT + plotH - ((e - minE) / eRange) * plotH;
 
   const yBase = padT + plotH;
   let fills = '';
   let linePath = 'M ' + x(dist[0]) + ' ' + y(eles[0]);
-  for (let i = 1; i < dist.length; i++) {
-    const horizM = (dist[i] - dist[i - 1]) * 1000;
-    const slopePct = horizM > 0 ? ((eles[i] - eles[i - 1]) / horizM) * 100 : 0;
-    const color = gradeColor(slopePct);
-    const x1 = x(dist[i - 1]), x2 = x(dist[i]), y1 = y(eles[i - 1]), y2 = y(eles[i]);
-    fills += '<polygon points="' + x1 + ',' + yBase + ' ' + x1 + ',' + y1 + ' ' + x2 + ',' + y2 + ' ' + x2 + ',' + yBase +
-      '" fill="' + color + '" opacity="0.55"></polygon>';
-    linePath += ' L ' + x2 + ' ' + y2;
+  for (let i = 1; i < dist.length; i++) linePath += ' L ' + x(dist[i]) + ' ' + y(eles[i]);
+
+  // Couleurs par tronçons d'au moins 300 m (pente moyenne), les voisins de même couleur étant réunis : moins de petits traits
+  const PAS_KM = Math.max(0.3, maxD / 40);
+  const zones = [];
+  for (let debut = 0, i = 1; i < dist.length; i++) {
+    if (dist[i] - dist[debut] < PAS_KM && i < dist.length - 1) continue;
+    const horizM = (dist[i] - dist[debut]) * 1000;
+    const color = gradeColor(horizM > 0 ? ((eles[i] - eles[debut]) / horizM) * 100 : 0);
+    const zone = zones[zones.length - 1];
+    if (zone && zone.color === color) zone.fin = i; else zones.push({ debut, fin: i, color });
+    debut = i;
   }
+  zones.forEach(z => {
+    let points = x(dist[z.debut]) + ',' + yBase;
+    for (let i = z.debut; i <= z.fin; i++) points += ' ' + x(dist[i]) + ',' + y(eles[i]);
+    fills += '<polygon points="' + points + ' ' + x(dist[z.fin]) + ',' + yBase + '" fill="' + z.color + '" opacity="0.55"></polygon>';
+  });
 
   svg.innerHTML =
     fills +
     '<path d="' + linePath + '" fill="none" stroke="#1B3A6B" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>' +
     '<line x1="' + padL + '" y1="' + yBase + '" x2="' + (padL + plotW) + '" y2="' + yBase + '" stroke="#3A3C44"></line>' +
-    '<text x="4" y="' + (y(maxE) + 4) + '" font-size="10" fill="#9A9CA5">' + Math.round(maxE) + 'm</text>' +
-    '<text x="4" y="' + (y(minE) + 4) + '" font-size="10" fill="#9A9CA5">' + Math.round(minE) + 'm</text>' +
+    [minE, maxE / 2, maxE].map(v => '<line x1="' + padL + '" y1="' + y(v) + '" x2="' + (padL + plotW) + '" y2="' + y(v) + '" stroke="#3A3C44" stroke-dasharray="3 4"></line>' +
+      '<text x="4" y="' + (y(v) + 4) + '" font-size="10" fill="#9A9CA5">' + v + 'm</text>').join('') +
     '<text x="' + padL + '" y="' + (H - 6) + '" font-size="10" fill="#9A9CA5">0 km</text>' +
     '<text x="' + (padL + plotW - 34) + '" y="' + (H - 6) + '" font-size="10" fill="#9A9CA5">' + maxD.toFixed(1) + ' km</text>';
 
