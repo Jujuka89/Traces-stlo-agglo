@@ -8287,7 +8287,9 @@ document.addEventListener('click', (e) => {
     if (!currentUser && e.target.closest('#gallery-view')) return; // visiteur : pas d'agrandissement des photos floutées
     document.getElementById('lightbox-img').src = e.target.dataset.full;
     const who = e.target.closest('.gallery-item')?.querySelector('.gallery-participant')?.textContent;
-    document.getElementById('lightbox-caption').textContent = who ? 'Photo de ' + who : (e.target.alt || '');
+    // Photos de validation (Galerie et page d'un participant) : aucun texte sous la photo agrandie
+    const validation = e.target.closest('#gallery-grid, #participant-gallery');
+    document.getElementById('lightbox-caption').textContent = validation ? '' : (who ? 'Photo de ' + who : (e.target.alt || ''));
     lightbox.style.display = 'flex';
   } else if (e.target === lightbox || e.target.id === 'lightbox-img') {
     lightbox.style.display = 'none';
