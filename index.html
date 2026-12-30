@@ -473,9 +473,10 @@
   body.is-visitor #leaderboard-course { display: none !important; }
   #leaderboard-course .news-ticker-track > .course-copie { position: relative; display: block; height: 58px; padding: 0; }
   .course-velo { position: absolute; top: 0; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; line-height: 1.2; font-size: 10px; }
-  .course-velo svg { transform: scaleX(-1); } /* les vélos roulent vers la gauche */
+  .course-velo > svg { transform: scaleX(-1); } /* les vélos roulent vers la gauche */
   .course-velo.is-me { color: var(--accent); }
-  .course-nom { font-weight: 700; font-size: 11px; }
+  .course-nom { font-weight: 700; font-size: 11px; white-space: nowrap; }
+  .course-nom svg { vertical-align: middle; }
   .course-ecart { opacity: 0.75; }
   .course-roue { transform-box: fill-box; transform-origin: center; animation: course-tour 0.8s linear infinite; }
   @keyframes course-tour { to { transform: rotate(360deg); } }
@@ -869,7 +870,7 @@
     <div id="leaderboard-points-legend" style="display:none; font-size:12px; color:var(--text-dim); margin:-4px 0 16px;">
       20 pts par parcours validé · +2 pts si photo envoyée · +5 pts si trace GPX envoyée
     </div>
-    <div class="news-ticker" id="leaderboard-course" title="Course en direct" style="display:none;"><span class="news-ticker-label">🚴</span><div class="news-ticker-view"><div class="news-ticker-track"></div></div></div>
+    <div class="news-ticker" id="leaderboard-course" title="Course en direct" style="display:none;"><div class="news-ticker-view"><div class="news-ticker-track"></div></div></div>
     </div>
     <div id="leaderboard-list"><div style="color:var(--moss);">Chargement…</div></div>
     </div>
@@ -3598,7 +3599,8 @@ function renderCourse() {
     const moi = currentUser && g.coureurs.some(c => c.uid === currentUser.uid);
     const detail = g.coureurs.map(c => c.nom + ' : ' + fmt(c[cle])).join('\n');
     return '<span class="course-velo' + (moi ? ' is-me' : '') + '" style="left:' + Math.round(g.x + 40) + 'px;" title="' + escHtml(detail) + '">' +
-      '<span class="course-nom">' + escHtml(String(r.nom).split(' ')[0]) + (g.coureurs.length > 1 ? ' +' + (g.coureurs.length - 1) : '') + '</span>' +
+      '<span class="course-nom">' + escHtml(String(r.nom).split(' ')[0]) + JERSEYS.filter(j => porteurMaillot(j)?.uid === r.uid).map(j => '<span title="' + j.nom + '" style="margin-left:2px; vertical-align:middle;">' +
+        jerseySvg(j.fond).replace('width="76" height="76"', 'width="14" height="14"') + '</span>').join('') + '</span>' +
       '<svg viewBox="0 0 48 32" width="34" height="23" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">' +
       '<g class="course-roue"><circle cx="10" cy="22" r="8"/><path d="M10 14v16M2 22h16" stroke-width="1"/></g><g class="course-roue"><circle cx="38" cy="22" r="8"/><path d="M38 14v16M30 22h16" stroke-width="1"/></g>' +
       '<path d="M10 22L18 11H32L24 22H10M18 11L24 22M38 22L31 7H36M15 8h7"/></svg>' +
