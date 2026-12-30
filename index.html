@@ -331,9 +331,9 @@
   #nav-turn-sub { font-size: 12px; color: var(--text-dim); margin-top: 2px; }
   #nav-turn.off { border-color: #FF6B6B; background: rgba(90,20,20,0.92); }
   #nav-turn.done { border-color: #3DDC84; }
-  .nav-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; text-align: center; }
-  .nav-stats b { display: block; font-family: "Space Grotesk", sans-serif; font-size: 17px; }
-  .nav-stats span { font-size: 10.5px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.4px; }
+  .nav-stats { display: grid; grid-template-columns: repeat(5, auto); justify-content: space-between; gap: 4px; text-align: center; }
+  .nav-stats b { display: block; font-family: "Space Grotesk", sans-serif; font-size: 16px; white-space: nowrap; }
+  .nav-stats span { font-size: 9.5px; color: var(--text-dim); text-transform: uppercase; }
   #nav-controls button { pointer-events: auto; flex: 1; width: auto; padding: 14px 6px; font-size: 14px; box-shadow: 0 6px 18px rgba(0,0,0,0.45); }
   /* Verrouillage de l'écran : un calque bloque tous les appuis, déverrouillage par appui long */
   /* Repères (lieux favoris et signalements) : agrandis et gardés droits pendant la navigation, même quand la carte tourne */
@@ -1136,6 +1136,7 @@
         <div class="nav-card" id="nav-turn"><div id="nav-turn-ico">⬆️</div><div><div id="nav-turn-main">Recherche du signal GPS…</div><div id="nav-turn-sub"></div></div></div>
         <div class="nav-card nav-stats">
           <div><b id="nav-remaining">--</b><span>Restant</span></div>
+          <div><b id="nav-gain">--</b><span>D+ restant</span></div>
           <div><b id="nav-done">--</b><span>Parcouru</span></div>
           <div><b id="nav-pct">--</b><span>Avancement</span></div>
           <div><b id="nav-checks">0/5</b><span>Passages</span></div>
@@ -6631,7 +6632,7 @@ function startNav() {
   document.body.style.overflow = 'hidden';
   setTimeout(() => map.invalidateSize(), 60);
   navSetTurn('📡', 'Recherche du signal GPS…', 'Autorisez la localisation si votre navigateur la demande');
-  ['nav-remaining', 'nav-done', 'nav-pct'].forEach(id => navEl(id).textContent = '--');
+  ['nav-remaining', 'nav-gain', 'nav-done', 'nav-pct'].forEach(id => navEl(id).textContent = '--');
   nav.meIcon = L.divIcon({ className: '', html: '<div class="nav-me"><div class="arrow"></div><div class="dot"></div></div>', iconSize: [26, 26], iconAnchor: [13, 13] });
   map.dragging.disable(); // glisser natif remplacé par navPointerMove (compatible avec la carte tournée)
   navZoomCentered(true);
@@ -6734,6 +6735,22 @@ function navOnErr(err) {
   // code 3 (délai dépassé) : on continue d'attendre
 }
 
+// Dénivelé positif restant, calé sur le D+ total affiché sur la fiche du parcours
+function navGainRestant(i, along) {
+  const E = nav.trace.eles;
+  if (!E || E.length !== nav.coords.length) return '--';
+  const seg = nav.cum[i + 1] - nav.cum[i];
+  const t = seg ? Math.max(0, Math.min(1, (along - nav.cum[i]) / seg)) : 0;
+  let reste = 0, total = 0;
+  for (let k = 1; k < E.length; k++) {
+    const monte = Math.max(0, E[k] - E[k - 1]);
+    total += monte;
+    if (k > i + 1) reste += monte; else if (k === i + 1) reste += monte * (1 - t);
+  }
+  const officiel = nav.trace.stats && nav.trace.stats.gain_m;
+  return Math.round(officiel && total ? officiel * reste / total : reste) + ' m';
+}
+
 function navOnPos(pos) {
   if (!nav) return;
   // Mode éco : au plus une mise à jour toutes les 5 s (moins de calculs et de redessins de la carte)
@@ -6769,6 +6786,7 @@ function navOnPos(pos) {
   if (hdg !== null) navSetHeading(hdg);
   const remaining = Math.max(0, nav.total - loc.along);
   navEl('nav-remaining').textContent = navFmtKm(remaining);
+  navEl('nav-gain').textContent = navGainRestant(loc.i, loc.along);
   navEl('nav-done').textContent = navFmtKm(loc.along);
   navEl('nav-pct').textContent = Math.round(100 * loc.along / nav.total) + ' %';
   // Message principal
