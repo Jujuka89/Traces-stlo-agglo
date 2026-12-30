@@ -1104,6 +1104,7 @@
         <input type="text" id="admin-lieu-nom" maxlength="60" placeholder="Nom du lieu" autocomplete="off" style="padding:9px 10px; border-radius:10px; border:1px solid var(--line); background:var(--surface-2); color:var(--text); font-size:14px; flex:1 1 150px; min-width:0;">
         <input type="text" id="admin-lieu-text" maxlength="200" placeholder="Indication affichée (facultatif)" autocomplete="off" style="padding:9px 10px; border-radius:10px; border:1px solid var(--line); background:var(--surface-2); color:var(--text); font-size:14px; flex:1 1 150px; min-width:0;">
       </div>
+      <button type="button" class="btn btn-outline" id="admin-wc-import" style="width:auto; padding:8px 12px; margin:0 0 8px;">🚻 Importer les toilettes publiques (OpenStreetMap)</button>
       <div id="admin-lieux-map" style="width:100%; height:420px; border-radius:10px; overflow:hidden;"></div>
       <div class="msg" id="admin-lieux-msg" style="margin-top:8px;"></div>
       <div id="admin-lieux-list" style="margin-top:6px;"></div>
@@ -4269,6 +4270,38 @@ async function saveLieux() {
   }
   renderAdminLieux();
 }
+/* ---------- ADMIN : import des toilettes publiques d'OpenStreetMap, à moins de 1 km d'un parcours ---------- */
+async function importerToilettes() {
+  const btn = document.getElementById('admin-wc-import'), msg = document.getElementById('admin-lieux-msg');
+  const points = Object.values(TRACES).flatMap(t => t.coords || []);
+  // Sans les lieux déjà chargés, l'enregistrement écraserait la liste existante
+  if (!isAdmin() || !lieuxLoaded || !points.length) { msg.textContent = '⚠️ Lieux ou parcours pas encore chargés : réessayez dans un instant.'; return; }
+  btn.disabled = true;
+  msg.textContent = '⏳ Recherche des toilettes…';
+  try {
+    let s = 90, w = 180, n = -90, e = -180;
+    points.forEach(c => { s = Math.min(s, c[0]); n = Math.max(n, c[0]); w = Math.min(w, c[1]); e = Math.max(e, c[1]); });
+    const q = '[out:json][timeout:60];nwr["amenity"="toilets"](' + [s - 0.01, w - 0.015, n + 0.01, e + 0.015].join(',') + ');out center;';
+    const rep = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', body: new URLSearchParams({ data: q }) });
+    if (!rep.ok) throw new Error('erreur ' + rep.status);
+    const nouveaux = [];
+    ((await rep.json()).elements || []).forEach(el => {
+      const tags = el.tags || {}, lat = el.lat ?? el.center?.lat, lon = el.lon ?? el.center?.lon;
+      if (!isFinite(lat) || !isFinite(lon) || ['private', 'no', 'customers'].includes(tags.access)) return;
+      if (LIEUX.concat(nouveaux).some(l => l.type === 'toilettes' && haversineMeters(l.lat, l.lon, lat, lon) < 30)) return; // déjà présentes
+      if (!points.some(c => haversineMeters(lat, lon, c[0], c[1]) <= 1000)) return;
+      nouveaux.push({ id: 'wc' + el.type[0] + el.id, parcours: '*', type: 'toilettes', nom: String(tags.name || 'Toilettes publiques').slice(0, 60), lat: +lat.toFixed(6), lon: +lon.toFixed(6), text: tags.wheelchair === 'yes' ? 'Accès fauteuil roulant' : '' });
+    });
+    if (!nouveaux.length) msg.textContent = 'Aucune nouvelle toilette trouvée.';
+    else if (confirm('Ajouter ' + nouveaux.length + ' toilettes publiques ?')) { LIEUX.push(...nouveaux); await saveLieux(); }
+    else msg.textContent = 'Import annulé.';
+  } catch (err) {
+    msg.textContent = '⚠️ Import impossible (' + (err.message || 'erreur') + '). Réessayez dans quelques minutes.';
+  }
+  btn.disabled = false;
+}
+document.getElementById('admin-wc-import').addEventListener('click', importerToilettes);
+
 /* ---------- ADMIN : une seule carte pour les lieux favoris et les parkings ---------- */
 let adminLieuxMap = null, adminLieuxLayer = null, adminLieuxTraces = null;
 let adminOverviewMap = null, adminOverviewLayer = null, adminOverviewSig = '';
