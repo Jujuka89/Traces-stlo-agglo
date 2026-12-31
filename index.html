@@ -3754,29 +3754,39 @@ function weatherLabel(code) {
   return map[code] || 'Conditions variables';
 }
 
-/* Pluie dans l'heure : 4 tranches de 15 minutes */
+/* Pluie dans l'heure : Météo-France (Saint-Lô), via un relais Cloudflare */
+const URL_PLUIE = 'https://pluie-stlo.juliendu50750.workers.dev/';
 async function loadRainHour() {
   const el = document.getElementById('rain-hour');
   try {
-    const res = await fetch('https://api.open-meteo.com/v1/forecast?latitude=49.1147&longitude=-1.0904'
-      + '&minutely_15=precipitation&forecast_minutely_15=6&timeformat=unixtime');
-    const m = (await res.json()).minutely_15;
-    // chaque valeur est le cumul des 15 minutes qui précèdent l'heure indiquée
-    const steps = m.time.map((t, i) => ({ t: t * 1000, mm: m.precipitation[i] })).filter(x => x.t > Date.now()).slice(0, 4);
-    if (steps.length < 4 || steps.some(x => typeof x.mm !== 'number')) throw new Error('données incomplètes');
-    const level = mm => mm <= 0 ? 0 : mm < 0.6 ? 1 : mm < 2 ? 2 : 3;
+    const res = await fetch(URL_PLUIE);
+    if (!res.ok) throw new Error(res.status);
+    const d = await res.json(), now = Date.now();
+    if (!(now - d.updated_on * 1000 < 30 * 60000)) throw new Error('données trop anciennes');
+    // chaque tranche dure jusqu'à la suivante (5 puis 10 minutes)
+    const steps = d.forecast.map((x, i) => ({
+      debut: Math.max(x.dt * 1000, now),
+      fin: d.forecast[i + 1] ? d.forecast[i + 1].dt * 1000 : (x.dt + 600) * 1000,
+      niveau: x.rain - 1 // 0 sec, 1 faible, 2 modérée, 3 forte
+    })).filter(x => x.fin > now);
+    if (!steps.length || steps.some(x => ![0, 1, 2, 3].includes(x.niveau))) throw new Error('données incomplètes');
     const colors = ['var(--surface-2)', '#8EC9F5', '#3C8DE0', '#1B4FB8'];
-    const max = Math.max(...steps.map(x => level(x.mm)));
-    const first = steps.findIndex(x => x.mm > 0);
-    const txt = !max ? 'Pas de pluie prévue' : 'Pluie ' + ['', 'faible', 'modérée', 'forte'][max] + (first ? ' dans ' + (first * 15) + ' min environ' : ' en ce moment');
+    const max = Math.max(...steps.map(x => x.niveau));
+    const premiere = steps.find(x => x.niveau > 0);
+    const dans = premiere ? Math.round((premiere.debut - now) / 60000) : 0;
+    const noms = ['', 'faible', 'modérée', 'forte'];
+    // intensité au début de la pluie, puis le maximum s'il arrive plus tard
+    let txt = !max ? 'Pas de pluie prévue' : 'Pluie ' + noms[premiere.niveau] + (dans > 0 ? ' dans ' + dans + ' min environ' : ' en ce moment');
+    if (max && max > premiere.niveau) txt += ', ' + noms[max] + ' dans ' + Math.round((steps.find(x => x.niveau === max).debut - now) / 60000) + ' min';
+    const reste = Math.round((steps[steps.length - 1].fin - now) / 60000);
     el.innerHTML = '<div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:4px; font-size:13px; margin-bottom:6px;"><strong>☔ Pluie dans l\'heure</strong><span style="color:var(--text-dim);">' + txt + '</span></div>'
       + '<div role="img" aria-label="' + txt + '" style="display:flex; gap:2px; height:14px; border-radius:7px; overflow:hidden; border:1px solid var(--line);">'
-      + steps.map(x => '<div style="flex:1; background:' + colors[level(x.mm)] + ';"></div>').join('') + '</div>'
-      + '<div style="display:flex; justify-content:space-between; font-size:10.5px; color:var(--text-dim); margin-top:3px;"><span>maintenant</span><span>15</span><span>30</span><span>45</span><span>60 min</span></div>';
+      + steps.map(x => '<div style="flex:' + (x.fin - x.debut) + ' 1 0; background:' + colors[x.niveau] + ';"></div>').join('') + '</div>'
+      + '<div style="display:flex; justify-content:space-between; font-size:10.5px; color:var(--text-dim); margin-top:3px;"><span>maintenant</span><span>dans ' + reste + ' min · Météo-France</span></div>';
     el.style.display = 'block';
   } catch (e) { el.style.display = 'none'; } // pas de jauge plutôt qu'une fausse information
 }
-setInterval(() => { if (document.getElementById('rain-hour').style.display === 'block') loadRainHour(); }, 5 * 60000);
+setInterval(loadRainHour, 5 * 60000);
 
 async function loadWeather() {
   loadRainHour();
