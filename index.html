@@ -3770,7 +3770,7 @@ async function loadRainHour() {
       niveau: x.rain - 1 // 0 sec, 1 faible, 2 modérée, 3 forte
     })).filter(x => x.fin > now);
     if (!steps.length || steps.some(x => ![0, 1, 2, 3].includes(x.niveau))) throw new Error('données incomplètes');
-    const colors = ['var(--surface-2)', '#8EC9F5', '#3C8DE0', '#1B4FB8'];
+    const colors = ['var(--surface-2)', '#8EC9F5', '#3C8DE0', '#1746C9'];
     const max = Math.max(...steps.map(x => x.niveau));
     const premiere = steps.find(x => x.niveau > 0);
     const dans = premiere ? Math.round((premiere.debut - now) / 60000) : 0;
@@ -3781,7 +3781,7 @@ async function loadRainHour() {
     const reste = Math.round((steps[steps.length - 1].fin - now) / 60000);
     el.innerHTML = '<div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:4px; font-size:13px; margin-bottom:6px;"><strong>☔ Pluie dans l\'heure</strong><span style="color:var(--text-dim);">' + txt + '</span></div>'
       + '<div role="img" aria-label="' + txt + '" style="display:flex; gap:2px; height:14px; border-radius:7px; overflow:hidden; border:1px solid var(--line);">'
-      + steps.map(x => '<div style="flex:' + (x.fin - x.debut) + ' 1 0; background:' + colors[x.niveau] + ';"></div>').join('') + '</div>'
+      + steps.map(x => '<div' + (x.niveau === 3 ? ' class="pluie-forte"' : '') + ' style="flex:' + (x.fin - x.debut) + ' 1 0; background:' + colors[x.niveau] + ';"></div>').join('') + '</div>'
       + '<div style="display:flex; justify-content:space-between; font-size:10.5px; color:var(--text-dim); margin-top:3px;"><span>maintenant</span><span>dans ' + reste + ' min</span></div>';
     el.style.display = 'block';
   } catch (e) { el.style.display = 'none'; } // pas de jauge plutôt qu'une fausse information
@@ -8613,6 +8613,8 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
 <style>
 #vigilance-banner{margin-top:14px;margin-bottom:12px;border-radius:8px;padding:8px 14px;text-align:center;font-size:14px;line-height:1.5;}
 #vigilance-banner a{color:inherit;text-decoration:underline;}
+@keyframes clignote-pluie{50%{opacity:.25;}}
+.pluie-forte{animation:clignote-pluie 1s ease-in-out infinite;}
 #vigilance-banner.cases{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;padding:0;}
 #vigilance-banner.cases[hidden]{display:none;}
 .vigi-logo{flex:1 1 0;max-width:46px;display:flex;justify-content:center;padding:2px 0;border-radius:6px;color:var(--text-dim);}
