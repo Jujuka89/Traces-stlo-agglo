@@ -8464,22 +8464,6 @@ function showTracePhotos(traceId) {
     zone.appendChild(a);
     box.style.display = 'block';
   });
-  [1, 2].forEach(n => {
-    const img = new Image();
-    img.className = 'thumb gallery-thumb';
-    img.alt = nom;
-    img.style.order = n;
-    img.onload = () => {
-      if (traceId !== currentTraceId) return; // autre fiche ouverte entre-temps
-      const item = document.createElement('div');
-      item.className = 'gallery-item';
-      item.style.order = n;
-      item.appendChild(img);
-      grid.appendChild(item);
-      box.style.display = 'block';
-    };
-    img.src = img.dataset.full = 'photos/' + encodeURIComponent(traceId) + '-' + n + '.jpg';
-  });
 }
 
 /* ---------- LIGHTBOX ---------- */
