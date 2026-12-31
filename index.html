@@ -3799,7 +3799,7 @@ function iconeMeteo(emoji, taille, titre) {
   const gouttes = g('M16 36l-2.500 7M25 36l-2.500 7M34 36l-2.500 7', '#2F8CF0', 3.5);
   const dessins = {
     '☀️': soleil,
-    '⛅': petitSoleil + nuage('#C3D2E6', 3),
+    '⛅': '<g transform="translate(3 0)">' + nuage('#C3D2E6', -5) + '</g><g transform="translate(-1 14) scale(.75)">' + soleil + '</g>',
     '☁️': '<g transform="translate(12 0) scale(.75)">' + nuage('#7F93AE', 0) + '</g>' + nuage('#B4C5DC', 3),
     '🌫️': haut + g('M9 36h30M14 43h24', '#93A4BC', 3.5),
     '🌧️': haut + gouttes,
