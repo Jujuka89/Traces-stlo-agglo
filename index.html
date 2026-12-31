@@ -1158,11 +1158,15 @@
 
     <div class="section-title">Valider mon parcours</div>
     <div class="chart-card">
+      <label for="photo-input" style="font-size:13px; color:var(--text-dim); display:block; margin-bottom:8px;">📷 Votre photo</label>
+      <input type="file" accept="image/*" id="photo-input" style="margin-bottom:8px;">
+      <img id="photo-preview" alt="Aperçu de votre photo" style="display:none; max-width:100%; max-height:220px; border-radius:10px; margin-bottom:8px;">
+      <div class="msg" id="photo-msg" style="margin-bottom:12px;"></div>
       <label style="font-size:13px; color:var(--text-dim); display:block; margin-bottom:8px;">Votre trace GPX</label>
       <input type="file" accept=".gpx" id="gpx-input" style="margin-bottom:8px;">
       <div class="msg" id="gpx-check-msg" style="margin-bottom:12px;"></div>
 
-      <div class="msg" id="validate-lock-msg" style="color:var(--text-dim); margin-bottom:10px;">🔒 Importez une trace GPX reconnue à 90%, ou cochez la case ci-dessous, pour débloquer la validation.</div>
+      <div class="msg" id="validate-lock-msg" style="color:var(--text-dim); margin-bottom:10px;">🔒 Ajoutez une photo, importez une trace GPX reconnue à 90%, ou cochez la case ci-dessous, pour débloquer la validation.</div>
       <label id="honor-box" style="display:flex; gap:8px; align-items:flex-start; font-size:13px; color:var(--text-dim); margin:2px 0 12px; cursor:pointer;"><input type="checkbox" id="honor-check" style="margin-top:3px;"><span>👥 Pas de GPS (avec le roadbook, par exemple) ? Je certifie sur l'honneur avoir réalisé ce parcours.</span></label>
       <div class="msg" id="preuve-delai-msg" style="display:none; color:var(--text-dim); margin-bottom:10px;"></div>
       <button class="btn btn-green" id="validate-btn" disabled>J'ai validé mon parcours ✓</button>
@@ -7822,11 +7826,45 @@ function resetValidationForm() {
   validateBtn.textContent = "J'ai validé mon parcours ✓";
   validateBtn.disabled = true;
   document.getElementById('gpx-input').value = '';
+  document.getElementById('photo-input').value = '';
+  document.getElementById('photo-preview').style.display = 'none';
+  document.getElementById('photo-msg').textContent = '';
   document.getElementById('gpx-check-msg').textContent = '';
   const hc = document.getElementById('honor-check'); if (hc) hc.checked = false;
 }
 
 document.getElementById('honor-check').addEventListener('change', () => updateValidateButtonState());
+
+document.getElementById('photo-input').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  const msg = document.getElementById('photo-msg');
+  const prev = document.getElementById('photo-preview');
+  const traceId = currentTraceId;
+  photoDataUrl = null; prev.style.display = 'none'; msg.textContent = '';
+  updateValidateButtonState();
+  if (!file) return;
+  const echec = () => { msg.className = 'msg err'; msg.textContent = 'Image illisible. Essayez une autre photo (JPEG ou PNG).'; };
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    const img = new Image();
+    img.onload = () => {
+      if (traceId !== currentTraceId || e.target.files[0] !== file) return;
+      const scale = Math.min(1, 1200 / Math.max(img.width, img.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(img.width * scale); canvas.height = Math.round(img.height * scale);
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      let quality = 0.75, data = canvas.toDataURL('image/jpeg', quality);
+      while (data.length > 700000 && quality > 0.3) { quality -= 0.1; data = canvas.toDataURL('image/jpeg', quality); }
+      photoDataUrl = data;
+      prev.src = data; prev.style.display = 'block';
+      updateValidateButtonState();
+    };
+    img.onerror = echec;
+    img.src = ev.target.result;
+  };
+  reader.onerror = echec;
+  reader.readAsDataURL(file);
+});
 
 function showHonorBox(show) { const b = document.getElementById('honor-box'); if (b) b.style.display = show ? 'flex' : 'none'; }
 
@@ -7865,6 +7903,11 @@ function showDelai() {
 function showProofState(photo, gpx) {
   savedProof = { photo: !!photo, gpx: !!gpx };
   document.getElementById('gpx-input').disabled = savedProof.gpx || delaiDepasse();
+  document.getElementById('photo-input').disabled = savedProof.photo || delaiDepasse();
+  if (savedProof.photo) {
+    const pm = document.getElementById('photo-msg');
+    pm.className = 'msg ok'; pm.textContent = '✓ Votre photo est déjà enregistrée.';
+  }
   showDelai();
   if (savedProof.gpx) {
     const m = document.getElementById('gpx-check-msg');
@@ -8017,6 +8060,7 @@ async function performValidation(source, durationSeconds) {
     const payload = { nom: currentUser.displayName || currentUser.email, date: serverTimestamp() };
     if (source === 'gpx' || source === 'gps') payload.viaGpx = true;
     if (source === 'honneur') payload.surHonneur = true;
+    if (photoDataUrl) payload.photo = photoDataUrl;
     if (durationSeconds) payload.dureeSecondes = durationSeconds;
     await setDoc(doc(db, 'traces', currentTraceId, 'validations', currentUser.uid), payload, { merge: true });
     setTrackValidated(true);
