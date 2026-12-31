@@ -3833,7 +3833,6 @@ async function loadWeather() {
       });
       const pire = h.slice().sort((a, b) => rang(a.desc) - rang(b.desc))[0];
       return '<div style="margin-top:6px; border-top:1px solid var(--line); padding-top:4px;">' +
-        '<div style="font-size:10px; color:var(--text-dim);">' + nom + '</div>' +
         '<div style="font-size:18px; margin:2px 0;" title="' + (pire ? escHtml(pire.desc) : '') + '">' + (pire ? picto(pire.desc) : '–') + '</div>' +
         '<div style="font-size:11px; color:var(--text);">' + (pire ? Math.round(Math.max(...h.map(x => x.t))) + '°' : '–') + '</div>' +
       '</div>';
@@ -3848,7 +3847,7 @@ async function loadWeather() {
       html += '<div style="flex:1; text-align:center; background:var(--surface-2); border-radius:8px; padding:8px 4px;">' +
         '<div style="font-size:11px; color:var(--text-dim); text-transform:capitalize;">' + label + '</div>' +
         contenu +
-        '<div style="font-size:11px; color:var(--text); margin-top:4px;">' + Math.round(j.T.max) + '° <span style="color:var(--text-dim);">' + Math.round(j.T.min) + '°</span></div>' +
+        (data.heures ? '' : '<div style="font-size:11px; color:var(--text); margin-top:4px;">' + Math.round(j.T.max) + '° <span style="color:var(--text-dim);">' + Math.round(j.T.min) + '°</span></div>') +
       '</div>';
     });
     html += '</div>';
