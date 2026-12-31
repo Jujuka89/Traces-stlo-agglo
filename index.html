@@ -1132,7 +1132,9 @@
     </div>
 
     <div id="tp-box" style="display:none;">
+      <div class="section-title">📷 Photos officielles</div>
       <div id="tp-grid" class="gallery-grid"></div>
+      <div id="tp-google"></div>
     </div>
 
     <div id="trace-pause-banner" style="display:none; margin-top:12px; padding:12px 14px; border-radius:12px; border:1px solid var(--accent); background:var(--accent-soft); font-size:13.5px; line-height:1.5; color:var(--text);"></div>
@@ -8320,11 +8322,28 @@ async function sendToCloudinary(source) {
 
 /* Photos des parcours, ajoutées par l'organisateur dans le dossier « photos » du site :
    photos/<identifiant>-1.jpg et photos/<identifiant>-2.jpg (aucune lecture Firebase) */
+/* Vues Google Maps (Partager > Intégrer une carte) : pour chaque tracé, son nom ou son identifiant,
+   puis uniquement l'adresse située dans src="..." */
+const VUES_GOOGLE = {
+  // 'Nom du tracé': ['https://www.google.com/maps/embed?pb=...']
+};
+
 function showTracePhotos(traceId) {
   const box = document.getElementById('tp-box'), grid = document.getElementById('tp-grid');
   box.style.display = 'none';
   grid.innerHTML = '';
   const nom = (TRACES[traceId] && TRACES[traceId].name) || '';
+  const zone = document.getElementById('tp-google');
+  zone.innerHTML = '';
+  (VUES_GOOGLE[traceId] || VUES_GOOGLE[nom] || []).forEach(url => {
+    if (!url.startsWith('https://www.google.com/maps/embed?')) return;
+    const f = document.createElement('iframe');
+    f.src = url; f.title = 'Vue Google Maps'; f.loading = 'lazy'; f.allowFullscreen = true;
+    f.referrerPolicy = 'strict-origin-when-cross-origin';
+    f.style.cssText = 'display:block; width:100%; aspect-ratio:4/3; border:0; border-radius:8px; margin-top:8px;';
+    zone.appendChild(f);
+    box.style.display = 'block';
+  });
   [1, 2].forEach(n => {
     const img = new Image();
     img.className = 'thumb gallery-thumb';
