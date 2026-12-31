@@ -8328,6 +8328,11 @@ const VUES_GOOGLE = {
   'Cavigny': ['https://www.google.com/maps/embed?pb=!1m16!1m11!1m3!1d3!2d-1.1089245865218118!3d49.18472852102768!2m2!1f0!2f90!3m2!1i1024!2i768!4f75!3m3!1m2!1s0x480b976edc1ef189%3A0x28245fab39759323!2sFours%20%C3%A0%20chaux%20de%20Bahais!4v1798721287559'],
 };
 
+/* Nom et adresse affichés sous la vue, avec un lien vers Google Maps */
+const LIEUX_GOOGLE = {
+  'Cavigny': ['Fours à chaux de Bahais', '5 Rue de Bahais, 50620 Cavigny']
+};
+
 function showTracePhotos(traceId) {
   const box = document.getElementById('tp-box'), grid = document.getElementById('tp-grid');
   box.style.display = 'none';
@@ -8342,8 +8347,18 @@ function showTracePhotos(traceId) {
     const f = document.createElement('iframe');
     f.src = url; f.title = 'Vue Google Maps'; f.loading = 'lazy'; f.allowFullscreen = true;
     f.referrerPolicy = 'strict-origin-when-cross-origin';
-    f.style.cssText = 'display:block; width:100%; aspect-ratio:4/3; border:0; border-radius:8px; margin-top:8px;';
+    f.style.cssText = 'display:block; width:100%; height:160px; border:0; border-radius:8px; margin-top:8px;';
     zone.appendChild(f);
+    box.style.display = 'block';
+  });
+  Object.keys(LIEUX_GOOGLE).filter(k => k === traceId || nom.toLowerCase().includes(k.toLowerCase())).forEach(k => {
+    const [lieu, adresse] = LIEUX_GOOGLE[k];
+    const a = document.createElement('a');
+    a.href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(lieu + ', ' + adresse);
+    a.target = '_blank'; a.rel = 'noopener';
+    a.style.cssText = 'display:block; margin-top:6px; padding:8px 12px; border:1px solid var(--line); border-radius:8px; text-decoration:none; color:var(--text); font-size:13px;';
+    a.innerHTML = '<strong>' + escHtml(lieu) + '</strong><br><span style="color:var(--text-dim);">' + escHtml(adresse) + '</span><br>📍 Ouvrir dans Google Maps';
+    zone.appendChild(a);
     box.style.display = 'block';
   });
   [1, 2].forEach(n => {
