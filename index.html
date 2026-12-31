@@ -8682,7 +8682,7 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
         var h = Math.round((t - Date.parse(avant.date_obs)) / 3600000);
         tendance = Math.abs(cm) < 2 ? ' · stable' : (cm > 0 ? ' · ↗ +' : ' · ↘ ') + cm + ' cm en ' + h + ' h';
       }
-      box.textContent = '🌊 Vire à Saint-Lô : ' + (last.resultat_obs/1000).toFixed(2).replace('.',',') + ' m' + tendance;
+      box.textContent = '🌊 Vire : ' + (last.resultat_obs/1000).toFixed(2).replace('.',',') + ' m' + tendance;
       box.hidden = Date.now() - t >= 6*3600*1000; /* relevé trop ancien : ligne masquée */
       /* Seuil maison (non officiel) : inondé à partir de SEUIL_MM, relevé de moins de 6 h */
       var SEUIL_MM = 1500;
