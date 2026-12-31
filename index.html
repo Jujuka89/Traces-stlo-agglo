@@ -3727,7 +3727,7 @@ document.getElementById('admin-news-list').addEventListener('click', async (e) =
   }
 });
 
-/* ---------- MÉTÉO (Open-Meteo, gratuit, sans clé) ---------- */
+/* ---------- MÉTÉO (Météo-France, via le relais Cloudflare) ---------- */
 function weatherEmoji(code) {
   if (code === 0) return '☀️';
   if (code === 1 || code === 2) return '🌤️';
@@ -3787,37 +3787,49 @@ async function loadRainHour() {
   } catch (e) { el.style.display = 'none'; } // pas de jauge plutôt qu'une fausse information
 }
 setInterval(loadRainHour, 5 * 60000);
+setInterval(() => { if (document.getElementById('weather-box')) loadWeather(); }, 30 * 60000);
 
 async function loadWeather() {
   loadRainHour();
   const box = document.getElementById('weather-box');
   if (!box) return;
   try {
-    const url = 'https://api.open-meteo.com/v1/forecast?latitude=49.1147&longitude=-1.0904'
-      + '&current=temperature_2m,weathercode,wind_speed_10m'
-      + '&daily=temperature_2m_max,temperature_2m_min,weathercode'
-      + '&timezone=Europe%2FParis&forecast_days=4';
-    const res = await fetch(url);
+    const res = await fetch(URL_PLUIE + '?prevision');
     if (!res.ok) throw new Error('bad response');
     const data = await res.json();
-    const cur = data.current;
+    if (!(Date.now() - data.updated_on * 1000 < 12 * 3600000)) throw new Error('données trop anciennes');
+    const cur = data.actuel;
+    const picto = (desc) => {
+      const t = (desc || '').toLowerCase();
+      if (t.includes('orage')) return '⛈️';
+      if (t.includes('neige')) return '🌨️';
+      if (t.includes('averse')) return '🌦️';
+      if (t.includes('pluie') || t.includes('bruine')) return '🌧️';
+      if (t.includes('brouillard') || t.includes('brume')) return '🌫️';
+      if (t.includes('éclaircie')) return '⛅';
+      if (t.includes('nuageux') || t.includes('couvert')) return '☁️';
+      if (t.includes('ensoleillé') || t.includes('clair') || t.includes('dégagé')) return '☀️';
+      return '🌡️';
+    };
+    const kmh = (v) => Math.round(v * 3.6); // Météo-France donne le vent en m/s
 
     let html = '<div style="display:flex; align-items:center; gap:14px; margin-bottom:14px;">' +
-      '<div style="font-size:40px; line-height:1;">' + weatherEmoji(cur.weathercode) + '</div>' +
+      '<div style="font-size:40px; line-height:1;">' + picto(cur.weather.desc) + '</div>' +
       '<div>' +
-        '<div style="font-family:\'Space Grotesk\',sans-serif; font-size:26px; font-weight:700; color:var(--text);">' + Math.round(cur.temperature_2m) + '°C</div>' +
-        '<div style="font-size:12px; color:var(--text-dim);">' + weatherLabel(cur.weathercode) + ' · vent ' + Math.round(cur.wind_speed_10m) + ' km/h</div>' +
+        '<div style="font-family:\'Space Grotesk\',sans-serif; font-size:26px; font-weight:700; color:var(--text);">' + Math.round(cur.T.value) + '°C</div>' +
+        '<div style="font-size:12px; color:var(--text-dim);">' + escHtml(cur.weather.desc) + ' · vent ' + kmh(cur.wind.speed) + ' km/h' + (cur.wind.gust ? ', rafales ' + kmh(cur.wind.gust) : '') + ' · Météo-France</div>' +
       '</div>' +
     '</div>';
 
+    const aujourdhui = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' });
+    const jourDe = (j) => new Date(j.dt * 1000).toISOString().slice(0, 10);
     html += '<div style="display:flex; gap:6px;">';
-    data.daily.time.forEach((dateStr, i) => {
-      const d = new Date(dateStr + 'T12:00:00');
-      const label = (i === 0) ? 'Auj.' : d.toLocaleDateString('fr-FR', { weekday: 'short' });
+    data.jours.filter(j => jourDe(j) >= aujourdhui && j.T.max !== null && j.weather12H.desc).slice(0, 4).forEach(j => {
+      const label = jourDe(j) === aujourdhui ? 'Auj.' : new Date(jourDe(j) + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'short' });
       html += '<div style="flex:1; text-align:center; background:var(--surface-2); border-radius:8px; padding:8px 4px;">' +
         '<div style="font-size:11px; color:var(--text-dim); text-transform:capitalize;">' + label + '</div>' +
-        '<div style="font-size:18px; margin:4px 0;">' + weatherEmoji(data.daily.weathercode[i]) + '</div>' +
-        '<div style="font-size:11px; color:var(--text);">' + Math.round(data.daily.temperature_2m_max[i]) + '° <span style="color:var(--text-dim);">' + Math.round(data.daily.temperature_2m_min[i]) + '°</span></div>' +
+        '<div style="font-size:18px; margin:4px 0;" title="' + escHtml(j.weather12H.desc) + '">' + picto(j.weather12H.desc) + '</div>' +
+        '<div style="font-size:11px; color:var(--text);">' + Math.round(j.T.max) + '° <span style="color:var(--text-dim);">' + Math.round(j.T.min) + '°</span></div>' +
       '</div>';
     });
     html += '</div>';
