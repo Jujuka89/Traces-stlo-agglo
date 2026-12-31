@@ -6827,7 +6827,14 @@ function openTrace(id) {
 function initOrUpdateMap(trace) {
   if (!map) {
     map = L.map('map');
-    map.on('click', (e) => sigMapClick(e));
+    map.on('click', (e) => {
+      if (photoAPlacer) {
+        enregistrerPosition(photoAPlacer.cle, [e.latlng.lat, e.latlng.lng], photoAPlacer.src);
+        photoAPlacer = null;
+        return;
+      }
+      sigMapClick(e);
+    });
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
@@ -8332,7 +8339,64 @@ const VUES_GOOGLE = {
 const LIEUX_GOOGLE = {
 };
 
+/* ---------- PHOTOS PLACÉES SUR LA CARTE (fichier photos/positions.json, sans Firebase) ---------- */
+const POS_KEY = 'photos_positions_brouillon';
+let posSite = {}, posBrouillon = {}, posLues = false, photoAPlacer = null, photoMarkers = {};
+try { posBrouillon = JSON.parse(localStorage.getItem(POS_KEY)) || {}; } catch (e) {}
+const posPrete = fetch('photos/positions.json', { cache: 'no-store' })
+  .then(r => { if (r.status === 404) return {}; if (!r.ok) throw new Error(r.status); return r.json(); })
+  .then(j => { posSite = j; posLues = true; })
+  .catch(() => {});
+const posToutes = () => {
+  const p = Object.assign({}, posSite, posBrouillon);
+  Object.keys(p).forEach(k => { if (!p[k]) delete p[k]; });
+  return p;
+};
+
+function afficherPhotoSurCarte(cle, src) {
+  if (photoMarkers[cle]) { photoMarkers[cle].remove(); delete photoMarkers[cle]; }
+  const p = posToutes()[cle];
+  if (!p || !map) return;
+  const icon = L.divIcon({ className: '', iconSize: [44, 44], iconAnchor: [22, 22],
+    html: '<img src="' + src + '" alt="" style="width:44px; height:44px; object-fit:cover; border:2px solid #fff; border-radius:8px; box-shadow:0 1px 5px rgba(0,0,0,.4);">' });
+  photoMarkers[cle] = L.marker(p, { icon }).addTo(map)
+    .bindPopup('<img src="' + src + '" alt="" style="width:200px; display:block;">');
+}
+
+function enregistrerPosition(cle, pos, src) {
+  posBrouillon[cle] = pos;
+  try { localStorage.setItem(POS_KEY, JSON.stringify(posBrouillon)); } catch (e) {}
+  afficherPhotoSurCarte(cle, src);
+}
+
+function boutonPhoto(texte, action) {
+  const b = document.createElement('button');
+  b.type = 'button'; b.textContent = texte;
+  b.style.cssText = 'display:block; width:100%; margin-top:4px; padding:6px; font-size:12px; border:1px solid var(--line); border-radius:8px; background:none; color:var(--text); cursor:pointer;';
+  b.addEventListener('click', action);
+  return b;
+}
+
+function outilsAdminPhoto(item, cle, src) {
+  if (!isAdmin()) return;
+  item.appendChild(boutonPhoto('📍 Placer sur la carte', () => {
+    photoAPlacer = { cle, src };
+    document.getElementById('map').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    alert('Touchez la carte à l’endroit de la photo.');
+  }));
+  item.appendChild(boutonPhoto('Retirer de la carte', () => enregistrerPosition(cle, null, src)));
+  item.appendChild(boutonPhoto('⬇️ positions.json', () => {
+    if (!posLues) { alert('Le fichier des positions n’a pas pu être lu. Rechargez la page.'); return; }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(posToutes(), null, 2)], { type: 'application/json' }));
+    a.download = 'positions.json';
+    a.click();
+  }));
+}
+
 function showTracePhotos(traceId) {
+  Object.values(photoMarkers).forEach(m => m.remove());
+  photoMarkers = {}; photoAPlacer = null;
   const box = document.getElementById('tp-box'), grid = document.getElementById('tp-grid');
   box.style.display = 'none';
   grid.innerHTML = '';
@@ -8373,6 +8437,9 @@ function showTracePhotos(traceId) {
       item.appendChild(img);
       grid.appendChild(item);
       box.style.display = 'block';
+      const cle = traceId + '-' + n, src = img.dataset.full;
+      outilsAdminPhoto(item, cle, src);
+      posPrete.then(() => { if (traceId === currentTraceId) afficherPhotoSurCarte(cle, src); });
     };
     img.src = img.dataset.full = 'photos/' + encodeURIComponent(traceId) + '-' + n + '.jpg';
   });
