@@ -12,6 +12,7 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <noscript><style>#loading-screen, #gate-view { display: none !important; }  /* Mon profil : trait de séparation au-dessus de chaque titre de catégorie */
   #participant-view .section-title { border-top: 1px solid var(--line); padding-top: 16px; margin-top: 22px; }
+  #participant-gallery-title, #participant-gallery, .admin-col:has(#admin-photos) { display: none !important; }
 </style></noscript>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -613,7 +614,7 @@
 <noscript>
   <div style="padding:32px 20px; max-width:640px; margin:0 auto; color:#F4F4F2; font-family:'Inter',-apple-system,BlinkMacSystemFont,sans-serif; line-height:1.6;">
     <h1 style="color:#FF7848;">🚵 Challenge VTT Ride to Saint-Lô</h1>
-    <p>Découvrez les 61 communes de l'Agglo de Saint-Lô à VTT : un parcours par commune, des traces GPX à télécharger, un classement, une galerie photos et des événements.</p>
+    <p>Découvrez les 61 communes de l'Agglo de Saint-Lô à VTT : un parcours par commune, des traces GPX à télécharger, un classement et des événements.</p>
     <p>Ce site nécessite JavaScript. Veuillez l'activer dans votre navigateur pour accéder aux parcours.</p>
   </div>
 </noscript>
@@ -636,7 +637,7 @@
     <a href="#" id="nav-home-link">Accueil</a>
     <a href="#" id="nav-parcours-link">Parcours</a>
     <a href="#" id="nav-leaderboard-link">Classement</a>
-    <a href="#" id="nav-gallery-link">Galerie</a>
+    <a href="#" id="nav-gallery-link" style="display:none;">Galerie</a>
     <a href="#" id="nav-events-link">Événements</a>
   </nav>
 </header>
@@ -1161,14 +1162,8 @@
       <input type="file" accept=".gpx" id="gpx-input" style="margin-bottom:8px;">
       <div class="msg" id="gpx-check-msg" style="margin-bottom:12px;"></div>
 
-      <div style="text-align:center; font-weight:700; letter-spacing:1px; color:var(--text-dim); margin:4px 0 12px;">ET/OU</div>
-
-      <label style="font-size:13px; color:var(--text-dim); display:block; margin-bottom:8px;">Photo selfie de vous devant un lieu reconnaissable du parcours</label>
-      <input type="file" accept="image/*" id="photo-input" style="margin-bottom:12px;">
-      <div class="msg ok" id="photo-done-msg" style="display:none; margin-bottom:12px;">✓ Vous avez déjà validé avec une photo.</div>
-      <img id="photo-preview" style="display:none; max-width:100%; border-radius:8px; margin-bottom:12px;">
-      <div class="msg" id="validate-lock-msg" style="color:var(--text-dim); margin-bottom:10px;">🔒 Importez une photo ou une trace GPX reconnue à 90%, ou cochez la case ci-dessous, pour débloquer la validation.</div>
-      <label id="honor-box" style="display:flex; gap:8px; align-items:flex-start; font-size:13px; color:var(--text-dim); margin:2px 0 12px; cursor:pointer;"><input type="checkbox" id="honor-check" style="margin-top:3px;"><span>👥 Pas de GPS ni de photo (avec le roadbook, par exemple) ? Je certifie sur l'honneur avoir réalisé ce parcours.</span></label>
+      <div class="msg" id="validate-lock-msg" style="color:var(--text-dim); margin-bottom:10px;">🔒 Importez une trace GPX reconnue à 90%, ou cochez la case ci-dessous, pour débloquer la validation.</div>
+      <label id="honor-box" style="display:flex; gap:8px; align-items:flex-start; font-size:13px; color:var(--text-dim); margin:2px 0 12px; cursor:pointer;"><input type="checkbox" id="honor-check" style="margin-top:3px;"><span>👥 Pas de GPS (avec le roadbook, par exemple) ? Je certifie sur l'honneur avoir réalisé ce parcours.</span></label>
       <div class="msg" id="preuve-delai-msg" style="display:none; color:var(--text-dim); margin-bottom:10px;"></div>
       <button class="btn btn-green" id="validate-btn" disabled>J'ai validé mon parcours ✓</button>
       <div class="msg" id="validate-msg"></div>
@@ -1263,11 +1258,11 @@
         <li>Créez gratuitement votre compte de participant.</li>
         <li>Choisissez votre parcours de départ : les tracés voisins se débloquent ensuite au fil de vos sorties.</li>
         <li>Téléchargez la trace GPX du parcours et ouvrez-la dans votre application de navigation ou sur votre GPS.</li>
-        <li>Roulez, puis validez votre parcours avec une photo ou en important l'enregistrement GPX de votre sortie.</li>
+        <li>Roulez, puis validez votre parcours en important l'enregistrement GPX de votre sortie.</li>
         <li>Notez le parcours (difficulté et appréciation) pour aider les autres vététistes à choisir.</li>
       </ol>
       <h3 style="font-size:15px; color:var(--text); margin:20px 0 6px;">Points, classement et badges</h3>
-      <p style="margin:8px 0;">Chaque parcours validé rapporte 20 points, avec un bonus pour une photo partagée et un autre pour une trace GPX reconnue. La photo et la trace GPX doivent être ajoutées dans les 7 jours suivant la validation du parcours. Les participants sont classés selon le nombre de parcours effectués ou selon leurs points, et des badges récompensent la distance, le dénivelé et la régularité. Les photos de la galerie et les événements proposés par la communauté font vivre le challenge tout au long de la saison.</p>
+      <p style="margin:8px 0;">Chaque parcours validé rapporte 20 points, avec un bonus pour une trace GPX reconnue. La trace GPX doit être ajoutée dans les 7 jours suivant la validation du parcours. Les participants sont classés selon le nombre de parcours effectués ou selon leurs points, et des badges récompensent la distance, le dénivelé et la régularité. Les photos de la galerie et les événements proposés par la communauté font vivre le challenge tout au long de la saison.</p>
       <h3 style="font-size:15px; color:var(--text); margin:20px 0 6px;">Un territoire à découvrir à VTT</h3>
       <p style="margin:8px 0;">Autour de Saint-Lô, dans la Manche en Normandie, les sentiers longent la vallée de la Vire et traversent le bocage normand, ses chemins creux, ses bois et ses villages. Que vous soyez vététiste débutant ou confirmé, chaque parcours est une occasion de sortir des itinéraires habituels et de rouler différemment : le challenge Ride to Saint-Lô vous invite à explorer l'agglomération commune après commune.</p>
       <p style="margin:12px 0;">Choisissez un parcours, téléchargez la trace GPX, partez à l'aventure et découvrez les chemins, villages et paysages de l'Agglo.</p>
@@ -2579,7 +2574,6 @@ document.getElementById('admin-view').addEventListener('click', async (ev) => {
         for (const t of TRACE_LIST) {
           await deleteDoc(doc(db, 'traces', t.id, 'validations', id));
           await deleteDoc(doc(db, 'traces', t.id, 'votes', id));
-          for (let n = 1; n <= PHOTOS_MAX; n++) await deleteDoc(doc(db, 'traces', t.id, 'photos', id + '_' + n));
         }
         await deleteDoc(doc(db, 'users', id));
       }
@@ -3934,7 +3928,7 @@ function renderGallery(items) {
   }
   grid.innerHTML = items.slice(0, galleryShown).map(it =>
     '<div class="gallery-item">' +
-      '<img class="thumb gallery-thumb" loading="lazy" src="' + thumbUrl(it.photo) + '" data-full="' + it.photo + '">' +
+      '<img class="thumb gallery-thumb" loading="lazy" src="' + it.photo + '" data-full="' + it.photo + '">' +
       '<div class="gallery-caption">' + it.traceName + '<br><span class="gallery-participant">' + it.nom + '</span></div>' +
     '</div>'
   ).join('');
@@ -4318,7 +4312,7 @@ function renderAdminLieux() {
     adminLieuxLayer = L.layerGroup().addTo(adminLieuxMap);
     adminLieuxMap.on('click', (ev) => {
       if (photoAPlacer) {
-        enregistrerPosition(photoAPlacer, [+ev.latlng.lat.toFixed(6), +ev.latlng.lng.toFixed(6)]);
+        enregistrerPosition('photo-' + Date.now(), [+ev.latlng.lat.toFixed(6), +ev.latlng.lng.toFixed(6), photoAPlacer]);
         photoAPlacer = null;
         document.getElementById('photo-carte-info').textContent = 'Photo placée.';
         return;
@@ -5445,8 +5439,6 @@ function buildBadgeDefs() {
     add('gain', b[0], b[1], b[2], 'Cumuler ' + b[0] + ' m de D+', b[3]));
 
   // Contribution
-  [[1, '📸', 'Photographe', 'bronze'], [5, '🖼️', 'Reporter photo', 'silver'], [15, '🎞️', 'Galerie d\'art', 'gold']].forEach(b =>
-    add('photos', b[0], b[1], b[2], b[0] === 1 ? 'Partager une photo' : 'Partager ' + b[0] + ' photos', b[3]));
   [[1, '🛰️', 'Traceur', 'bronze'], [5, '📡', 'Fidèle au GPS', 'silver'], [15, '📲', 'Maître du GPX', 'gold']].forEach(b =>
     add('gpx', b[0], b[1], b[2], b[0] === 1 ? 'Valider avec une trace GPX' : 'Valider ' + b[0] + ' fois avec une trace GPX', b[3]));
 
@@ -5817,7 +5809,6 @@ function guideHome() {
 }
 function guideValidate() {
   guideStep('Comment voulez-vous valider ?', [
-    ['📷 Avec une photo', () => guideTraces('photo')],
     ['🛰️ Avec ma trace GPX', () => guideTraces('gpx')]
   ], guideHome);
 }
@@ -7821,48 +7812,6 @@ let photoDataUrl = null;
 let gpxVerified = false;
 let lastGpxDurationSeconds = null;
 
-document.getElementById('photo-input').addEventListener('change', (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = (ev) => {
-    const img = new Image();
-    img.onload = () => {
-      const maxSide = 800;
-      let { width, height } = img;
-      const scale = Math.min(1, maxSide / Math.max(width, height));
-      width = Math.round(width * scale); height = Math.round(height * scale);
-      const canvas = document.createElement('canvas');
-      canvas.width = width; canvas.height = height;
-      canvas.getContext('2d').drawImage(img, 0, 0, width, height);
-      photoDataUrl = canvas.toDataURL('image/jpeg', 0.65);
-      const prev = document.getElementById('photo-preview');
-      prev.src = photoDataUrl; prev.style.display = 'block';
-      updateValidateButtonState();
-    };
-    img.src = ev.target.result;
-  };
-  reader.readAsDataURL(file);
-});
-
-function resetValidationForm() {
-  photoDataUrl = null;
-  gpxVerified = false;
-  lastGpxDurationSeconds = null;
-  isValidatedForCurrentTrace = false;
-  limitePreuve = null;
-  showProofState(false, false);
-  validateBtn.textContent = "J'ai validé mon parcours ✓";
-  validateBtn.disabled = true;
-  document.getElementById('photo-input').value = '';
-  document.getElementById('photo-preview').style.display = 'none';
-  document.getElementById('gpx-input').value = '';
-  document.getElementById('gpx-check-msg').textContent = '';
-  const hc = document.getElementById('honor-check'); if (hc) hc.checked = false;
-}
-
-document.getElementById('honor-check').addEventListener('change', () => updateValidateButtonState());
-
 function showHonorBox(show) { const b = document.getElementById('honor-box'); if (b) b.style.display = show ? 'flex' : 'none'; }
 
 function updateValidateButtonState() {
@@ -7899,8 +7848,6 @@ function showDelai() {
 
 function showProofState(photo, gpx) {
   savedProof = { photo: !!photo, gpx: !!gpx };
-  document.getElementById('photo-input').disabled = savedProof.photo || delaiDepasse();
-  document.getElementById('photo-done-msg').style.display = savedProof.photo ? 'block' : 'none';
   document.getElementById('gpx-input').disabled = savedProof.gpx || delaiDepasse();
   showDelai();
   if (savedProof.gpx) {
@@ -8052,7 +7999,6 @@ async function performValidation(source, durationSeconds) {
     const prevEntries = (participantsIndex[currentUser.uid] && participantsIndex[currentUser.uid].entries) || [];
     const alreadyHad = prevEntries.some(e => e.traceId === currentTraceId);
     const payload = { nom: currentUser.displayName || currentUser.email, date: serverTimestamp() };
-    if (photoDataUrl) payload.photo = await sendToCloudinary(photoDataUrl);
     if (source === 'gpx' || source === 'gps') payload.viaGpx = true;
     if (source === 'honneur') payload.surHonneur = true;
     if (durationSeconds) payload.dureeSecondes = durationSeconds;
@@ -8310,29 +8256,6 @@ function watchTraceData(traceId) {
   });
 }
 
-/* ---------- PHOTOS (hébergées sur Cloudinary ; Firestore ne garde que l'adresse) ---------- */
-const CLOUD_NAME = 'osuou9ri', UPLOAD_PRESET = 'photos_parcours', PHOTOS_MAX = 5;
-const thumbUrl = (u) => u.replace('/image/upload/', '/image/upload/c_fill,w_300,h_300,q_auto,f_auto/');
-
-// Réduit la photo à 1200 px puis l'envoie ; renvoie son adresse
-async function sendToCloudinary(source) {
-  const src = typeof source === 'string' ? source : URL.createObjectURL(source);
-  const img = new Image();
-  img.src = src;
-  await img.decode();
-  const k = Math.min(1, 1200 / Math.max(img.width, img.height));
-  const c = document.createElement('canvas');
-  c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-  if (typeof source !== 'string') URL.revokeObjectURL(src);
-  const fd = new FormData();
-  fd.append('file', c.toDataURL('image/jpeg', 0.75));
-  fd.append('upload_preset', UPLOAD_PRESET);
-  const res = await fetch('https://api.cloudinary.com/v1_1/' + CLOUD_NAME + '/image/upload', { method: 'POST', body: fd });
-  if (!res.ok) throw new Error('envoi de la photo refusé (' + res.status + ')');
-  return (await res.json()).secure_url;
-}
-
 /* Photos des parcours, ajoutées par l'organisateur dans le dossier « photos » du site :
    photos/<identifiant>-1.jpg et photos/<identifiant>-2.jpg (aucune lecture Firebase) */
 /* Vues Google Maps (Partager > Intégrer une carte) : pour chaque tracé, son nom ou son identifiant,
@@ -8362,10 +8285,10 @@ function posToutes() {
 }
 
 function marqueurPhoto(nom, pos) {
-  const src = escHtml(apercus[nom] || 'photos/' + encodeURIComponent(nom));
+  const src = escHtml(pos[2] || 'photos/' + encodeURIComponent(nom));
   const icon = L.divIcon({ className: '', iconSize: [44, 44], iconAnchor: [22, 22],
     html: '<img class="map-photo" src="' + src + '" alt="" style="width:44px; height:44px; object-fit:cover; border:2px solid #fff; border-radius:50%; box-shadow:0 1px 5px rgba(0,0,0,.4);">' });
-  return L.marker(pos, { icon }).bindPopup('<img src="' + src + '" alt="" style="width:200px; display:block;">');
+  return L.marker([pos[0], pos[1]], { icon }).bindPopup('<img src="' + src + '" alt="" style="width:200px; display:block;">');
 }
 
 // Fiche d'un parcours : photos proches du tracé
@@ -8384,7 +8307,8 @@ function renderPhotosCarte(trace) {
 // Page admin
 function enregistrerPosition(nom, pos) {
   posBrouillon[nom] = pos;
-  try { localStorage.setItem(POS_KEY, JSON.stringify(posBrouillon)); } catch (e) {}
+  try { localStorage.setItem(POS_KEY, JSON.stringify(posBrouillon)); }
+  catch (e) { alert('Mémoire du navigateur pleine : téléchargez positions.json avant de quitter la page.'); }
   renderPhotosAdmin();
 }
 function renderPhotosAdmin() {
@@ -8395,7 +8319,7 @@ function renderPhotosAdmin() {
     Object.entries(posToutes()).forEach(([nom, p]) => {
       const m = marqueurPhoto(nom, p).addTo(photosAdmin);
       const boite = document.createElement('div');
-      boite.innerHTML = m.getPopup().getContent() + '<div>' + escHtml(nom) + '</div>';
+      boite.innerHTML = m.getPopup().getContent() + (p[2] ? '' : '<div>' + escHtml(nom) + '</div>');
       const b = document.createElement('button');
       b.type = 'button'; b.textContent = 'Retirer de la carte';
       b.onclick = () => enregistrerPosition(nom, null);
@@ -8404,13 +8328,27 @@ function renderPhotosAdmin() {
     });
   });
 }
-document.getElementById('photo-carte-fichier').addEventListener('change', (e) => {
+document.getElementById('photo-carte-fichier').addEventListener('change', async (e) => {
   const f = e.target.files[0];
-  if (!f) return;
-  apercus[f.name] = URL.createObjectURL(f);
-  photoAPlacer = f.name;
-  document.getElementById('photo-carte-info').textContent = 'Touchez la carte pour placer « ' + f.name + ' ».';
   e.target.value = '';
+  if (!f) return;
+  const info = document.getElementById('photo-carte-info');
+  photoAPlacer = null;
+  const url = URL.createObjectURL(f);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const k = Math.min(1, 600 / Math.max(img.width, img.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    photoAPlacer = c.toDataURL('image/jpeg', 0.7);
+    info.textContent = 'Photo prête. Touchez la carte pour la placer.';
+  } catch (err) {
+    info.textContent = 'Image illisible. Essayez une photo JPG ou PNG.';
+  }
+  URL.revokeObjectURL(url);
 });
 document.getElementById('photo-carte-telecharger').addEventListener('click', () => {
   if (!posLues) { alert('Le fichier des positions n’a pas pu être lu. Rechargez la page.'); return; }
