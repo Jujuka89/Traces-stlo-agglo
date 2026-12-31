@@ -3840,7 +3840,7 @@ async function loadWeather() {
       '<div>' + iconeMeteo(picto(cur.weather.desc), 56, cur.weather.desc) + '</div>' +
       '<div>' +
         '<div style="font-family:\'Space Grotesk\',sans-serif; font-size:26px; font-weight:700; color:var(--text);">' + Math.round(cur.T.value) + '°C</div>' +
-        '<div style="font-size:12px; color:var(--text-dim);">' + escHtml(cur.weather.desc) + ' · vent ' + kmh(cur.wind.speed) + ' km/h' + (cur.wind.gust ? ', rafales ' + kmh(cur.wind.gust) : '') + '</div>' +
+        '<div style="font-size:12px; color:var(--text-dim);">' + escHtml(cur.weather.desc) + ' · vent ' + kmh(cur.wind.speed) + ' km/h' + (cur.wind.gust ? ', ' + (kmh(cur.wind.gust) > 40 ? '<strong style="color:#E5383B;">rafales ' + kmh(cur.wind.gust) + ' km/h</strong>' : 'rafales ' + kmh(cur.wind.gust) + ' km/h') : '') + '</div>' +
       '</div>' +
     '</div>';
 
