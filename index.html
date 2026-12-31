@@ -352,6 +352,9 @@
   .coeur-bleu .cb-s1 { top: -7px; right: -5px; font-size: 12px; animation-delay: 0s; }
   .coeur-bleu .cb-s2 { top: 1px; left: -8px; font-size: 9px; animation-delay: .6s; }
   .coeur-bleu .cb-s3 { bottom: -6px; right: -7px; font-size: 10px; animation-delay: 1.2s; }
+  .photo-etoiles .cb-s1 { font-size: 20px; }
+  .photo-etoiles .cb-s2 { font-size: 15px; }
+  .photo-etoiles .cb-s3 { font-size: 17px; }
   @keyframes cb-twinkle { 0%, 100% { opacity: .15; transform: scale(.5) rotate(0deg); } 50% { opacity: 1; transform: scale(1.3) rotate(35deg); } }
   #map-wrap.nav-active .poi-icon { transform: rotate(var(--nav-rot, 0deg)) scale(1.6); }
   .admin-fold > summary { cursor: pointer; padding: 10px 0; font-size: 14px; font-weight: 700; color: var(--text); }
@@ -8347,7 +8350,7 @@ function posToutes() {
 function marqueurPhoto(nom, pos) {
   const src = escHtml(pos[2] || 'photos/' + encodeURIComponent(nom));
   const icon = L.divIcon({ className: '', iconSize: [44, 44], iconAnchor: [22, 22],
-    html: '<img class="map-photo" src="' + src + '" alt="" style="width:44px; height:44px; object-fit:cover; border:2px solid #fff; border-radius:50%; box-shadow:0 1px 5px rgba(0,0,0,.4);">' });
+    html: '<div class="map-photo coeur-bleu photo-etoiles" style="width:44px; height:44px;"><img src="' + src + '" alt="" style="display:block; box-sizing:border-box; width:44px; height:44px; object-fit:cover; border:2px solid #ffd43b; border-radius:50%; box-shadow:0 0 8px 2px rgba(255,200,40,.9);"><span class="cb-star cb-s1">✦</span><span class="cb-star cb-s2">✦</span><span class="cb-star cb-s3">✦</span></div>' });
   return L.marker([pos[0], pos[1]], { icon }).bindPopup('<img src="' + src + '" alt="" style="width:200px; display:block;">');
 }
 
