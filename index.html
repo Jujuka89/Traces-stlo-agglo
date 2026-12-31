@@ -3806,7 +3806,7 @@ async function loadWeather() {
       if (t.includes('averse')) return '🌦️';
       if (t.includes('pluie') || t.includes('bruine')) return '🌧️';
       if (t.includes('brouillard') || t.includes('brume')) return '🌫️';
-      if (t.includes('éclaircie')) return '⛅';
+      if (t.includes('éclaircie') || t.includes('eclaircie')) return '⛅';
       if (t.includes('nuageux') || t.includes('couvert')) return '☁️';
       if (t.includes('ensoleillé') || t.includes('clair') || t.includes('dégagé')) return '☀️';
       return '🌡️';
@@ -3823,13 +3823,32 @@ async function loadWeather() {
 
     const aujourdhui = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' });
     const jourDe = (j) => new Date(j.dt * 1000).toISOString().slice(0, 10);
+    // matin (6 h-12 h) et après-midi (12 h-20 h) : on retient le temps le plus marquant de la période
+    const locale = (dt) => new Date(dt * 1000).toLocaleString('sv-SE', { timeZone: 'Europe/Paris' });
+    const rang = (desc) => ['⛈️', '🌨️', '🌧️', '🌦️', '🌫️', '☁️', '⛅', '☀️', '🌡️'].indexOf(picto(desc));
+    const demiJour = (jour, debut, fin, nom) => {
+      const h = (data.heures || []).filter(x => {
+        const l = locale(x.dt), hh = +l.slice(11, 13);
+        return l.slice(0, 10) === jour && hh >= debut && hh < fin && typeof x.t === 'number' && x.desc;
+      });
+      const pire = h.slice().sort((a, b) => rang(a.desc) - rang(b.desc))[0];
+      return '<div style="margin-top:6px; border-top:1px solid var(--line); padding-top:4px;">' +
+        '<div style="font-size:10px; color:var(--text-dim);">' + nom + '</div>' +
+        '<div style="font-size:18px; margin:2px 0;" title="' + (pire ? escHtml(pire.desc) : '') + '">' + (pire ? picto(pire.desc) : '–') + '</div>' +
+        '<div style="font-size:11px; color:var(--text);">' + (pire ? Math.round(Math.max(...h.map(x => x.t))) + '°' : '–') + '</div>' +
+      '</div>';
+    };
     html += '<div style="display:flex; gap:6px;">';
     data.jours.filter(j => jourDe(j) >= aujourdhui && j.T.max !== null && j.weather12H.desc).slice(0, 4).forEach(j => {
       const label = jourDe(j) === aujourdhui ? 'Auj.' : new Date(jourDe(j) + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'short' });
+      // tant que le relais n'envoie pas les heures, on garde l'affichage par journée
+      const contenu = data.heures
+        ? demiJour(jourDe(j), 6, 12, 'matin') + demiJour(jourDe(j), 12, 20, 'après-m.')
+        : '<div style="font-size:18px; margin:4px 0;">' + picto(j.weather12H.desc) + '</div>';
       html += '<div style="flex:1; text-align:center; background:var(--surface-2); border-radius:8px; padding:8px 4px;">' +
         '<div style="font-size:11px; color:var(--text-dim); text-transform:capitalize;">' + label + '</div>' +
-        '<div style="font-size:18px; margin:4px 0;" title="' + escHtml(j.weather12H.desc) + '">' + picto(j.weather12H.desc) + '</div>' +
-        '<div style="font-size:11px; color:var(--text);">' + Math.round(j.T.max) + '° <span style="color:var(--text-dim);">' + Math.round(j.T.min) + '°</span></div>' +
+        contenu +
+        '<div style="font-size:11px; color:var(--text); margin-top:4px;">' + Math.round(j.T.max) + '° <span style="color:var(--text-dim);">' + Math.round(j.T.min) + '°</span></div>' +
       '</div>';
     });
     html += '</div>';
