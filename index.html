@@ -3782,7 +3782,7 @@ async function loadRainHour() {
     el.innerHTML = '<div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:4px; font-size:13px; margin-bottom:6px;"><strong>☔ Pluie dans l\'heure</strong><span style="color:var(--text-dim);">' + txt + '</span></div>'
       + '<div role="img" aria-label="' + txt + '" style="display:flex; gap:2px; height:14px; border-radius:7px; overflow:hidden; border:1px solid var(--line);">'
       + steps.map(x => '<div style="flex:' + (x.fin - x.debut) + ' 1 0; background:' + colors[x.niveau] + ';"></div>').join('') + '</div>'
-      + '<div style="display:flex; justify-content:space-between; font-size:10.5px; color:var(--text-dim); margin-top:3px;"><span>maintenant</span><span>dans ' + reste + ' min · Météo-France</span></div>';
+      + '<div style="display:flex; justify-content:space-between; font-size:10.5px; color:var(--text-dim); margin-top:3px;"><span>maintenant</span><span>dans ' + reste + ' min</span></div>';
     el.style.display = 'block';
   } catch (e) { el.style.display = 'none'; } // pas de jauge plutôt qu'une fausse information
 }
@@ -3817,7 +3817,7 @@ async function loadWeather() {
       '<div style="font-size:40px; line-height:1;">' + picto(cur.weather.desc) + '</div>' +
       '<div>' +
         '<div style="font-family:\'Space Grotesk\',sans-serif; font-size:26px; font-weight:700; color:var(--text);">' + Math.round(cur.T.value) + '°C</div>' +
-        '<div style="font-size:12px; color:var(--text-dim);">' + escHtml(cur.weather.desc) + ' · vent ' + kmh(cur.wind.speed) + ' km/h' + (cur.wind.gust ? ', rafales ' + kmh(cur.wind.gust) : '') + ' · Météo-France</div>' +
+        '<div style="font-size:12px; color:var(--text-dim);">' + escHtml(cur.weather.desc) + ' · vent ' + kmh(cur.wind.speed) + ' km/h' + (cur.wind.gust ? ', rafales ' + kmh(cur.wind.gust) : '') + '</div>' +
       '</div>' +
     '</div>';
 
@@ -8608,7 +8608,7 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
     var box = document.getElementById('vigilance-banner');
     box.className = '';
     box.textContent = 'Vigilance météo indisponible ou pas à jour — ';
-    var a = document.createElement('a'); a.href = 'https://vigilance.meteofrance.fr/fr/manche'; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'voir sur Météo-France';
+    var a = document.createElement('a'); a.href = 'https://vigilance.meteofrance.fr/fr/manche'; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'voir la carte de vigilance';
     box.appendChild(a); box.style.color = '#fff'; box.style.background = '#55575f'; box.hidden = false;
     window.vttAlertes = window.vttAlertes || {}; window.vttAlertes.meteo = null; window.dispatchEvent(new Event('vtt-alertes'));
   }
