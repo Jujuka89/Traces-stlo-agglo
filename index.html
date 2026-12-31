@@ -8379,6 +8379,8 @@ function boutonPhoto(texte, action) {
 
 function outilsAdminPhoto(item, cle, src) {
   if (!isAdmin()) return;
+  item.querySelector('img').style.height = 'auto'; // sinon la photo prend toute la case et cache les boutons
+  item.style.alignSelf = 'start';
   item.appendChild(boutonPhoto('📍 Placer sur la carte', () => {
     photoAPlacer = { cle, src };
     document.getElementById('map').scrollIntoView({ behavior: 'smooth', block: 'center' });
