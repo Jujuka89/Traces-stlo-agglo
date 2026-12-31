@@ -8639,7 +8639,7 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
 .pluie-forte{animation:clignote-pluie 1s ease-in-out infinite;}
 #vigilance-banner.cases{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;padding:0;}
 #vigilance-banner.cases[hidden]{display:none;}
-.vigi-logo{flex:1 1 0;max-width:46px;display:flex;justify-content:center;padding:2px 0;border-radius:6px;color:var(--text-dim);}
+.vigi-logo{flex:1 1 0;max-width:38px;display:flex;justify-content:center;padding:1px 0;border-radius:5px;color:var(--text-dim);}
 </style>
 <script>
 /* Vigilance Météo-France (Manche), MeteoAlarm via un Worker Cloudflare */
@@ -8682,7 +8682,7 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
       var el = document.createElement('div');
       el.className = 'vigi-logo'; el.title = libelle; el.setAttribute('aria-label', libelle); el.setAttribute('role', 'img');
       if(k.c){ el.style.background = COULEURS[k.c][1]; el.style.color = '#111'; }
-      el.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + k.dessin + '</svg>';
+      el.innerHTML = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + k.dessin + '</svg>';
       box.appendChild(el);
     });
     box.hidden = !box.children.length;
