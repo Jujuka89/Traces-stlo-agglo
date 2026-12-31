@@ -3803,7 +3803,7 @@ function iconeMeteo(emoji, taille, titre) {
     '☁️': '<g transform="translate(12 0) scale(.75)">' + nuage('#7F93AE', 0) + '</g>' + nuage('#B4C5DC', 3),
     '🌫️': haut + g('M9 36h30M14 43h24', '#93A4BC', 3.5),
     '🌧️': haut + gouttes,
-    '🌦️': petitSoleil + haut + gouttes,
+    '🌦️': '<g transform="translate(3 0)">' + haut + gouttes + '</g><g transform="translate(-2 0) scale(.65)">' + soleil + '</g>',
     '🌨️': haut + g('M15 37v6M12 40h6M33 37v6M30 40h6M24 40v6M21 43h6', '#6FC3F7', 2.5),
     '⛈️': nuage('#7F8DA6', -7) + '<path d="M26 27l-9 12h6l-3 9 11-13h-6l4-8Z" fill="#FFC21C"/>',
     '🌡️': g('M24 8v24', '#93A4BC', 8) + '<circle cx="24" cy="36" r="8" fill="#F0564A"/>' + g('M24 34V18', '#F0564A', 3)
@@ -8670,6 +8670,8 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
     var cases = LOGOS.map(function(l){ return { nom:l[0], re:l[1], dessin:l[2], c:0, t:Infinity }; });
     Object.keys(par).forEach(function(n){
       // « rain-flood » désigne les crues, pas la pluie
+      // « pluie-inondation » allume les deux logos : Pluie et Crues
+      if(/(rain|pluie).{0,3}(flood|inond)/i.test(n)){ cases[1].c = Math.max(cases[1].c, par[n].c); cases[1].t = Math.min(cases[1].t, par[n].t); }
       var k = /flood|inond|crue/i.test(n) && !/coast|submersion/i.test(n) ? cases[3] : cases.filter(function(x){ return x.re.test(n); })[0];
       if(!k){ k = { nom:n, dessin:'<path d="M12 4l9 16H3zM12 10v4M12 17v.1"/>', c:0, t:Infinity }; cases.push(k); }
       k.c = Math.max(k.c, par[n].c); k.t = Math.min(k.t, par[n].t);
