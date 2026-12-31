@@ -1069,6 +1069,11 @@
       </div>
       <button type="button" class="btn btn-outline" id="admin-wc-import" style="width:auto; padding:8px 12px; margin:0 0 8px;">🚻 Importer les toilettes publiques (OpenStreetMap)</button>
       <button type="button" class="btn btn-outline" id="admin-eau-import" style="width:auto; padding:8px 12px; margin:0 0 8px;">💧 Importer les points d’eau potable (OpenStreetMap)</button>
+      <div style="margin-bottom:8px; font-size:13px;">
+        <label>📷 Placer une photo : <input type="file" id="photo-carte-fichier" accept="image/*"></label>
+        <button type="button" id="photo-carte-telecharger">⬇️ positions.json</button>
+        <div id="photo-carte-info"></div>
+      </div>
       <div id="admin-lieux-map" style="width:100%; height:420px; border-radius:10px; overflow:hidden;"></div>
       <div class="msg" id="admin-lieux-msg" style="margin-top:8px;"></div>
       <div id="admin-lieux-list" style="margin-top:6px;"></div>
@@ -4312,6 +4317,12 @@ function renderAdminLieux() {
     adminLieuxTraces = L.layerGroup().addTo(adminLieuxMap);
     adminLieuxLayer = L.layerGroup().addTo(adminLieuxMap);
     adminLieuxMap.on('click', (ev) => {
+      if (photoAPlacer) {
+        enregistrerPosition(photoAPlacer, [+ev.latlng.lat.toFixed(6), +ev.latlng.lng.toFixed(6)]);
+        photoAPlacer = null;
+        document.getElementById('photo-carte-info').textContent = 'Photo placée.';
+        return;
+      }
       const type = selType.value || 'autre';
       const nomEl = document.getElementById('admin-lieu-nom'), textEl = document.getElementById('admin-lieu-text');
       const nom = (nomEl.value || '').trim() || (LIEU_LABELS[type] || 'Lieu');
@@ -4358,6 +4369,7 @@ function renderAdminLieux() {
       }));
     });
   }
+  renderPhotosAdmin();
   setTimeout(() => adminLieuxMap.invalidateSize(), 80);
 
   adminLieuxTraces.clearLayers();
@@ -6827,14 +6839,7 @@ function openTrace(id) {
 function initOrUpdateMap(trace) {
   if (!map) {
     map = L.map('map');
-    map.on('click', (e) => {
-      if (photoAPlacer) {
-        enregistrerPosition(photoAPlacer.cle, [e.latlng.lat, e.latlng.lng], photoAPlacer.src);
-        photoAPlacer = null;
-        return;
-      }
-      sigMapClick(e);
-    });
+    map.on('click', (e) => sigMapClick(e));
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
@@ -6875,6 +6880,7 @@ function initOrUpdateMap(trace) {
   });
 
   renderLieux(trace);
+  renderPhotosCarte(trace);
 
   map.fitBounds(track.getBounds(), { padding: [20, 20] });
 }
@@ -8339,66 +8345,82 @@ const VUES_GOOGLE = {
 const LIEUX_GOOGLE = {
 };
 
-/* ---------- PHOTOS PLACÉES SUR LA CARTE (fichier photos/positions.json, sans Firebase) ---------- */
-const POS_KEY = 'photos_positions_brouillon';
-let posSite = {}, posBrouillon = {}, posLues = false, photoAPlacer = null, photoMarkers = {};
+/* ---------- PHOTOS PLACÉES SUR LA CARTE (photos/positions.json, sans Firebase) ----------
+   Placées depuis la page admin ; visibles sur tout parcours passant à côté. */
+const POS_KEY = 'photos_carte_brouillon';
+let posSite = {}, posBrouillon = {}, posLues = false, photoAPlacer = null, photoMarkers = [], photosAdmin = null;
+const apercus = {}; // aperçu des photos choisies, avant leur envoi sur GitHub
 try { posBrouillon = JSON.parse(localStorage.getItem(POS_KEY)) || {}; } catch (e) {}
 const posPrete = fetch('photos/positions.json', { cache: 'no-store' })
   .then(r => { if (r.status === 404) return {}; if (!r.ok) throw new Error(r.status); return r.json(); })
   .then(j => { posSite = j; posLues = true; })
   .catch(() => {});
-const posToutes = () => {
+function posToutes() {
   const p = Object.assign({}, posSite, posBrouillon);
   Object.keys(p).forEach(k => { if (!p[k]) delete p[k]; });
   return p;
-};
+}
 
-function afficherPhotoSurCarte(cle, src) {
-  if (photoMarkers[cle]) { photoMarkers[cle].remove(); delete photoMarkers[cle]; }
-  const p = posToutes()[cle];
-  if (!p || !map) return;
+function marqueurPhoto(nom, pos) {
+  const src = escHtml(apercus[nom] || 'photos/' + encodeURIComponent(nom));
   const icon = L.divIcon({ className: '', iconSize: [44, 44], iconAnchor: [22, 22],
     html: '<img src="' + src + '" alt="" style="width:44px; height:44px; object-fit:cover; border:2px solid #fff; border-radius:8px; box-shadow:0 1px 5px rgba(0,0,0,.4);">' });
-  photoMarkers[cle] = L.marker(p, { icon }).addTo(map)
-    .bindPopup('<img src="' + src + '" alt="" style="width:200px; display:block;">');
+  return L.marker(pos, { icon }).bindPopup('<img src="' + src + '" alt="" style="width:200px; display:block;">');
 }
 
-function enregistrerPosition(cle, pos, src) {
-  posBrouillon[cle] = pos;
+// Fiche d'un parcours : photos proches du tracé
+function renderPhotosCarte(trace) {
+  photoMarkers.forEach(m => m.remove());
+  photoMarkers = [];
+  posPrete.then(() => {
+    if (currentTraceId !== trace.id) return;
+    photoMarkers.forEach(m => m.remove());
+    photoMarkers = Object.entries(posToutes())
+      .filter(([, p]) => trace.coords.some(c => haversineMeters(p[0], p[1], c[0], c[1]) <= LIEU_NEAR_TRACE_M))
+      .map(([nom, p]) => marqueurPhoto(nom, p).addTo(map));
+  });
+}
+
+// Page admin
+function enregistrerPosition(nom, pos) {
+  posBrouillon[nom] = pos;
   try { localStorage.setItem(POS_KEY, JSON.stringify(posBrouillon)); } catch (e) {}
-  afficherPhotoSurCarte(cle, src);
+  renderPhotosAdmin();
 }
-
-function boutonPhoto(texte, action) {
-  const b = document.createElement('button');
-  b.type = 'button'; b.textContent = texte;
-  b.style.cssText = 'display:block; width:100%; margin-top:4px; padding:6px; font-size:12px; border:1px solid var(--line); border-radius:8px; background:none; color:var(--text); cursor:pointer;';
-  b.addEventListener('click', action);
-  return b;
+function renderPhotosAdmin() {
+  if (!adminLieuxMap) return;
+  if (!photosAdmin) photosAdmin = L.layerGroup().addTo(adminLieuxMap);
+  posPrete.then(() => {
+    photosAdmin.clearLayers();
+    Object.entries(posToutes()).forEach(([nom, p]) => {
+      const m = marqueurPhoto(nom, p).addTo(photosAdmin);
+      const boite = document.createElement('div');
+      boite.innerHTML = m.getPopup().getContent() + '<div>' + escHtml(nom) + '</div>';
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = 'Retirer de la carte';
+      b.onclick = () => enregistrerPosition(nom, null);
+      boite.appendChild(b);
+      m.bindPopup(boite);
+    });
+  });
 }
-
-function outilsAdminPhoto(item, cle, src) {
-  if (!isAdmin()) return;
-  item.querySelector('img').style.height = 'auto'; // sinon la photo prend toute la case et cache les boutons
-  item.style.alignSelf = 'start';
-  item.appendChild(boutonPhoto('📍 Placer sur la carte', () => {
-    photoAPlacer = { cle, src };
-    document.getElementById('map').scrollIntoView({ behavior: 'smooth', block: 'center' });
-    alert('Touchez la carte à l’endroit de la photo.');
-  }));
-  item.appendChild(boutonPhoto('Retirer de la carte', () => enregistrerPosition(cle, null, src)));
-  item.appendChild(boutonPhoto('⬇️ positions.json', () => {
-    if (!posLues) { alert('Le fichier des positions n’a pas pu être lu. Rechargez la page.'); return; }
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(posToutes(), null, 2)], { type: 'application/json' }));
-    a.download = 'positions.json';
-    a.click();
-  }));
-}
+document.getElementById('photo-carte-fichier').addEventListener('change', (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  apercus[f.name] = URL.createObjectURL(f);
+  photoAPlacer = f.name;
+  document.getElementById('photo-carte-info').textContent = 'Touchez la carte pour placer « ' + f.name + ' ».';
+  e.target.value = '';
+});
+document.getElementById('photo-carte-telecharger').addEventListener('click', () => {
+  if (!posLues) { alert('Le fichier des positions n’a pas pu être lu. Rechargez la page.'); return; }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(posToutes(), null, 2)], { type: 'application/json' }));
+  a.download = 'positions.json';
+  a.click();
+});
 
 function showTracePhotos(traceId) {
-  Object.values(photoMarkers).forEach(m => m.remove());
-  photoMarkers = {}; photoAPlacer = null;
   const box = document.getElementById('tp-box'), grid = document.getElementById('tp-grid');
   box.style.display = 'none';
   grid.innerHTML = '';
@@ -8439,9 +8461,6 @@ function showTracePhotos(traceId) {
       item.appendChild(img);
       grid.appendChild(item);
       box.style.display = 'block';
-      const cle = traceId + '-' + n, src = img.dataset.full;
-      outilsAdminPhoto(item, cle, src);
-      posPrete.then(() => { if (traceId === currentTraceId) afficherPhotoSurCarte(cle, src); });
     };
     img.src = img.dataset.full = 'photos/' + encodeURIComponent(traceId) + '-' + n + '.jpg';
   });
