@@ -8725,17 +8725,17 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
         var h = Math.round((t - Date.parse(avant.date_obs)) / 3600000);
         tendance = Math.abs(cm) < 2 ? ' · stable' : (cm > 0 ? ' · ↗ +' : ' · ↘ ') + cm + ' cm en ' + h + ' h';
       }
-      box.textContent = '🌊 Vire : ' + (last.resultat_obs/1000).toFixed(2).replace('.',',') + ' m' + tendance;
+      box.textContent = '🌊 La Vire : ' + (last.resultat_obs/1000).toFixed(2).replace('.',',') + ' m' + tendance;
       box.hidden = Date.now() - t >= 6*3600*1000; /* relevé trop ancien : ligne masquée */
       /* Seuil maison (non officiel) : inondé à partir de SEUIL_MM, relevé de moins de 6 h */
       var SEUIL_MM = 1500;
       var inonde = last.resultat_obs >= SEUIL_MM && Date.now() - t < 6*3600*1000;
-      if(inonde) box.insertBefore(document.createTextNode('🔴 Vire en crue : risque de chemins inondés ! '), box.firstChild);
+      if(inonde) box.insertBefore(document.createTextNode('🔴 La Vire en crue : risque de chemins inondés ! '), box.firstChild);
       box.style.background = inonde ? '#ff6b6b' : 'transparent';
       box.style.color = inonde ? '#111' : 'var(--text)';
       box.style.padding = inonde ? '8px 14px' : '0';
       box.style.borderRadius = '8px';
-      window.vttAlertes = window.vttAlertes || {}; window.vttAlertes.vire = inonde ? { title: '🔴 Vire en crue', body: 'risque de chemins inondés (' + (last.resultat_obs/1000).toFixed(2).replace('.',',') + ' m)' } : null; window.dispatchEvent(new Event('vtt-alertes'));
+      window.vttAlertes = window.vttAlertes || {}; window.vttAlertes.vire = inonde ? { title: '🔴 La Vire en crue', body: 'risque de chemins inondés (' + (last.resultat_obs/1000).toFixed(2).replace('.',',') + ' m)' } : null; window.dispatchEvent(new Event('vtt-alertes'));
     }).catch(function(e){ console.warn('Niveau de la Vire indisponible', e); });
   }
   charger(); setInterval(charger, 15*60*1000);
