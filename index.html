@@ -1830,9 +1830,9 @@ document.getElementById('admin-export-btn').addEventListener('click', async () =
 /* ---------- FIL D'ACTIVITÉ (admin) ----------
    Les événements (inscriptions, validations, notes, remarques, propositions) sont recalculés à partir des
    données en cours, puis enregistrés un par un dans la collection Firestore « activite » (id stable = pas de doublon).
-   Les 200 plus récents sont conservés : un événement reste dans le fil même si la personne est supprimée ensuite.
+   Les 10 plus récents sont conservés : un événement reste dans le fil même si la personne est supprimée ensuite.
    Règle Firestore à ajouter : match /activite/{id} { allow read, write: if <admin>; } (comme « news »). */
-const FEED_MAX = 30;
+const FEED_MAX = 10;
 let storedFeed = {};
 let storedFeedLoaded = false;
 let unsubFeed = null;
@@ -1924,13 +1924,14 @@ function renderAdminFeed() {
 
   // 3) enregistrement des nouveaux événements, suppression de ceux au-delà de FEED_MAX
   if (storedFeedLoaded && !feedError) {
+    const avant = storedFeed; // copie : les écritures ci-dessous rafraîchissent aussitôt storedFeed
     shown.forEach(it => {
       if (storedFeed[it.key] || feedWritten.has(it.key)) return;
       feedWritten.add(it.key);
       setDoc(doc(db, 'activite', it.key), { sec: it.sec, icon: it.icon, html: it.html }).catch((e) => { feedWritten.delete(it.key); feedError = e.code || e.message || 'erreur'; });
     });
     items.slice(FEED_MAX).forEach(it => {
-      if (!storedFeed[it.key] || feedDeleted.has(it.key)) return;
+      if (!avant[it.key] || feedDeleted.has(it.key)) return;
       feedDeleted.add(it.key);
       deleteDoc(doc(db, 'activite', it.key)).catch(() => { feedDeleted.delete(it.key); });
     });
@@ -8557,6 +8558,9 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
 <style>
 #vigilance-banner{margin-bottom:12px;border-radius:8px;padding:8px 14px;text-align:center;font-size:14px;line-height:1.5;}
 #vigilance-banner a{color:inherit;text-decoration:underline;}
+#vigilance-banner.cases{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:0;}
+#vigilance-banner.cases[hidden]{display:none;}
+.vigi-case{border-radius:8px;padding:6px 12px;color:#111;}
 </style>
 <script>
 /* Vigilance Météo-France (Manche), MeteoAlarm via un Worker Cloudflare */
@@ -8565,6 +8569,7 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
   var COULEURS = {2:['jaune','#ffe14d','🟡'], 3:['orange','#ff9f2e','🟠'], 4:['rouge','#ff6b6b','🔴']};
   function indispo(){
     var box = document.getElementById('vigilance-banner');
+    box.className = '';
     box.textContent = 'Vigilance météo indisponible ou pas à jour — ';
     var a = document.createElement('a'); a.href = 'https://vigilance.meteofrance.fr/fr/manche'; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'voir sur Météo-France';
     box.appendChild(a); box.style.color = '#fff'; box.style.background = '#55575f'; box.hidden = false;
@@ -8585,8 +8590,18 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
         var quand = par[n].t <= now ? '' : ' (à partir du ' + new Date(par[n].t).toLocaleString('fr-FR',{weekday:'long',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Paris'}) + ')';
         return (par[n].c < max ? COULEURS[par[n].c][2] + ' ' : '') + n + quand;
       }).join(' · ');
-      box.textContent = COULEURS[max][2] + ' Vigilance météo : ' + txt;
-      box.style.color = '#111'; box.style.background = COULEURS[max][1]; box.hidden = false;
+      box.textContent = '';
+      box.className = 'cases';
+      box.style.color = ''; box.style.background = '';
+      Object.keys(par).sort(function(a,b){ return par[b].c - par[a].c; }).forEach(function(n){
+        var quand = par[n].t <= now ? '' : ' (à partir du ' + new Date(par[n].t).toLocaleString('fr-FR',{weekday:'long',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Paris'}) + ')';
+        var c = document.createElement('div');
+        c.className = 'vigi-case';
+        c.style.background = COULEURS[par[n].c][1];
+        c.textContent = COULEURS[par[n].c][2] + ' ' + n + quand;
+        box.appendChild(c);
+      });
+      box.hidden = false;
       window.vttAlertes = window.vttAlertes || {}; window.vttAlertes.meteo = { title: COULEURS[max][2] + ' Vigilance météo', body: txt, color: COULEURS[max][1] }; window.dispatchEvent(new Event('vtt-alertes'));
     }).catch(function(e){ console.warn('Vigilance indisponible', e); indispo(); });
   }
