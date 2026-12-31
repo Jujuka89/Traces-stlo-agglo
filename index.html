@@ -8364,7 +8364,7 @@ function posToutes() {
 function marqueurPhoto(nom, pos) {
   const src = escHtml(apercus[nom] || 'photos/' + encodeURIComponent(nom));
   const icon = L.divIcon({ className: '', iconSize: [44, 44], iconAnchor: [22, 22],
-    html: '<img src="' + src + '" alt="" style="width:44px; height:44px; object-fit:cover; border:2px solid #fff; border-radius:50%; box-shadow:0 1px 5px rgba(0,0,0,.4);">' });
+    html: '<img class="map-photo" src="' + src + '" alt="" style="width:44px; height:44px; object-fit:cover; border:2px solid #fff; border-radius:50%; box-shadow:0 1px 5px rgba(0,0,0,.4);">' });
   return L.marker(pos, { icon }).bindPopup('<img src="' + src + '" alt="" style="width:200px; display:block;">');
 }
 
