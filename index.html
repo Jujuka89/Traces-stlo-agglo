@@ -2891,6 +2891,15 @@ setInterval(renderTodayGains, 60000); // remise à zéro à minuit
 /* Lecture unique de toutes les validations, partagée par le classement, la galerie et les compteurs */
 const valAbonnes = new Set();
 let valStop = null, valDernier = null;
+let mesValidations = null, valRefusee = false; // mes parcours validés (null : pas encore reçus)
+function majMesValidations(snap) {
+  if (!currentUser || (mesValidations === null && snap.metadata.fromCache)) return;
+  const miens = new Set();
+  snap.forEach(d => { if (d.id === currentUser.uid) miens.add(d.ref.parent.parent.id); });
+  if (mesValidations && miens.size === mesValidations.size && [...miens].every(id => mesValidations.has(id))) return;
+  mesValidations = miens;
+  refreshHomeColors();
+}
 function ecouterValidations(suivant, erreur, avecMeta) {
   const a = { suivant, erreur, avecMeta, vu: false };
   valAbonnes.add(a);
@@ -2902,11 +2911,14 @@ function ecouterValidations(suivant, erreur, avecMeta) {
   if (!valStop) {
     valStop = onSnapshot(collectionGroup(db, 'validations'), { includeMetadataChanges: true }, (snap) => {
       valDernier = snap;
+      majMesValidations(snap);
       [...valAbonnes].forEach(x => envoyer(x, snap));
     }, (e) => {
       const liste = [...valAbonnes];
       arreterValidations();
+      valRefusee = true;
       liste.forEach(x => x.erreur(e));
+      refreshHomeColors();
     });
   } else if (valDernier) {
     queueMicrotask(() => { if (valDernier && !a.vu) envoyer(a, valDernier); });
@@ -2916,6 +2928,7 @@ function ecouterValidations(suivant, erreur, avecMeta) {
 function arreterValidations() {
   if (valStop) valStop();
   valStop = null; valDernier = null; valAbonnes.clear();
+  mesValidations = null; valRefusee = false;
 }
 
 function watchLeaderboard() {
@@ -5231,16 +5244,17 @@ function watchAllRatings() {
 
 async function refreshHomeColors() {
   if (!currentUser) return;
+  if (!mesValidations && !valRefusee) return; // la carte sera colorée dès réception de la liste
   for (const t of TRACE_LIST) {
     if (!t._polygon || (t._preview && !(t._paused && isTraceUnlocked(t.id)))) continue; // tracé verrouillé ou simple aperçu : pas de couleur de validation
     try {
-      const snap = await getDoc(doc(db, 'traces', t.id, 'validations', currentUser.uid));
-      if (t._preview && !snap.exists()) continue; // en pause et pas faite : reste grise
-      t._polygon.setStyle(snap.exists()
+      const fait = mesValidations ? mesValidations.has(t.id) : (await getDoc(doc(db, 'traces', t.id, 'validations', currentUser.uid))).exists(); // lecture directe seulement en secours
+      if (t._preview && !fait) continue; // en pause et pas faite : reste grise
+      t._polygon.setStyle(fait
         ? { color: '#3DDC84', fillColor: '#3DDC84', fillOpacity: 0.4, dashArray: null }
         : { color: '#FF5A1F', fillColor: '#FF5A1F', fillOpacity: 0.22 });
-      t._done = snap.exists();
-      if (snap.exists()) t._polygon.bringToFront(); // validé : au-dessus des tracés non validés
+      t._done = fait;
+      if (fait) t._polygon.bringToFront(); // validé : au-dessus des tracés non validés
     } catch (e) { /* reste en rouge si la lecture échoue */ }
   }
   if (IS_MOBILE_MAP && homeMap && TRACE_LIST.some(t => t._done)) fitHomeView(); // mobile : recentre sur les tracés effectués
