@@ -7812,6 +7812,22 @@ let photoDataUrl = null;
 let gpxVerified = false;
 let lastGpxDurationSeconds = null;
 
+function resetValidationForm() {
+  photoDataUrl = null;
+  gpxVerified = false;
+  lastGpxDurationSeconds = null;
+  isValidatedForCurrentTrace = false;
+  limitePreuve = null;
+  showProofState(false, false);
+  validateBtn.textContent = "J'ai validé mon parcours ✓";
+  validateBtn.disabled = true;
+  document.getElementById('gpx-input').value = '';
+  document.getElementById('gpx-check-msg').textContent = '';
+  const hc = document.getElementById('honor-check'); if (hc) hc.checked = false;
+}
+
+document.getElementById('honor-check').addEventListener('change', () => updateValidateButtonState());
+
 function showHonorBox(show) { const b = document.getElementById('honor-box'); if (b) b.style.display = show ? 'flex' : 'none'; }
 
 function updateValidateButtonState() {
