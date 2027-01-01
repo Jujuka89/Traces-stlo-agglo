@@ -264,6 +264,10 @@
   .rond-conseille .trace-card-photo { margin: 0; }
   .rond-conseille.photo-etoiles .trace-card-photo { border-color: #ffd43b; box-shadow: 0 0 8px 2px rgba(255,200,40,.9); }
   .rond-conseille:not(.photo-etoiles) .cb-star { display: none; }
+  /* Téléphone : rectangle du parcours conseillé plus haut */
+  @media (max-width: 899px) {
+    #trace-list .trace-card { padding-top: 26px; padding-bottom: 26px; }
+  }
   /* PC uniquement (souris, écran large) : cases un peu plus hautes dans la liste des parcours */
   @media (min-width: 900px) and (hover: hover) and (pointer: fine) {
     #parcours-list .trace-card { padding-top: 17px; padding-bottom: 17px; }
