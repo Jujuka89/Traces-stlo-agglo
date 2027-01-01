@@ -1131,6 +1131,7 @@
       <div id="sig-msg" style="font-size:13px; color:var(--text-dim); margin-top:6px;"></div>
       <input type="file" id="photo-fiche-fichier" accept="image/*" style="display:none;">
       <input type="text" id="photo-titre" maxlength="60" placeholder="Titre de la photo (facultatif)" autocomplete="off" style="display:none; box-sizing:border-box; width:100%; margin-top:8px; padding:9px 10px; border-radius:10px; border:1px solid var(--line); background:var(--surface-2); color:var(--text); font-size:16px;">
+      <input type="text" id="photo-auteur" maxlength="60" placeholder="© Auteur de la photo (vide = votre nom)" autocomplete="off" style="display:none; box-sizing:border-box; width:100%; margin-top:8px; padding:9px 10px; border-radius:10px; border:1px solid var(--line); background:var(--surface-2); color:var(--text); font-size:16px;">
       <label id="photo-brillant-ligne" style="display:none; margin-top:8px; font-size:13px; color:var(--text); cursor:pointer;"><input type="checkbox" id="photo-brillant"> ✨ Contour brillant</label>
       <div id="photo-fiche-msg" style="font-size:13px; color:var(--text-dim); margin-top:6px;"></div>
     </div>
@@ -4641,6 +4642,7 @@ function photoReset(msg) {
   photoBlob = null;
   sigEl('photo-brillant-ligne').style.display = 'none';
   sigEl('photo-titre').style.display = 'none';
+  sigEl('photo-auteur').style.display = 'none';
   sigEl('photo-open').textContent = '📷 Photo';
   sigEl('photo-fiche-msg').textContent = msg || '';
 }
@@ -4667,6 +4669,8 @@ sigEl('photo-fiche-fichier').addEventListener('change', async (e) => {
     sigEl('photo-brillant').checked = false;
     sigEl('photo-titre').value = '';
     sigEl('photo-titre').style.display = 'block';
+    sigEl('photo-auteur').value = '';
+    sigEl('photo-auteur').style.display = isAdmin() ? 'block' : 'none';
     sigEl('photo-brillant-ligne').style.display = isAdmin() ? 'block' : 'none';
     sigEl('photo-open').textContent = 'Annuler';
     sigEl('photo-fiche-msg').textContent = '👉 Ajoutez un titre si vous voulez, puis touchez sur la carte l\'endroit de la photo.';
@@ -4683,6 +4687,7 @@ async function photoMapClick(e) {
   f.append('photo', photoBlob, 'photo.jpg'); f.append('trace', currentTraceId); f.append('lat', lat); f.append('lon', lon);
   if (isAdmin() && sigEl('photo-brillant').checked) f.append('brillant', '1');
   f.append('titre', sigEl('photo-titre').value.trim());
+  if (isAdmin()) f.append('auteur', sigEl('photo-auteur').value.trim());
   photoReset('Envoi…');
   try {
     const d = await photoApi('/photos', { method: 'POST', body: f });
