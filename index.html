@@ -1135,6 +1135,7 @@
       <input type="text" id="photo-titre" maxlength="60" placeholder="Titre de la photo (facultatif)" autocomplete="off" style="display:none; box-sizing:border-box; width:100%; margin-top:8px; padding:9px 10px; border-radius:10px; border:1px solid var(--line); background:var(--surface-2); color:var(--text); font-size:16px;">
       <input type="text" id="photo-auteur" maxlength="60" placeholder="© Auteur de la photo (vide = votre nom)" autocomplete="off" style="display:none; box-sizing:border-box; width:100%; margin-top:8px; padding:9px 10px; border-radius:10px; border:1px solid var(--line); background:var(--surface-2); color:var(--text); font-size:16px;">
       <label id="photo-brillant-ligne" style="display:none; margin-top:8px; font-size:13px; color:var(--text); cursor:pointer;"><input type="checkbox" id="photo-brillant"> ✨ Contour brillant</label>
+      <label id="photo-principale-ligne" style="display:none; margin:8px 0 0 14px; font-size:13px; color:var(--text); cursor:pointer;"><input type="checkbox" id="photo-principale"> 📌 Photo principale</label>
       <div id="photo-fiche-msg" style="font-size:13px; color:var(--text-dim); margin-top:6px;"></div>
     </div>
 
@@ -4643,6 +4644,7 @@ async function photoApi(chemin, options = {}) {
 function photoReset(msg) {
   photoBlob = null;
   sigEl('photo-brillant-ligne').style.display = 'none';
+  sigEl('photo-principale-ligne').style.display = 'none';
   sigEl('photo-titre').style.display = 'none';
   sigEl('photo-auteur').style.display = 'none';
   sigEl('photo-open').textContent = '📷 Photo';
@@ -4673,7 +4675,9 @@ sigEl('photo-fiche-fichier').addEventListener('change', async (e) => {
     sigEl('photo-titre').style.display = 'block';
     sigEl('photo-auteur').value = '';
     sigEl('photo-auteur').style.display = isAdmin() ? 'block' : 'none';
-    sigEl('photo-brillant-ligne').style.display = isAdmin() ? 'block' : 'none';
+    sigEl('photo-brillant-ligne').style.display = isAdmin() ? 'inline-block' : 'none';
+    sigEl('photo-principale').checked = false;
+    sigEl('photo-principale-ligne').style.display = isAdmin() ? 'inline-block' : 'none';
     sigEl('photo-open').textContent = 'Annuler';
     sigEl('photo-fiche-msg').textContent = '👉 Ajoutez un titre si vous voulez, puis touchez sur la carte l\'endroit de la photo.';
   } catch (err) { photoReset('Photo illisible.'); }
@@ -4687,6 +4691,7 @@ async function photoMapClick(e) {
   const f = new FormData();
   f.append('photo', photoBlob, 'photo.jpg'); f.append('trace', currentTraceId); f.append('lat', lat); f.append('lon', lon);
   if (isAdmin() && sigEl('photo-brillant').checked) f.append('brillant', '1');
+  if (isAdmin() && sigEl('photo-principale').checked) f.append('principale', '1');
   f.append('titre', sigEl('photo-titre').value.trim());
   if (isAdmin()) f.append('auteur', sigEl('photo-auteur').value.trim());
   photoReset('Envoi…');
@@ -5376,12 +5381,14 @@ function renderParcoursRanking() {
 }
 
 /* Rond photo sur chaque case de la liste des parcours : une photo située sur le tracé.
-   Priorité : photo « brillante », puis photo de l'organisation, puis la plus récente d'un participant. */
+   Priorité : photo « principale » choisie par l'admin, puis photo « brillante », puis photo de l'organisation, puis la plus récente d'un participant. */
 let photosListeDemandee = false;
 function photoDuParcours(id) {
   const coords = (TRACES[id] && TRACES[id].coords) || [];
   const proche = (lat, lon, max) => coords.some(c => haversineMeters(lat, lon, c[0], c[1]) <= max);
   const desParticipants = photosListe.filter(p => p.ok && (p.trace === id || proche(p.lat, p.lon, PHOTO_PROCHE_M)));
+  const principale = photosListe.find(p => p.ok && p.principale && p.trace === id);
+  if (principale) return URL_PHOTOS + '/img/' + principale.id;
   const brillante = desParticipants.find(p => p.brillant);
   if (brillante) return URL_PHOTOS + '/img/' + brillante.id;
   const site = Object.entries(posToutes()).find(([, p]) => proche(p[0], p[1], LIEU_NEAR_TRACE_M));
