@@ -6253,13 +6253,13 @@ function openStartTraceModal() {
   document.getElementById('start-trace-confirm').disabled = true;
   document.getElementById('start-trace-confirm').textContent = 'Continuer';
 
-  TRACE_LIST.filter(t => !isPaused(t.id)).forEach(t => {
+  TRACE_LIST.forEach(t => {
     const card = document.createElement('div');
     card.className = 'trace-card is-pending';
     card.style.marginBottom = '8px';
     card.innerHTML =
       '<div class="trace-card-info">' +
-        '<span class="trace-card-name">' + t.name + '</span>' +
+        '<span class="trace-card-name">' + t.name + (isPaused(t.id) ? ' <span style="font-size:11px; font-weight:600; color:var(--accent);">⏸ En pause</span>' : '') + '</span>' +
         '<span class="trace-card-meta">' + (t.subtitle || '') + '</span>' +
       '</div>' +
       '<div class="trace-card-dist">' + t.distance_km + ' km</div>';
