@@ -4692,7 +4692,9 @@ function afficherPhotos() {
   const coords = TRACES[currentTraceId] && TRACES[currentTraceId].coords;
   if (!coords) return;
   const cum = navBuildCum(coords);
-  photosListe.filter(p => p.trace === currentTraceId || navLocate(coords, cum, p.lat, p.lon, 0, coords.length - 2).d <= SIG_SHARED_M).forEach(p => {
+  photosListe.filter(p => p.trace === currentTraceId || navLocate(coords, cum, p.lat, p.lon, 0, coords.length - 2).d <= SIG_SHARED_M).forEach(p => photoMarques.push(marqueurParticipant(p).addTo(map)));
+}
+function marqueurParticipant(p) {
     const src = URL_PHOTOS + '/img/' + p.id;
     const box = document.createElement('div');
     box.innerHTML = '<a href="' + src + '" target="_blank" rel="noopener"><img data-src="' + src + '" alt="Photo" style="width:200px; display:block; border-radius:8px;"></a>' +
@@ -4712,16 +4714,27 @@ function afficherPhotos() {
     const etoiles = p.brillant ? '<span class="cb-star cb-s1">✦</span><span class="cb-star cb-s2">✦</span><span class="cb-star cb-s3">✦</span>' : '';
     const icon = L.divIcon({ className: '', iconSize: [44, 44], iconAnchor: [22, 22],
       html: '<div class="map-photo coeur-bleu photo-etoiles" style="width:44px; height:44px;' + (p.ok ? '' : ' opacity:0.55;') + '"><img src="' + src + '" alt="" style="display:block; box-sizing:border-box; width:44px; height:44px; object-fit:cover; border-radius:50%; ' + contour + '">' + etoiles + '</div>' });
-    photoMarques.push(L.marker([p.lat, p.lon], { icon, zIndexOffset: 700 }).addTo(map).bindPopup(box, { minWidth: 200 })
+    return L.marker([p.lat, p.lon], { icon, zIndexOffset: 700 }).bindPopup(box, { minWidth: 200 })
       // l'image n'est téléchargée que lorsqu'on ouvre le repère
-      .on('popupopen', ev => { const im = box.querySelector('img'); if (!im.src) { im.onload = () => ev.popup.update(); im.src = im.dataset.src; } }));
-  });
+      .on('popupopen', ev => { const im = box.querySelector('img'); if (!im.src) { im.onload = () => ev.popup.update(); im.src = im.dataset.src; } });
+}
+// Carte « Lieux favoris, parkings et toilettes » de l'admin : toutes les photos des participants
+let photosAdminCouche = null, photosAdminVues = false;
+function afficherPhotosAdmin() {
+  if (!adminLieuxMap || !isAdmin()) return;
+  if (!photosAdminCouche) photosAdminCouche = L.layerGroup().addTo(adminLieuxMap);
+  photosAdminCouche.clearLayers();
+  photosListe.forEach(p => marqueurParticipant(p).addTo(photosAdminCouche));
 }
 async function chargerPhotos() {
-  try { photosListe = await photoApi('/photos'); if (map) afficherPhotos(); } catch (e) { /* carte sans photos */ }
+  try { photosListe = await photoApi('/photos'); if (map) afficherPhotos(); afficherPhotosAdmin(); } catch (e) { /* carte sans photos */ }
 }
 setInterval(() => {
   if (!URL_PHOTOS) return;
+  // à chaque ouverture de la page admin : liste rechargée (nouvelles photos à valider)
+  const surAdmin = !!(isAdmin() && adminLieuxMap && adminView.style.display === 'block');
+  if (surAdmin && !photosAdminVues) chargerPhotos();
+  photosAdminVues = surAdmin;
   sigEl('photo-open').style.display = ''; // la rangée (sig-box) gère déjà quand l'afficher
   if (photoBlob && photoTrace !== currentTraceId) photoReset();
   const cle = currentTraceId + '|' + (currentUser ? currentUser.uid : '');
