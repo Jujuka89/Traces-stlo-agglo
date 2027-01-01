@@ -1073,11 +1073,6 @@
       </div>
       <button type="button" class="btn btn-outline" id="admin-wc-import" style="width:auto; padding:8px 12px; margin:0 0 8px;">🚻 Importer les toilettes publiques (OpenStreetMap)</button>
       <button type="button" class="btn btn-outline" id="admin-eau-import" style="width:auto; padding:8px 12px; margin:0 0 8px;">💧 Importer les points d’eau potable (OpenStreetMap)</button>
-      <div style="margin-bottom:8px; font-size:13px;">
-        <label>📷 Placer une photo : <input type="file" id="photo-carte-fichier" accept="image/*"></label>
-        <button type="button" id="photo-carte-telecharger">⬇️ positions.json</button>
-        <div id="photo-carte-info"></div>
-      </div>
       <div id="admin-lieux-map" style="width:100%; height:420px; border-radius:10px; overflow:hidden;"></div>
       <div class="msg" id="admin-lieux-msg" style="margin-top:8px;"></div>
       <div id="admin-lieux-list" style="margin-top:6px;"></div>
@@ -4329,12 +4324,6 @@ function renderAdminLieux() {
     adminLieuxTraces = L.layerGroup().addTo(adminLieuxMap);
     adminLieuxLayer = L.layerGroup().addTo(adminLieuxMap);
     adminLieuxMap.on('click', (ev) => {
-      if (photoAPlacer) {
-        enregistrerPosition('photo-' + Date.now(), [+ev.latlng.lat.toFixed(6), +ev.latlng.lng.toFixed(6), photoAPlacer]);
-        photoAPlacer = null;
-        document.getElementById('photo-carte-info').textContent = 'Photo placée.';
-        return;
-      }
       const type = selType.value || 'autre';
       const nomEl = document.getElementById('admin-lieu-nom'), textEl = document.getElementById('admin-lieu-text');
       const nom = (nomEl.value || '').trim() || (LIEU_LABELS[type] || 'Lieu');
@@ -8459,16 +8448,13 @@ const LIEUX_GOOGLE = {
 
 /* ---------- PHOTOS PLACÉES SUR LA CARTE (photos/positions.json, sans Firebase) ----------
    Placées depuis la page admin ; visibles sur tout parcours passant à côté. */
-const POS_KEY = 'photos_carte_brouillon';
-let posSite = {}, posBrouillon = {}, posLues = false, photoAPlacer = null, photoMarkers = [], photosAdmin = null;
-const apercus = {}; // aperçu des photos choisies, avant leur envoi sur GitHub
-try { posBrouillon = JSON.parse(localStorage.getItem(POS_KEY)) || {}; } catch (e) {}
+let posSite = {}, photoMarkers = [], photosAdmin = null;
 const posPrete = fetch('photos/positions.json', { cache: 'no-store' })
-  .then(r => { if (r.status === 404) return {}; if (!r.ok) throw new Error(r.status); return r.json(); })
-  .then(j => { posSite = j; posLues = true; })
+  .then(r => r.ok ? r.json() : {})
+  .then(j => { posSite = j; })
   .catch(() => {});
 function posToutes() {
-  const p = Object.assign({}, posSite, posBrouillon);
+  const p = Object.assign({}, posSite);
   Object.keys(p).forEach(k => { if (!p[k]) delete p[k]; });
   return p;
 }
@@ -8495,71 +8481,15 @@ function renderPhotosCarte(trace) {
   });
 }
 
-// Page admin
-function enregistrerPosition(nom, pos) {
-  posBrouillon[nom] = pos;
-  try { localStorage.setItem(POS_KEY, JSON.stringify(posBrouillon)); }
-  catch (e) { alert('Mémoire du navigateur pleine : téléchargez positions.json avant de quitter la page.'); }
-  renderPhotosAdmin();
-}
+// Page admin : anciennes photos affichées sans modification
 function renderPhotosAdmin() {
   if (!adminLieuxMap) return;
   if (!photosAdmin) photosAdmin = L.layerGroup().addTo(adminLieuxMap);
   posPrete.then(() => {
     photosAdmin.clearLayers();
-    Object.entries(posToutes()).forEach(([nom, p]) => {
-      const m = marqueurPhoto(nom, p).addTo(photosAdmin);
-      const boite = document.createElement('div');
-      boite.innerHTML = m.getPopup().getContent() + (p[2] ? '' : '<div>' + escHtml(nom) + '</div>');
-      const champ = (el, indication, valeur, max) => {
-        el.placeholder = indication; el.value = valeur || ''; el.maxLength = max;
-        el.style.cssText = 'display:block; box-sizing:border-box; width:200px; margin:6px 0;';
-        boite.appendChild(el);
-        return el;
-      };
-      const titre = champ(document.createElement('input'), 'Titre', p[3], 80);
-      const legende = champ(document.createElement('textarea'), 'Légende', p[4], 300);
-      const ok = document.createElement('button');
-      ok.type = 'button'; ok.textContent = 'Enregistrer'; ok.style.marginRight = '6px';
-      ok.onclick = () => enregistrerPosition(nom, [p[0], p[1], p[2] || '', titre.value.trim(), legende.value.trim()]);
-      boite.appendChild(ok);
-      const b = document.createElement('button');
-      b.type = 'button'; b.textContent = 'Retirer de la carte';
-      b.onclick = () => enregistrerPosition(nom, null);
-      boite.appendChild(b);
-      m.bindPopup(boite);
-    });
+    Object.entries(posToutes()).forEach(([nom, p]) => marqueurPhoto(nom, p).addTo(photosAdmin));
   });
 }
-document.getElementById('photo-carte-fichier').addEventListener('change', async (e) => {
-  const f = e.target.files[0];
-  e.target.value = '';
-  if (!f) return;
-  const info = document.getElementById('photo-carte-info');
-  photoAPlacer = null;
-  const url = URL.createObjectURL(f);
-  try {
-    const img = new Image();
-    img.src = url;
-    await img.decode();
-    const k = Math.min(1, 600 / Math.max(img.width, img.height));
-    const c = document.createElement('canvas');
-    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    photoAPlacer = c.toDataURL('image/jpeg', 0.7);
-    info.textContent = 'Photo prête. Touchez la carte pour la placer.';
-  } catch (err) {
-    info.textContent = 'Image illisible. Essayez une photo JPG ou PNG.';
-  }
-  URL.revokeObjectURL(url);
-});
-document.getElementById('photo-carte-telecharger').addEventListener('click', () => {
-  if (!posLues) { alert('Le fichier des positions n’a pas pu être lu. Rechargez la page.'); return; }
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(posToutes(), null, 2)], { type: 'application/json' }));
-  a.download = 'positions.json';
-  a.click();
-});
 
 function showTracePhotos(traceId) {
   const box = document.getElementById('tp-box'), grid = document.getElementById('tp-grid');
