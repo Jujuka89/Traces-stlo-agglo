@@ -4687,7 +4687,7 @@ function marqueurParticipant(p) {
     const src = URL_PHOTOS + '/img/' + p.id;
     const box = document.createElement('div');
     box.innerHTML = '<a href="' + src + '" target="_blank" rel="noopener"><img data-src="' + src + '" alt="Photo" style="width:200px; display:block; border-radius:8px;"></a>' +
-      '<div style="margin-top:4px;">' + escHtml(p.nom) + (p.ok ? '' : ' · ⏳ en attente') + '</div>';
+      '<div style="margin-top:4px;">© ' + escHtml(p.nom) + (p.ok ? '' : ' · ⏳ en attente') + '</div>';
     const bouton = (texte, action) => {
       const b = document.createElement('button');
       b.type = 'button'; b.textContent = texte; b.style.cssText = 'margin:6px 6px 0 0; cursor:pointer;';
