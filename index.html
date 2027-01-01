@@ -4760,6 +4760,22 @@ function marqueurParticipant(p) {
       });
       box.appendChild(b);
     };
+    // admin : coches rapides « contour brillant » et « photo principale » sur une photo déjà en ligne
+    const coche = (texte, champ) => {
+      const l = document.createElement('label');
+      l.style.cssText = 'display:block; margin-top:6px; cursor:pointer;';
+      const c = document.createElement('input');
+      c.type = 'checkbox'; c.checked = !!p[champ];
+      c.addEventListener('change', async () => {
+        c.disabled = true;
+        try { await photoApi('/options?id=' + p.id + '&' + champ + '=' + (c.checked ? 1 : 0), { method: 'POST' }); await chargerPhotos(); }
+        catch (err) { c.checked = !c.checked; alert('Échec : ' + err.message); }
+        c.disabled = false;
+      });
+      l.append(c, ' ' + texte);
+      box.appendChild(l);
+    };
+    if (isAdmin()) { coche('✨ Contour brillant', 'brillant'); coche('📌 Photo principale', 'principale'); }
     if (isAdmin() && !p.ok) bouton('✅ Valider', () => photoApi('/valider?id=' + p.id, { method: 'POST' }));
     if (isAdmin() || p.mienne) bouton('🗑 Supprimer', async () => { if (confirm('Supprimer cette photo ?')) await photoApi('/photos?id=' + p.id, { method: 'DELETE' }); });
     // contour normal (blanc), ou brillant (doré avec étoiles) si l'admin l'a choisi
