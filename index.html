@@ -4692,7 +4692,7 @@ function afficherPhotos() {
   photosListe.filter(p => p.trace === currentTraceId || navLocate(coords, cum, p.lat, p.lon, 0, coords.length - 2).d <= SIG_SHARED_M).forEach(p => {
     const src = URL_PHOTOS + '/img/' + p.id;
     const box = document.createElement('div');
-    box.innerHTML = '<a href="' + src + '" target="_blank" rel="noopener"><img src="' + src + '" alt="Photo" style="width:200px; display:block; border-radius:8px;"></a>' +
+    box.innerHTML = '<a href="' + src + '" target="_blank" rel="noopener"><img data-src="' + src + '" alt="Photo" style="width:200px; display:block; border-radius:8px;"></a>' +
       '<div style="margin-top:4px;">' + escHtml(p.nom) + (p.ok ? '' : ' · ⏳ en attente') + '</div>';
     const bouton = (texte, action) => {
       const b = document.createElement('button');
@@ -4705,7 +4705,9 @@ function afficherPhotos() {
     if (isAdmin() && !p.ok) bouton('✅ Valider', () => photoApi('/valider?id=' + p.id, { method: 'POST' }));
     if (isAdmin() || p.mienne) bouton('🗑 Supprimer', async () => { if (confirm('Supprimer cette photo ?')) await photoApi('/photos?id=' + p.id, { method: 'DELETE' }); });
     const icon = L.divIcon({ className: '', html: '<div class="start-marker-inner poi-icon" style="font-size:16px; width:28px; height:28px;' + (p.ok ? '' : ' opacity:0.55;') + '">📷</div>', iconSize: [28, 28], iconAnchor: [14, 14] });
-    photoMarques.push(L.marker([p.lat, p.lon], { icon, zIndexOffset: 700 }).addTo(map).bindPopup(box, { minWidth: 200 }));
+    photoMarques.push(L.marker([p.lat, p.lon], { icon, zIndexOffset: 700 }).addTo(map).bindPopup(box, { minWidth: 200 })
+      // l'image n'est téléchargée que lorsqu'on ouvre le repère
+      .on('popupopen', ev => { const im = box.querySelector('img'); if (!im.src) { im.onload = () => ev.popup.update(); im.src = im.dataset.src; } }));
   });
 }
 async function chargerPhotos() {
