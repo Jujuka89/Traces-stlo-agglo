@@ -1064,13 +1064,14 @@
     <div class="page-sub" style="margin-bottom:12px;">Liste complète des parcours. « Mettre en pause » garde le parcours visible mais désactive la navigation et la validation, et le retire des parcours conseillés et des parcours de départ proposés. Le nombre de ⚠️ et 💩 signalés vous aide à repérer un souci.</div>
     <details class="admin-fold"><summary>Afficher la liste des parcours</summary><div id="admin-traces"></div></details>
     <div class="section-title" style="margin-top:32px;">💛 Lieux favoris, 🅿️ parkings et 🚻 toilettes <span id="admin-lieux-count"></span></div>
-    <div class="page-sub" style="margin-bottom:12px;">Choisissez le type, le nom et l'indication, puis touchez la carte pour placer le lieu (vous pouvez ensuite le faire glisser). Il apparaît automatiquement sur les parcours dont la trace passe à proximité : à moins de 150 m pour un lieu, et de 250 m pour un parking.</div>
+    <div class="page-sub" style="margin-bottom:12px;">Choisissez le type, le nom et l'indication, ouvrez le cadenas puis touchez la carte pour placer le lieu (vous pouvez ensuite le faire glisser). Il apparaît automatiquement sur les parcours dont la trace passe à proximité : à moins de 150 m pour un lieu, et de 250 m pour un parking.</div>
     <div class="admin-card" id="admin-lieux-wrap" style="padding:10px;">
       <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
         <select id="admin-lieu-type" style="padding:9px 10px; border-radius:10px; border:1px solid var(--line); background:var(--surface-2); color:var(--text); font-size:14px; flex:1 1 150px; min-width:0;"></select>
         <input type="text" id="admin-lieu-nom" maxlength="60" placeholder="Nom du lieu" autocomplete="off" style="padding:9px 10px; border-radius:10px; border:1px solid var(--line); background:var(--surface-2); color:var(--text); font-size:14px; flex:1 1 150px; min-width:0;">
         <input type="text" id="admin-lieu-text" maxlength="200" placeholder="Indication affichée (facultatif)" autocomplete="off" style="padding:9px 10px; border-radius:10px; border:1px solid var(--line); background:var(--surface-2); color:var(--text); font-size:14px; flex:1 1 150px; min-width:0;">
       </div>
+      <button type="button" class="btn btn-outline" id="admin-lieux-lock" aria-pressed="true" style="width:auto; padding:8px 12px; margin:0 0 8px;">🔒 Carte verrouillée</button>
       <button type="button" class="btn btn-outline" id="admin-wc-import" style="width:auto; padding:8px 12px; margin:0 0 8px;">🚻 Importer les toilettes publiques (OpenStreetMap)</button>
       <button type="button" class="btn btn-outline" id="admin-eau-import" style="width:auto; padding:8px 12px; margin:0 0 8px;">💧 Importer les points d’eau potable (OpenStreetMap)</button>
       <div id="admin-lieux-map" style="width:100%; height:420px; border-radius:10px; overflow:hidden;"></div>
@@ -4206,6 +4207,14 @@ Object.keys(IMPORTS_OSM).forEach(type => document.getElementById(IMPORTS_OSM[typ
 
 /* ---------- ADMIN : une seule carte pour les lieux favoris et les parkings ---------- */
 let adminLieuxMap = null, adminLieuxLayer = null, adminLieuxTraces = null;
+// Cadenas de la carte des lieux : verrouillée à chaque chargement (aucun point déplacé ni ajouté par erreur)
+let adminLieuxLocked = true;
+document.getElementById('admin-lieux-lock').addEventListener('click', (ev) => {
+  adminLieuxLocked = !adminLieuxLocked;
+  ev.currentTarget.textContent = adminLieuxLocked ? '🔒 Carte verrouillée' : '🔓 Carte déverrouillée';
+  ev.currentTarget.setAttribute('aria-pressed', String(adminLieuxLocked));
+  if (adminLieuxLayer) adminLieuxLayer.eachLayer(m => { if (m.dragging) m.dragging[adminLieuxLocked ? 'disable' : 'enable'](); });
+});
 let adminOverviewMap = null, adminOverviewLayer = null, adminOverviewSig = '';
 
 /* Carte de contrôle (admin) : tous les parcours comme sur la page d'accueil, actifs en orange, en pause en gris pointillé,
@@ -4324,6 +4333,7 @@ function renderAdminLieux() {
     adminLieuxTraces = L.layerGroup().addTo(adminLieuxMap);
     adminLieuxLayer = L.layerGroup().addTo(adminLieuxMap);
     adminLieuxMap.on('click', (ev) => {
+      if (adminLieuxLocked) return; // cadenas fermé : pas d'ajout de lieu
       const type = selType.value || 'autre';
       const nomEl = document.getElementById('admin-lieu-nom'), textEl = document.getElementById('admin-lieu-text');
       const nom = (nomEl.value || '').trim() || (LIEU_LABELS[type] || 'Lieu');
@@ -4386,13 +4396,13 @@ function renderAdminLieux() {
   adminLieuxLayer.clearLayers();
   const mkIcon = (ico) => L.divIcon({ className: '', html: '<div class="start-marker-inner" style="font-size:15px; width:24px; height:24px;">' + ico + '</div>', iconSize: [24, 24], iconAnchor: [12, 12] });
   LIEUX.forEach(l => {
-    const m = L.marker([l.lat, l.lon], { icon: mkIcon(SIG_ICO_HTML[l.type] || LIEU_TYPES[l.type]), draggable: true, zIndexOffset: 500 }).addTo(adminLieuxLayer);
+    const m = L.marker([l.lat, l.lon], { icon: mkIcon(SIG_ICO_HTML[l.type] || LIEU_TYPES[l.type]), draggable: !adminLieuxLocked, zIndexOffset: 500 }).addTo(adminLieuxLayer);
     m.bindPopup('<b>' + escHtml(l.nom) + '</b>' + (l.text ? '<div style="font-size:12px; margin-top:3px;">' + escHtml(l.text) + '</div>' : '') +
       '<div style="margin-top:8px; display:flex; gap:6px;"><button type="button" data-lieu-act="edit" data-lieu-id="' + escHtml(l.id) + '">✏️ Modifier</button><button type="button" data-lieu-act="del" data-lieu-id="' + escHtml(l.id) + '">🗑 Supprimer</button></div>');
     m.on('dragend', () => { const ll = m.getLatLng(); l.lat = +ll.lat.toFixed(6); l.lon = +ll.lng.toFixed(6); saveLieux(); });
   });
   parkingsCfg.forEach(pk => {
-    const m = L.marker([pk.lat, pk.lon], { icon: parkingIconFor(pk), draggable: true, zIndexOffset: 500 }).addTo(adminLieuxLayer);
+    const m = L.marker([pk.lat, pk.lon], { icon: parkingIconFor(pk), draggable: !adminLieuxLocked, zIndexOffset: 500 }).addTo(adminLieuxLayer);
     m.bindPopup('<b>' + escHtml(parkingTitle(pk)) + '</b><div style="font-size:12px; margin-top:3px;">Parking</div>' +
       '<div style="margin-top:8px; display:flex; gap:6px;"><button type="button" data-pk-act="ren" data-pk-id="' + escHtml(pk.id) + '">✏️ Nom / numéro</button><button type="button" data-pk-act="del" data-pk-id="' + escHtml(pk.id) + '">🗑 Supprimer</button></div>');
     m.on('dragend', () => { const ll = m.getLatLng(); pk.lat = +ll.lat.toFixed(6); pk.lon = +ll.lng.toFixed(6); saveParkings(); });
