@@ -4699,6 +4699,38 @@ function afficherPhotos() {
   const cum = navBuildCum(coords);
   photosListe.filter(p => p.trace === currentTraceId || navLocate(coords, cum, p.lat, p.lon, 0, coords.length - 2).d <= PHOTO_PROCHE_M).forEach(p => photoMarques.push(marqueurParticipant(p).addTo(map)));
 }
+// Ronds photo de la carte plus nets : l'image est réduite par paliers à la taille réelle de l'écran
+const vignettes = new Map();
+function vignetteNette(url) {
+  if (!vignettes.has(url)) vignettes.set(url, new Promise((ok, non) => {
+    const im = new Image();
+    im.crossOrigin = 'anonymous';
+    im.onload = () => {
+      const cible = Math.round(44 * Math.min(3, Math.max(2, window.devicePixelRatio || 1)));
+      let taille = Math.min(im.naturalWidth, im.naturalHeight), source = im;
+      let x = (im.naturalWidth - taille) / 2, y = (im.naturalHeight - taille) / 2;
+      do {
+        const suite = Math.max(cible, Math.round(taille / 2));
+        const c = document.createElement('canvas');
+        c.width = c.height = suite;
+        const ctx = c.getContext('2d');
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(source, x, y, taille, taille, 0, 0, suite, suite);
+        source = c; taille = suite; x = y = 0;
+      } while (taille > cible);
+      try { ok(source.toDataURL('image/jpeg', 0.92)); } catch (e) { non(e); }
+    };
+    im.onerror = non;
+    im.src = url;
+  }));
+  return vignettes.get(url);
+}
+document.addEventListener('load', (ev) => {
+  const im = ev.target;
+  if (im.tagName !== 'IMG' || im.dataset.net || !im.closest('.map-photo')) return;
+  im.dataset.net = '1';
+  vignetteNette(im.src).then(d => { im.src = d; }).catch(() => {}); // en cas d'échec, la photo d'origine reste
+}, true);
 function marqueurParticipant(p) {
     const src = URL_PHOTOS + '/img/' + p.id;
     const box = document.createElement('div');
