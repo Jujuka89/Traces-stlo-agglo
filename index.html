@@ -3299,6 +3299,15 @@ function partagerSexe(sexe) {
   if (sexe !== 'F' && sexe !== 'H') return;
   setDoc(doc(db, 'genres', currentUser.uid), { sexe }).catch(e => console.warn('Sexe non partagé (règles Firestore ?)', e));
 }
+/* Âge minimum : dernière date de naissance acceptée = aujourd'hui moins 10 ans */
+const AGE_MIN = 10;
+const MSG_AGE_MIN = 'Vous devez avoir au moins ' + AGE_MIN + ' ans.';
+function dateMaxNaissance() {
+  const j = new Date(), d = new Date(j.getFullYear() - AGE_MIN, j.getMonth(), j.getDate());
+  if (d.getMonth() !== j.getMonth()) d.setDate(0); // 29 février
+  const deux = n => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + deux(d.getMonth() + 1) + '-' + deux(d.getDate());
+}
 function messageNaissance(date) {
   return ageAu1erJanvier(date) <= AGE_MAX_JEUNE
     ? '✅ Vous concourez pour le maillot blanc en ' + anneeCourse() + '.'
@@ -3393,7 +3402,7 @@ async function renderBirth(uid) {
   naissanceChargee = uid;
   fillName();
   const input = document.getElementById('birth-input'), msg = document.getElementById('birth-msg');
-  input.value = ''; document.getElementById('sex-input').value = ''; input.max = new Date().toISOString().slice(0, 10);
+  input.value = ''; document.getElementById('sex-input').value = ''; input.max = dateMaxNaissance();
   msg.textContent = 'Visible par vous seul. Sert au classement du meilleur jeune.';
   try {
     const snap = await getDoc(doc(db, 'users', uid));
@@ -3411,7 +3420,8 @@ async function saveBirth() {
   const input = document.getElementById('birth-input'), msg = document.getElementById('birth-msg');
   const date = input.value;
   if (!currentUser) return;
-  if (!date || date < input.min || date > input.max) { msg.textContent = 'Saisissez une date de naissance valide.'; return; }
+  if (date && date > dateMaxNaissance()) { msg.textContent = MSG_AGE_MIN; return; }
+  if (!date || date < input.min) { msg.textContent = 'Saisissez une date de naissance valide.'; return; }
   try {
     await setDoc(doc(db, 'users', currentUser.uid), { dateNaissance: date }, { merge: true });
     await partagerEligibilite(date);
@@ -6616,7 +6626,7 @@ document.getElementById('onboard-rules-ok').addEventListener('click', async () =
   document.getElementById('ob-lastname').value = reste.join(' ');
   document.getElementById('ob-sex').value = '';
   document.getElementById('ob-birth').value = '';
-  document.getElementById('ob-birth').max = new Date().toISOString().slice(0, 10);
+  document.getElementById('ob-birth').max = dateMaxNaissance();
   document.getElementById('ob-msg').textContent = '';
   onboardInfosOk.disabled = true;
   document.getElementById('onboard-rules-modal').style.display = 'none';
@@ -6644,7 +6654,8 @@ onboardInfosOk.addEventListener('click', async () => {
   const sexe = document.getElementById('ob-sex').value;
   const naissance = document.getElementById('ob-birth');
   msg.textContent = '';
-  if (!prenom || !nomFamille || !sexe || !naissance.value || naissance.value < naissance.min || naissance.value > naissance.max) {
+  if (naissance.value > dateMaxNaissance()) { msg.textContent = MSG_AGE_MIN; return; }
+  if (!prenom || !nomFamille || !sexe || !naissance.value || naissance.value < naissance.min) {
     msg.textContent = 'Renseignez votre prénom, votre nom, votre sexe et une date de naissance valide.';
     return;
   }
