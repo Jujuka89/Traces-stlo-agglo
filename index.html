@@ -259,6 +259,11 @@
   .trace-card.is-locked:hover { border-color: var(--line); }
   .trace-card-photo { width: 44px; height: 44px; flex-shrink: 0; margin: -12px -4px; box-sizing: border-box; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.5); object-fit: cover; }
   .trace-card-photo:not([src]) { visibility: hidden; }
+  /* Parcours conseillé : contour doré et étoiles, comme sur la carte */
+  .rond-conseille { display: flex; flex-shrink: 0; margin: -12px -4px; }
+  .rond-conseille .trace-card-photo { margin: 0; }
+  .rond-conseille.photo-etoiles .trace-card-photo { border-color: #ffd43b; box-shadow: 0 0 8px 2px rgba(255,200,40,.9); }
+  .rond-conseille:not(.photo-etoiles) .cb-star { display: none; }
   /* PC uniquement (souris, écran large) : cases un peu plus hautes dans la liste des parcours */
   @media (min-width: 900px) and (hover: hover) and (pointer: fine) {
     #parcours-list .trace-card { padding-top: 17px; padding-bottom: 17px; }
@@ -5485,17 +5490,30 @@ function photoDuParcours(id) {
   if (site) return site[1][2] || 'photos/' + encodeURIComponent(site[0]);
   return desParticipants.length ? URL_PHOTOS + '/img/' + desParticipants[0].id : null;
 }
+// Étoiles sur la carte : photos « contour brillant » et photos du site
+function photoBrille(url) {
+  return photosListe.some(p => p.brillant && URL_PHOTOS + '/img/' + p.id === url)
+    || Object.entries(posToutes()).some(([nom, p]) => (p[2] || 'photos/' + encodeURIComponent(nom)) === url);
+}
 function decorerListeParcours() {
   if (URL_PHOTOS && !photosListeDemandee) { photosListeDemandee = true; chargerPhotos(); }
   posPrete.then(() => document.querySelectorAll('#trace-list .trace-card[data-trace], #parcours-list .trace-card[data-trace]').forEach(card => {
     const url = photoDuParcours(card.dataset.trace);
     let img = card.querySelector('.trace-card-photo');
-    if (!url) { if (img) img.remove(); return; }
+    const conseille = !!card.closest('#trace-list');
+    if (!url) { if (img) (conseille ? img.parentNode : img).remove(); return; }
     if (!img) {
       img = document.createElement('img');
       img.className = 'trace-card-photo'; img.alt = '';
-      card.insertBefore(img, card.querySelector('.trace-card-info'));
+      let element = img;
+      if (conseille) {
+        element = document.createElement('span');
+        element.innerHTML = '<span class="cb-star cb-s1">✦</span><span class="cb-star cb-s2">✦</span><span class="cb-star cb-s3">✦</span>';
+        element.prepend(img);
+      }
+      card.insertBefore(element, card.querySelector('.trace-card-info'));
     }
+    if (conseille) img.parentNode.className = 'rond-conseille coeur-bleu' + (photoBrille(url) ? ' photo-etoiles' : '');
     if (img.dataset.photo === url) return;
     img.dataset.photo = url;
     vignetteNette(url).then(d => { img.src = d; }).catch(() => { img.src = url; });
