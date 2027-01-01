@@ -257,6 +257,8 @@
   .trace-card.is-pending:hover { border-color: #FF5A1F; }
   .trace-card.is-locked { opacity: 0.5; filter: grayscale(0.6); cursor: not-allowed; }
   .trace-card.is-locked:hover { border-color: var(--line); }
+  .trace-card-photo { width: 44px; height: 44px; flex-shrink: 0; box-sizing: border-box; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.5); object-fit: cover; }
+  .trace-card-photo:not([src]) { visibility: hidden; }
   .trace-card-info { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
   .trace-card-name { font-family: "Space Grotesk", sans-serif; font-size: 15px; font-weight: 600; color: var(--text); white-space: nowrap; }
   .trace-card-meta { font-size: 12px; color: var(--text-dim); }
@@ -4769,7 +4771,7 @@ function afficherPhotosAdmin() {
   photosListe.forEach(p => marqueurParticipant(p).addTo(photosAdminCouche));
 }
 async function chargerPhotos() {
-  try { photosListe = await photoApi('/photos'); if (map) afficherPhotos(); afficherPhotosAdmin(); } catch (e) { /* carte sans photos */ }
+  try { photosListe = await photoApi('/photos'); if (map) afficherPhotos(); afficherPhotosAdmin(); decorerListeParcours(); } catch (e) { /* carte sans photos */ }
 }
 setInterval(() => {
   if (!URL_PHOTOS) return;
@@ -5361,6 +5363,7 @@ function renderParcoursRanking() {
     const card = document.createElement('div');
     const locked = !isTraceUnlocked(t.id);
     card.className = 'trace-card ' + (locked ? 'is-locked' : (t.validated ? 'is-validated' : 'is-pending'));
+    card.dataset.trace = t.id;
     card.innerHTML = '<div class="leaderboard-rank">' + (i + 1) + '</div>' + traceCardBody(t);
     if (parcoursSortMode === 'coeur' || parcoursSortMode === 'gras') {
       const meta = card.querySelector('.trace-card-meta');
@@ -5369,6 +5372,37 @@ function renderParcoursRanking() {
     card.addEventListener('click', () => openTrace(t.id));
     list.appendChild(card);
   });
+  setTimeout(decorerListeParcours, 0); // après le chargement complet du script
+}
+
+/* Rond photo sur chaque case de la liste des parcours : une photo située sur le tracé.
+   Priorité : photo « brillante », puis photo de l'organisation, puis la plus récente d'un participant. */
+let photosListeDemandee = false;
+function photoDuParcours(id) {
+  const coords = (TRACES[id] && TRACES[id].coords) || [];
+  const proche = (lat, lon, max) => coords.some(c => haversineMeters(lat, lon, c[0], c[1]) <= max);
+  const desParticipants = photosListe.filter(p => p.ok && (p.trace === id || proche(p.lat, p.lon, PHOTO_PROCHE_M)));
+  const brillante = desParticipants.find(p => p.brillant);
+  if (brillante) return URL_PHOTOS + '/img/' + brillante.id;
+  const site = Object.entries(posToutes()).find(([, p]) => proche(p[0], p[1], LIEU_NEAR_TRACE_M));
+  if (site) return site[1][2] || 'photos/' + encodeURIComponent(site[0]);
+  return desParticipants.length ? URL_PHOTOS + '/img/' + desParticipants[0].id : null;
+}
+function decorerListeParcours() {
+  if (URL_PHOTOS && !photosListeDemandee) { photosListeDemandee = true; chargerPhotos(); }
+  posPrete.then(() => document.querySelectorAll('#parcours-list .trace-card[data-trace]').forEach(card => {
+    const url = photoDuParcours(card.dataset.trace);
+    let img = card.querySelector('.trace-card-photo');
+    if (!url) { if (img) img.remove(); return; }
+    if (!img) {
+      img = document.createElement('img');
+      img.className = 'trace-card-photo'; img.alt = '';
+      card.insertBefore(img, card.querySelector('.trace-card-info'));
+    }
+    if (img.dataset.photo === url) return;
+    img.dataset.photo = url;
+    vignetteNette(url).then(d => { img.src = d; }).catch(() => { img.src = url; });
+  }));
 }
 
 document.getElementById('parcours-sort').addEventListener('change', (e) => {
