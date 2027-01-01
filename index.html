@@ -1130,6 +1130,7 @@
       <div id="sig-choices" style="display:none; flex-wrap:wrap; gap:8px; margin-top:8px; justify-content:center;"></div>
       <div id="sig-msg" style="font-size:13px; color:var(--text-dim); margin-top:6px;"></div>
       <input type="file" id="photo-fiche-fichier" accept="image/*" style="display:none;">
+      <input type="text" id="photo-titre" maxlength="60" placeholder="Titre de la photo (facultatif)" autocomplete="off" style="display:none; box-sizing:border-box; width:100%; margin-top:8px; padding:9px 10px; border-radius:10px; border:1px solid var(--line); background:var(--surface-2); color:var(--text); font-size:16px;">
       <label id="photo-brillant-ligne" style="display:none; margin-top:8px; font-size:13px; color:var(--text); cursor:pointer;"><input type="checkbox" id="photo-brillant"> ✨ Contour brillant</label>
       <div id="photo-fiche-msg" style="font-size:13px; color:var(--text-dim); margin-top:6px;"></div>
     </div>
@@ -4639,6 +4640,7 @@ async function photoApi(chemin, options = {}) {
 function photoReset(msg) {
   photoBlob = null;
   sigEl('photo-brillant-ligne').style.display = 'none';
+  sigEl('photo-titre').style.display = 'none';
   sigEl('photo-open').textContent = '📷 Photo';
   sigEl('photo-fiche-msg').textContent = msg || '';
 }
@@ -4663,9 +4665,11 @@ sigEl('photo-fiche-fichier').addEventListener('change', async (e) => {
   try {
     photoBlob = await photoReduire(f); photoTrace = currentTraceId;
     sigEl('photo-brillant').checked = false;
+    sigEl('photo-titre').value = '';
+    sigEl('photo-titre').style.display = 'block';
     sigEl('photo-brillant-ligne').style.display = isAdmin() ? 'block' : 'none';
     sigEl('photo-open').textContent = 'Annuler';
-    sigEl('photo-fiche-msg').textContent = '👉 Touchez sur la carte l\'endroit de la photo.';
+    sigEl('photo-fiche-msg').textContent = '👉 Ajoutez un titre si vous voulez, puis touchez sur la carte l\'endroit de la photo.';
   } catch (err) { photoReset('Photo illisible.'); }
 });
 async function photoMapClick(e) {
@@ -4678,6 +4682,7 @@ async function photoMapClick(e) {
   const f = new FormData();
   f.append('photo', photoBlob, 'photo.jpg'); f.append('trace', currentTraceId); f.append('lat', lat); f.append('lon', lon);
   if (isAdmin() && sigEl('photo-brillant').checked) f.append('brillant', '1');
+  f.append('titre', sigEl('photo-titre').value.trim());
   photoReset('Envoi…');
   try {
     const d = await photoApi('/photos', { method: 'POST', body: f });
@@ -4697,7 +4702,8 @@ function afficherPhotos() {
 function marqueurParticipant(p) {
     const src = URL_PHOTOS + '/img/' + p.id;
     const box = document.createElement('div');
-    box.innerHTML = '<a href="' + src + '" target="_blank" rel="noopener"><img data-src="' + src + '" alt="Photo" style="width:200px; display:block; border-radius:8px;"></a>' +
+    box.innerHTML = (p.titre ? '<div style="font-weight:700; margin-bottom:4px; max-width:200px; overflow-wrap:anywhere;">' + escHtml(p.titre) + '</div>' : '') +
+      '<a href="' + src + '" target="_blank" rel="noopener"><img data-src="' + src + '" alt="Photo" style="width:200px; display:block; border-radius:8px;"></a>' +
       '<div style="margin-top:4px;">© ' + escHtml(p.nom) + (p.ok ? '' : ' · ⏳ en attente') + '</div>';
     const bouton = (texte, action) => {
       const b = document.createElement('button');
