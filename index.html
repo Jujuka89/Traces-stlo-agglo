@@ -5361,7 +5361,7 @@ function renderTraceList() {
     if (sub) sub.textContent = startTraceId() ? 'Votre parcours de départ vous attend.' : 'Vous choisirez votre premier parcours au lancement de la saison.';
     let html = '<div style="background:var(--accent-soft); border:1px solid var(--accent); border-radius:12px; padding:14px 16px; margin-bottom:10px; font-size:14px; line-height:1.5; color:var(--text);">⏳ <strong>' + escHtml(seasonWaitText().replace(' > Soyez prêt', '')) + '</strong> &gt; Soyez prêt !</div>';
     const t0 = TRACE_LIST.find(x => x.id === startTraceId());
-    if (t0) html += '<div class="trace-card is-locked" style="cursor:default;">' + traceCardBody(t0) + '</div>';
+    if (t0) html += '<div class="trace-card is-locked" data-trace="' + escHtml(t0.id) + '" style="cursor:default;">' + traceCardBody(t0) + '</div>';
     list.innerHTML = html;
     renderParcoursRanking();
     return;
@@ -5378,6 +5378,7 @@ function renderTraceList() {
     const card = document.createElement('div');
     card.className = 'trace-card ' + (t.validated ? 'is-validated' : 'is-pending');
     card.className += ' is-recommended';
+    card.dataset.trace = t.id;
     card.innerHTML = '<span class="trace-card-star" title="Parcours conseillé">★</span>' + traceCardBody(t);
     card.addEventListener('click', () => openTrace(t.id));
     list.appendChild(card);
@@ -5486,7 +5487,7 @@ function photoDuParcours(id) {
 }
 function decorerListeParcours() {
   if (URL_PHOTOS && !photosListeDemandee) { photosListeDemandee = true; chargerPhotos(); }
-  posPrete.then(() => document.querySelectorAll('#parcours-list .trace-card[data-trace]').forEach(card => {
+  posPrete.then(() => document.querySelectorAll('#trace-list .trace-card[data-trace], #parcours-list .trace-card[data-trace]').forEach(card => {
     const url = photoDuParcours(card.dataset.trace);
     let img = card.querySelector('.trace-card-photo');
     if (!url) { if (img) img.remove(); return; }
