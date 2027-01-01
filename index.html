@@ -3818,6 +3818,7 @@ function iconeMeteo(emoji, taille, titre) {
     '🌡️': g('M24 8v24', '#93A4BC', 8) + '<circle cx="24" cy="36" r="8" fill="#F0564A"/>' + g('M24 34V18', '#F0564A', 3)
   };
   const t = titre ? escHtml(titre) : '';
+  if (emoji === '-') return '<div title="' + t + '" style="height:' + taille + 'px; line-height:' + taille + 'px; text-align:center; color:var(--text-dim);">-</div>';
   return '<svg viewBox="0 0 48 48" width="' + taille + '" height="' + taille + '" style="display:block; margin:0 auto;" role="img" aria-label="' + t + '"><title>' + t + '</title>' + (dessins[emoji] || dessins['🌡️']) + '</svg>';
 }
 
@@ -3841,7 +3842,7 @@ async function loadWeather() {
       if (t.includes('éclaircie') || t.includes('eclaircie') || t.includes('voil')) return '⛅';
       if (t.includes('nuag') || t.includes('couvert')) return '☁️';
       if (t.includes('soleil') || t.includes('clair') || t.includes('dégagé')) return '☀️';
-      return '☁️'; // libellé inconnu : un nuage plutôt qu'un thermomètre
+      return '-'; // libellé inconnu : un simple tiret
     };
     const kmh = (v) => Math.round(v * 3.6); // Météo-France donne le vent en m/s
     // au-delà de 40 km/h : gras et orange
@@ -3862,7 +3863,7 @@ async function loadWeather() {
     const jourDe = (j) => new Date(j.dt * 1000).toISOString().slice(0, 10);
     // matin (6 h-12 h) et après-midi (12 h-20 h) : on retient le temps le plus marquant de la période
     const locale = (dt) => new Date(dt * 1000).toLocaleString('sv-SE', { timeZone: 'Europe/Paris' });
-    const rang = (desc) => ['⛈️', '🌨️', '🌧️', '🌦️', '🌫️', '☁️', '⛅', '☀️', '🌡️'].indexOf(picto(desc));
+    const rang = (desc) => ['⛈️', '🌨️', '🌧️', '🌦️', '🌫️', '☁️', '⛅', '☀️', '-'].indexOf(picto(desc));
     const demiJour = (jour, debut, fin, nom) => {
       const h = (data.heures || []).filter(x => {
         const l = locale(x.dt), hh = +l.slice(11, 13);
@@ -4883,7 +4884,7 @@ function traceLabelPoint(coords) {
 function buildTraceLabelIcon(t) {
   return L.divIcon({
     className: 'trace-label',
-    html: '<div class="trace-label-inner"><span class="tl-name">' + (t.validated ? '✓ ' : isPaused(t.id) ? '⏸ ' : '') + escHtml(t.name) + '</span>' +
+    html: '<div class="trace-label-inner"><span class="tl-name">' + (t.validated ? '✓ ' : '') + (isPaused(t.id) ? '⏸ ' : '') + escHtml(t.name) + '</span>' +
           '<span class="tl-km">' + Math.round(Number(t.distance_km)) + ' km</span></div>',
     iconSize: [0, 0]
   });
