@@ -3835,21 +3835,26 @@ async function loadWeather() {
       const t = (desc || '').toLowerCase();
       if (t.includes('orage')) return '⛈️';
       if (t.includes('neige')) return '🌨️';
-      if (t.includes('averse')) return '🌦️';
-      if (t.includes('pluie') || t.includes('bruine')) return '🌧️';
+      if (t.includes('averse') || t.includes('giboul')) return '🌦️';
+      if (t.includes('pluie') || t.includes('bruine') || t.includes('grêle')) return '🌧️';
       if (t.includes('brouillard') || t.includes('brume')) return '🌫️';
-      if (t.includes('éclaircie') || t.includes('eclaircie')) return '⛅';
-      if (t.includes('nuageux') || t.includes('couvert')) return '☁️';
-      if (t.includes('ensoleillé') || t.includes('clair') || t.includes('dégagé')) return '☀️';
-      return '🌡️';
+      if (t.includes('éclaircie') || t.includes('eclaircie') || t.includes('voil')) return '⛅';
+      if (t.includes('nuag') || t.includes('couvert')) return '☁️';
+      if (t.includes('soleil') || t.includes('clair') || t.includes('dégagé')) return '☀️';
+      return '☁️'; // libellé inconnu : un nuage plutôt qu'un thermomètre
     };
     const kmh = (v) => Math.round(v * 3.6); // Météo-France donne le vent en m/s
+    // au-delà de 40 km/h : gras et orange
+    const vent = (nom, v) => {
+      const txt = nom + ' ' + kmh(v) + ' km/h';
+      return kmh(v) > 40 ? '<strong style="color:var(--accent);">' + txt + '</strong>' : txt;
+    };
 
     let html = '<div style="display:flex; align-items:center; gap:14px; margin-bottom:14px;">' +
       '<div>' + iconeMeteo(picto(cur.weather.desc), 56, cur.weather.desc) + '</div>' +
       '<div>' +
         '<div style="font-family:\'Space Grotesk\',sans-serif; font-size:26px; font-weight:700; color:var(--text);">' + Math.round(cur.T.value) + '°C</div>' +
-        '<div style="font-size:12px; color:var(--text-dim);">' + escHtml(cur.weather.desc) + ' · vent ' + kmh(cur.wind.speed) + ' km/h' + (cur.wind.gust ? ', ' + (kmh(cur.wind.gust) > 40 ? '<strong style="color:#E5383B;">rafales ' + kmh(cur.wind.gust) + ' km/h</strong>' : 'rafales ' + kmh(cur.wind.gust) + ' km/h') : '') + '</div>' +
+        '<div style="font-size:12px; color:var(--text-dim);">' + escHtml(cur.weather.desc) + ' · ' + vent('vent', cur.wind.speed) + (cur.wind.gust ? ', ' + vent('rafales', cur.wind.gust) : '') + '</div>' +
       '</div>' +
     '</div>';
 
