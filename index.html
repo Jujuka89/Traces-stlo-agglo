@@ -1126,17 +1126,15 @@
       <div id="nav-danger-pick"><div class="ttl">⚠️ Quel danger ?</div><button type="button" data-motif="descente"><span class="ico-arbre">🚵<span>⚠️</span></span> Descente dangereuse</button><button type="button" data-motif="arbre"><span class="ico-arbre">🌳<span>⚠️</span></span> Arbre couché</button><button type="button" data-motif="route"><span class="ico-arbre">🚗<span>⚠️</span></span> Route dangereuse</button><button type="button" data-motif="ferme">❌ Chemin fermé</button><button type="button" data-motif="autre">⚠️ Autre</button><button type="button" data-motif="cancel" class="cancel">Annuler</button></div>
       <div id="nav-lock"><button id="nav-unlock" type="button"><div class="fill"></div><span>🔒 Écran verrouillé · maintenez pour déverrouiller</span></button></div>
     </div>
-    <div id="photo-box" style="display:none; margin-top:10px; text-align:center;">
-      <button class="btn btn-outline" id="photo-open" type="button" style="width:100%; cursor:pointer;">📷 Ajouter une photo</button>
-      <input type="file" id="photo-fiche-fichier" accept="image/*" style="display:none;">
-      <div id="photo-msg" style="font-size:13px; color:var(--text-dim); margin-top:6px;"></div>
-    </div>
     <div id="sig-box" style="display:none; margin-top:10px; text-align:center;">
       <div style="display:flex; gap:8px;">
         <button class="btn btn-outline" id="sig-open" type="button" style="flex:1; cursor:pointer;">📍 Signaler</button>
+        <button class="btn btn-outline" id="photo-open" type="button" style="display:none; flex:1; cursor:pointer;">📷 Photo</button>
       </div>
       <div id="sig-choices" style="display:none; flex-wrap:wrap; gap:8px; margin-top:8px; justify-content:center;"></div>
       <div id="sig-msg" style="font-size:13px; color:var(--text-dim); margin-top:6px;"></div>
+      <input type="file" id="photo-fiche-fichier" accept="image/*" style="display:none;">
+      <div id="photo-msg" style="font-size:13px; color:var(--text-dim); margin-top:6px;"></div>
     </div>
 
 
@@ -4640,12 +4638,12 @@ async function photoApi(chemin, options = {}) {
 }
 function photoReset(msg) {
   photoBlob = null;
-  sigEl('photo-open').textContent = '📷 Ajouter une photo';
+  sigEl('photo-open').textContent = '📷 Photo';
   sigEl('photo-msg').textContent = msg || '';
 }
 async function photoReduire(fichier) {
   const img = await createImageBitmap(fichier, { imageOrientation: 'from-image' });
-  const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+  const k = Math.min(1, 1200 / Math.max(img.width, img.height));
   const c = document.createElement('canvas');
   c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
@@ -4663,7 +4661,7 @@ sigEl('photo-fiche-fichier').addEventListener('change', async (e) => {
   if (!f) return;
   try {
     photoBlob = await photoReduire(f); photoTrace = currentTraceId;
-    sigEl('photo-open').textContent = 'Annuler la photo';
+    sigEl('photo-open').textContent = 'Annuler';
     sigEl('photo-msg').textContent = '👉 Touchez sur la carte l\'endroit de la photo.';
   } catch (err) { photoReset('Photo illisible.'); }
 });
@@ -4704,7 +4702,9 @@ function afficherPhotos() {
     };
     if (isAdmin() && !p.ok) bouton('✅ Valider', () => photoApi('/valider?id=' + p.id, { method: 'POST' }));
     if (isAdmin() || p.mienne) bouton('🗑 Supprimer', async () => { if (confirm('Supprimer cette photo ?')) await photoApi('/photos?id=' + p.id, { method: 'DELETE' }); });
-    const icon = L.divIcon({ className: '', html: '<div class="start-marker-inner poi-icon" style="font-size:16px; width:28px; height:28px;' + (p.ok ? '' : ' opacity:0.55;') + '">📷</div>', iconSize: [28, 28], iconAnchor: [14, 14] });
+    // même rond doré que les photos coup de cœur ajoutées par l'admin
+    const icon = L.divIcon({ className: '', iconSize: [44, 44], iconAnchor: [22, 22],
+      html: '<div class="map-photo coeur-bleu photo-etoiles" style="width:44px; height:44px;' + (p.ok ? '' : ' opacity:0.55;') + '"><img src="' + src + '" alt="" style="display:block; box-sizing:border-box; width:44px; height:44px; object-fit:cover; border:2px solid #ffd43b; border-radius:50%; box-shadow:0 0 8px 2px rgba(255,200,40,.9);"><span class="cb-star cb-s1">✦</span><span class="cb-star cb-s2">✦</span><span class="cb-star cb-s3">✦</span></div>' });
     photoMarques.push(L.marker([p.lat, p.lon], { icon, zIndexOffset: 700 }).addTo(map).bindPopup(box, { minWidth: 200 })
       // l'image n'est téléchargée que lorsqu'on ouvre le repère
       .on('popupopen', ev => { const im = box.querySelector('img'); if (!im.src) { im.onload = () => ev.popup.update(); im.src = im.dataset.src; } }));
@@ -4715,7 +4715,7 @@ async function chargerPhotos() {
 }
 setInterval(() => {
   if (!URL_PHOTOS) return;
-  sigEl('photo-box').style.display = (currentUser && currentTraceId && TRACES[currentTraceId] && !nav && sigValidated()) ? 'block' : 'none';
+  sigEl('photo-open').style.display = ''; // la rangée (sig-box) gère déjà quand l'afficher
   if (photoBlob && photoTrace !== currentTraceId) photoReset();
   const cle = currentTraceId + '|' + (currentUser ? currentUser.uid : '');
   if (map && currentTraceId && cle !== photosDe) { photosDe = cle; photoMarques.forEach(m => map.removeLayer(m)); photoMarques = []; chargerPhotos(); }
