@@ -4680,9 +4680,8 @@ async function photoMapClick(e) {
   if (!photoBlob || nav || !currentUser || photoTrace !== currentTraceId || !sigValidated()) return;
   const coords = TRACES[currentTraceId].coords, cum = navBuildCum(coords);
   const loc = navLocate(coords, cum, e.latlng.lat, e.latlng.lng, 0, coords.length - 2);
-  const px = map.distance(map.containerPointToLatLng([0, 0]), map.containerPointToLatLng([25, 0]));
-  if (loc.d > Math.max(SIG_MAX_TRACE_M, px)) { sigEl('photo-fiche-msg').textContent = 'Touchez plus près du tracé.'; return; }
-  const [lat, lon] = navPointAt(coords, cum, loc.along);
+  if (loc.d > PHOTO_PROCHE_M) { sigEl('photo-fiche-msg').textContent = 'Touchez à ' + PHOTO_PROCHE_M + ' m maximum du tracé.'; return; }
+  const lat = +e.latlng.lat.toFixed(6), lon = +e.latlng.lng.toFixed(6); // la photo reste à l'endroit touché
   const f = new FormData();
   f.append('photo', photoBlob, 'photo.jpg'); f.append('trace', currentTraceId); f.append('lat', lat); f.append('lon', lon);
   if (isAdmin() && sigEl('photo-brillant').checked) f.append('brillant', '1');
