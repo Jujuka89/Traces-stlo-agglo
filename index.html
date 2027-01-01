@@ -1126,6 +1126,11 @@
       <div id="nav-danger-pick"><div class="ttl">⚠️ Quel danger ?</div><button type="button" data-motif="descente"><span class="ico-arbre">🚵<span>⚠️</span></span> Descente dangereuse</button><button type="button" data-motif="arbre"><span class="ico-arbre">🌳<span>⚠️</span></span> Arbre couché</button><button type="button" data-motif="route"><span class="ico-arbre">🚗<span>⚠️</span></span> Route dangereuse</button><button type="button" data-motif="ferme">❌ Chemin fermé</button><button type="button" data-motif="autre">⚠️ Autre</button><button type="button" data-motif="cancel" class="cancel">Annuler</button></div>
       <div id="nav-lock"><button id="nav-unlock" type="button"><div class="fill"></div><span>🔒 Écran verrouillé · maintenez pour déverrouiller</span></button></div>
     </div>
+    <div id="photo-box" style="display:none; margin-top:10px; text-align:center;">
+      <button class="btn btn-outline" id="photo-open" type="button" style="width:100%; cursor:pointer;">📷 Ajouter une photo</button>
+      <input type="file" id="photo-fiche-fichier" accept="image/*" style="display:none;">
+      <div id="photo-msg" style="font-size:13px; color:var(--text-dim); margin-top:6px;"></div>
+    </div>
     <div id="sig-box" style="display:none; margin-top:10px; text-align:center;">
       <div style="display:flex; gap:8px;">
         <button class="btn btn-outline" id="sig-open" type="button" style="flex:1; cursor:pointer;">📍 Signaler</button>
@@ -4622,6 +4627,98 @@ setInterval(() => {
   sigEl('sig-box').style.display = ok ? 'block' : 'none';
   if (sigPickTrace && sigPickTrace !== currentTraceId) { sigPickTrace = null; sigReset(); }
 }, 700);
+/* ---------- PHOTOS SUR LA CARTE DE LA FICHE (stockées chez Cloudflare) ---------- */
+const URL_PHOTOS = ''; // adresse du Worker, sans « / » final. Vide = fonction masquée.
+let photoBlob = null, photoTrace = null, photosListe = [], photoMarques = [], photosDe = null;
+
+async function photoApi(chemin, options = {}) {
+  const headers = currentUser ? { Authorization: 'Bearer ' + await currentUser.getIdToken() } : {};
+  const r = await fetch(URL_PHOTOS + chemin, { ...options, headers });
+  const d = await r.json();
+  if (!r.ok) throw new Error(d.erreur || r.status);
+  return d;
+}
+function photoReset(msg) {
+  photoBlob = null;
+  sigEl('photo-open').textContent = '📷 Ajouter une photo';
+  sigEl('photo-msg').textContent = msg || '';
+}
+async function photoReduire(fichier) {
+  const img = await createImageBitmap(fichier, { imageOrientation: 'from-image' });
+  const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+  const c = document.createElement('canvas');
+  c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return new Promise((ok, non) => c.toBlob(b => b ? ok(b) : non(new Error('image illisible')), 'image/jpeg', 0.8));
+}
+sigEl('photo-open').addEventListener('click', () => {
+  if (photoBlob) { photoReset(); return; }
+  sigReset();
+  sigEl('photo-fiche-fichier').click();
+});
+sigEl('sig-open').addEventListener('click', () => photoReset());
+sigEl('photo-fiche-fichier').addEventListener('change', async (e) => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  try {
+    photoBlob = await photoReduire(f); photoTrace = currentTraceId;
+    sigEl('photo-open').textContent = 'Annuler la photo';
+    sigEl('photo-msg').textContent = '👉 Touchez sur la carte l\'endroit de la photo.';
+  } catch (err) { photoReset('Photo illisible.'); }
+});
+async function photoMapClick(e) {
+  if (!photoBlob || nav || !currentUser || photoTrace !== currentTraceId || !sigValidated()) return;
+  const coords = TRACES[currentTraceId].coords, cum = navBuildCum(coords);
+  const loc = navLocate(coords, cum, e.latlng.lat, e.latlng.lng, 0, coords.length - 2);
+  const px = map.distance(map.containerPointToLatLng([0, 0]), map.containerPointToLatLng([25, 0]));
+  if (loc.d > Math.max(SIG_MAX_TRACE_M, px)) { sigEl('photo-msg').textContent = 'Touchez plus près du tracé.'; return; }
+  const [lat, lon] = navPointAt(coords, cum, loc.along);
+  const f = new FormData();
+  f.append('photo', photoBlob, 'photo.jpg'); f.append('trace', currentTraceId); f.append('lat', lat); f.append('lon', lon);
+  photoReset('Envoi…');
+  try {
+    const d = await photoApi('/photos', { method: 'POST', body: f });
+    photoReset(d.validee ? '✅ Photo publiée.' : '✅ Photo envoyée, elle sera visible après validation.');
+    chargerPhotos();
+  } catch (err) { photoReset('Échec de l\'envoi : ' + err.message); }
+}
+function afficherPhotos() {
+  photoMarques.forEach(m => map.removeLayer(m));
+  photoMarques = [];
+  const coords = TRACES[currentTraceId] && TRACES[currentTraceId].coords;
+  if (!coords) return;
+  const cum = navBuildCum(coords);
+  photosListe.filter(p => p.trace === currentTraceId || navLocate(coords, cum, p.lat, p.lon, 0, coords.length - 2).d <= SIG_SHARED_M).forEach(p => {
+    const src = URL_PHOTOS + '/img/' + p.id;
+    const box = document.createElement('div');
+    box.innerHTML = '<a href="' + src + '" target="_blank" rel="noopener"><img src="' + src + '" alt="Photo" style="width:200px; display:block; border-radius:8px;"></a>' +
+      '<div style="margin-top:4px;">' + escHtml(p.nom) + (p.ok ? '' : ' · ⏳ en attente') + '</div>';
+    const bouton = (texte, action) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = texte; b.style.cssText = 'margin:6px 6px 0 0; cursor:pointer;';
+      b.addEventListener('click', async () => {
+        try { await action(); chargerPhotos(); } catch (err) { alert('Échec : ' + err.message); }
+      });
+      box.appendChild(b);
+    };
+    if (isAdmin() && !p.ok) bouton('✅ Valider', () => photoApi('/valider?id=' + p.id, { method: 'POST' }));
+    if (isAdmin() || p.mienne) bouton('🗑 Supprimer', async () => { if (confirm('Supprimer cette photo ?')) await photoApi('/photos?id=' + p.id, { method: 'DELETE' }); });
+    const icon = L.divIcon({ className: '', html: '<div class="start-marker-inner poi-icon" style="font-size:16px; width:28px; height:28px;' + (p.ok ? '' : ' opacity:0.55;') + '">📷</div>', iconSize: [28, 28], iconAnchor: [14, 14] });
+    photoMarques.push(L.marker([p.lat, p.lon], { icon, zIndexOffset: 700 }).addTo(map).bindPopup(box, { minWidth: 200 }));
+  });
+}
+async function chargerPhotos() {
+  try { photosListe = await photoApi('/photos'); if (map) afficherPhotos(); } catch (e) { /* carte sans photos */ }
+}
+setInterval(() => {
+  if (!URL_PHOTOS) return;
+  sigEl('photo-box').style.display = (currentUser && currentTraceId && TRACES[currentTraceId] && !nav && sigValidated()) ? 'block' : 'none';
+  if (photoBlob && photoTrace !== currentTraceId) photoReset();
+  const cle = currentTraceId + '|' + (currentUser ? currentUser.uid : '');
+  if (map && currentTraceId && cle !== photosDe) { photosDe = cle; photoMarques.forEach(m => map.removeLayer(m)); photoMarques = []; chargerPhotos(); }
+}, 700);
+
 /* Parcours qui se chevauchent : un signalement compte sur TOUS les tracés passant à moins de SIG_SHARED_M de son repère.
    Une seule écoute de la collection, partagée entre la fiche et les compteurs. */
 const SIG_SHARED_M = 30;
@@ -6844,7 +6941,7 @@ function openTrace(id) {
 function initOrUpdateMap(trace) {
   if (!map) {
     map = L.map('map');
-    map.on('click', (e) => sigMapClick(e));
+    map.on('click', (e) => { sigMapClick(e); photoMapClick(e); });
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
