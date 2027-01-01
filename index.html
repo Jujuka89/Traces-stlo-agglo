@@ -1080,6 +1080,15 @@
       <button type="button" class="btn btn-outline" id="admin-lieux-lock" aria-pressed="true" style="width:auto; padding:8px 12px; margin:0 0 8px;">🔒 Carte verrouillée</button>
       <button type="button" class="btn btn-outline" id="admin-wc-import" style="width:auto; padding:8px 12px; margin:0 0 8px;">🚻 Importer les toilettes publiques (OpenStreetMap)</button>
       <button type="button" class="btn btn-outline" id="admin-eau-import" style="width:auto; padding:8px 12px; margin:0 0 8px;">💧 Importer les points d’eau potable (OpenStreetMap)</button>
+      <button type="button" class="btn btn-outline" id="admin-photo-open" style="width:auto; padding:8px 12px; margin:0 0 8px;">📷 Ajouter une photo</button>
+      <input type="file" id="admin-photo-fichier" accept="image/*" style="display:none;">
+      <div id="admin-photo-options" style="display:none; margin-bottom:8px;">
+        <input type="text" id="admin-photo-titre" maxlength="60" placeholder="Titre de la photo (facultatif)" autocomplete="off" style="box-sizing:border-box; width:100%; margin-bottom:8px; padding:9px 10px; border-radius:10px; border:1px solid var(--line); background:var(--surface-2); color:var(--text); font-size:16px;">
+        <input type="text" id="admin-photo-auteur" maxlength="60" placeholder="© Auteur de la photo (vide = votre nom)" autocomplete="off" style="box-sizing:border-box; width:100%; margin-bottom:8px; padding:9px 10px; border-radius:10px; border:1px solid var(--line); background:var(--surface-2); color:var(--text); font-size:16px;">
+        <label style="margin-right:14px; font-size:13px; color:var(--text); cursor:pointer;"><input type="checkbox" id="admin-photo-brillant"> ✨ Contour brillant</label>
+        <label style="margin-right:14px; font-size:13px; color:var(--text); cursor:pointer;"><input type="checkbox" id="admin-photo-principale"> 📌 Photo principale</label>
+      </div>
+      <div id="admin-photo-msg" style="font-size:13px; color:var(--text-dim); margin-bottom:6px;"></div>
       <div id="admin-lieux-map" style="width:100%; height:420px; border-radius:10px; overflow:hidden;"></div>
       <div class="msg" id="admin-lieux-msg" style="margin-top:8px;"></div>
       <div id="admin-lieux-list" style="margin-top:6px;"></div>
@@ -4216,6 +4225,55 @@ Object.keys(IMPORTS_OSM).forEach(type => document.getElementById(IMPORTS_OSM[typ
 
 /* ---------- ADMIN : une seule carte pour les lieux favoris et les parkings ---------- */
 let adminLieuxMap = null, adminLieuxLayer = null, adminLieuxTraces = null;
+/* Ajout d'une photo depuis la carte admin : choisir la photo, puis toucher la carte (à 100 m maximum d'un parcours). */
+let adminPhotoBlob = null;
+const adminEl = (id) => document.getElementById(id);
+function adminPhotoReset(msg) {
+  adminPhotoBlob = null;
+  adminEl('admin-photo-options').style.display = 'none';
+  adminEl('admin-photo-open').textContent = '📷 Ajouter une photo';
+  adminEl('admin-photo-msg').textContent = msg || '';
+}
+adminEl('admin-photo-open').addEventListener('click', () => {
+  if (adminPhotoBlob) { adminPhotoReset(); return; }
+  adminEl('admin-photo-fichier').click();
+});
+adminEl('admin-photo-fichier').addEventListener('change', async (e) => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  try {
+    adminPhotoBlob = await photoReduire(f);
+    adminEl('admin-photo-titre').value = ''; adminEl('admin-photo-auteur').value = '';
+    adminEl('admin-photo-brillant').checked = false; adminEl('admin-photo-principale').checked = false;
+    adminEl('admin-photo-options').style.display = 'block';
+    adminEl('admin-photo-open').textContent = 'Annuler la photo';
+    adminEl('admin-photo-msg').textContent = '👉 Remplissez si besoin, puis touchez sur la carte l\'endroit de la photo.';
+  } catch (err) { adminPhotoReset('Photo illisible.'); }
+});
+async function adminPhotoPlacer(latlng) {
+  let trace = null, dist = Infinity; // parcours le plus proche du point touché
+  Object.entries(TRACES).forEach(([id, t]) => {
+    const coords = t.coords;
+    if (!coords || coords.length < 2) return;
+    const d = navLocate(coords, navBuildCum(coords), latlng.lat, latlng.lng, 0, coords.length - 2).d;
+    if (d < dist) { dist = d; trace = id; }
+  });
+  if (!trace || dist > PHOTO_PROCHE_M) { adminEl('admin-photo-msg').textContent = 'Touchez à ' + PHOTO_PROCHE_M + ' m maximum d\'un parcours.'; return; }
+  const f = new FormData();
+  f.append('photo', adminPhotoBlob, 'photo.jpg'); f.append('trace', trace);
+  f.append('lat', latlng.lat.toFixed(6)); f.append('lon', latlng.lng.toFixed(6));
+  f.append('titre', adminEl('admin-photo-titre').value.trim());
+  f.append('auteur', adminEl('admin-photo-auteur').value.trim());
+  if (adminEl('admin-photo-brillant').checked) f.append('brillant', '1');
+  if (adminEl('admin-photo-principale').checked) f.append('principale', '1');
+  adminPhotoReset('Envoi…');
+  try {
+    await photoApi('/photos', { method: 'POST', body: f });
+    adminPhotoReset('✅ Photo publiée sur « ' + (TRACES[trace].name || trace) + ' ».');
+    chargerPhotos();
+  } catch (err) { adminPhotoReset('Échec de l\'envoi : ' + err.message); }
+}
 // Cadenas de la carte des lieux : verrouillée à chaque chargement (aucun point déplacé ni ajouté par erreur)
 let adminLieuxLocked = true;
 document.getElementById('admin-lieux-lock').addEventListener('click', (ev) => {
@@ -4342,6 +4400,7 @@ function renderAdminLieux() {
     adminLieuxTraces = L.layerGroup().addTo(adminLieuxMap);
     adminLieuxLayer = L.layerGroup().addTo(adminLieuxMap);
     adminLieuxMap.on('click', (ev) => {
+      if (adminPhotoBlob) { adminPhotoPlacer(ev.latlng); return; } // photo en attente : prioritaire, même carte verrouillée
       if (adminLieuxLocked) return; // cadenas fermé : pas d'ajout de lieu
       const type = selType.value || 'autre';
       const nomEl = document.getElementById('admin-lieu-nom'), textEl = document.getElementById('admin-lieu-text');
