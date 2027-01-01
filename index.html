@@ -4278,7 +4278,7 @@ async function adminPhotoPlacer(latlng) {
     const d = navLocate(coords, navBuildCum(coords), latlng.lat, latlng.lng, 0, coords.length - 2).d;
     if (d < dist) { dist = d; trace = id; }
   });
-  if (!trace || dist > PHOTO_PROCHE_M) { adminEl('admin-photo-msg').textContent = 'Touchez à ' + PHOTO_PROCHE_M + ' m maximum d\'un parcours.'; return; }
+  if (!trace) { adminEl('admin-photo-msg').textContent = 'Les parcours ne sont pas encore chargés. Réessayez.'; return; } // admin : aucune limite de distance
   const f = new FormData();
   f.append('photo', adminPhotoBlob, 'photo.jpg'); f.append('trace', trace);
   f.append('lat', latlng.lat.toFixed(6)); f.append('lon', latlng.lng.toFixed(6));
@@ -4289,7 +4289,7 @@ async function adminPhotoPlacer(latlng) {
   adminPhotoReset('Envoi…');
   try {
     await photoApi('/photos', { method: 'POST', body: f });
-    adminPhotoReset('✅ Photo publiée sur « ' + (TRACES[trace].name || trace) + ' ».');
+    adminPhotoReset('✅ Photo publiée sur « ' + (TRACES[trace].name || trace) + ' » (à ' + Math.round(dist) + ' m du tracé).');
     chargerPhotos();
   } catch (err) { adminPhotoReset('Échec de l\'envoi : ' + err.message); }
 }
