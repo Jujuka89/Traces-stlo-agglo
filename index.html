@@ -1134,7 +1134,8 @@
       <div id="sig-choices" style="display:none; flex-wrap:wrap; gap:8px; margin-top:8px; justify-content:center;"></div>
       <div id="sig-msg" style="font-size:13px; color:var(--text-dim); margin-top:6px;"></div>
       <input type="file" id="photo-fiche-fichier" accept="image/*" style="display:none;">
-      <div id="photo-msg" style="font-size:13px; color:var(--text-dim); margin-top:6px;"></div>
+      <label id="photo-brillant-ligne" style="display:none; margin-top:8px; font-size:13px; color:var(--text); cursor:pointer;"><input type="checkbox" id="photo-brillant"> ✨ Contour brillant</label>
+      <div id="photo-fiche-msg" style="font-size:13px; color:var(--text-dim); margin-top:6px;"></div>
     </div>
 
 
@@ -4638,8 +4639,9 @@ async function photoApi(chemin, options = {}) {
 }
 function photoReset(msg) {
   photoBlob = null;
+  sigEl('photo-brillant-ligne').style.display = 'none';
   sigEl('photo-open').textContent = '📷 Photo';
-  sigEl('photo-msg').textContent = msg || '';
+  sigEl('photo-fiche-msg').textContent = msg || '';
 }
 async function photoReduire(fichier) {
   const img = await createImageBitmap(fichier, { imageOrientation: 'from-image' });
@@ -4661,8 +4663,10 @@ sigEl('photo-fiche-fichier').addEventListener('change', async (e) => {
   if (!f) return;
   try {
     photoBlob = await photoReduire(f); photoTrace = currentTraceId;
+    sigEl('photo-brillant').checked = false;
+    sigEl('photo-brillant-ligne').style.display = isAdmin() ? 'block' : 'none';
     sigEl('photo-open').textContent = 'Annuler';
-    sigEl('photo-msg').textContent = '👉 Touchez sur la carte l\'endroit de la photo.';
+    sigEl('photo-fiche-msg').textContent = '👉 Touchez sur la carte l\'endroit de la photo.';
   } catch (err) { photoReset('Photo illisible.'); }
 });
 async function photoMapClick(e) {
@@ -4670,10 +4674,11 @@ async function photoMapClick(e) {
   const coords = TRACES[currentTraceId].coords, cum = navBuildCum(coords);
   const loc = navLocate(coords, cum, e.latlng.lat, e.latlng.lng, 0, coords.length - 2);
   const px = map.distance(map.containerPointToLatLng([0, 0]), map.containerPointToLatLng([25, 0]));
-  if (loc.d > Math.max(SIG_MAX_TRACE_M, px)) { sigEl('photo-msg').textContent = 'Touchez plus près du tracé.'; return; }
+  if (loc.d > Math.max(SIG_MAX_TRACE_M, px)) { sigEl('photo-fiche-msg').textContent = 'Touchez plus près du tracé.'; return; }
   const [lat, lon] = navPointAt(coords, cum, loc.along);
   const f = new FormData();
   f.append('photo', photoBlob, 'photo.jpg'); f.append('trace', currentTraceId); f.append('lat', lat); f.append('lon', lon);
+  if (isAdmin() && sigEl('photo-brillant').checked) f.append('brillant', '1');
   photoReset('Envoi…');
   try {
     const d = await photoApi('/photos', { method: 'POST', body: f });
@@ -4702,9 +4707,11 @@ function afficherPhotos() {
     };
     if (isAdmin() && !p.ok) bouton('✅ Valider', () => photoApi('/valider?id=' + p.id, { method: 'POST' }));
     if (isAdmin() || p.mienne) bouton('🗑 Supprimer', async () => { if (confirm('Supprimer cette photo ?')) await photoApi('/photos?id=' + p.id, { method: 'DELETE' }); });
-    // même rond doré que les photos coup de cœur ajoutées par l'admin
+    // contour normal (blanc), ou brillant (doré avec étoiles) si l'admin l'a choisi
+    const contour = p.brillant ? 'border:2px solid #ffd43b; box-shadow:0 0 8px 2px rgba(255,200,40,.9);' : 'border:2px solid #fff; box-shadow:0 1px 4px rgba(0,0,0,.5);';
+    const etoiles = p.brillant ? '<span class="cb-star cb-s1">✦</span><span class="cb-star cb-s2">✦</span><span class="cb-star cb-s3">✦</span>' : '';
     const icon = L.divIcon({ className: '', iconSize: [44, 44], iconAnchor: [22, 22],
-      html: '<div class="map-photo coeur-bleu photo-etoiles" style="width:44px; height:44px;' + (p.ok ? '' : ' opacity:0.55;') + '"><img src="' + src + '" alt="" style="display:block; box-sizing:border-box; width:44px; height:44px; object-fit:cover; border:2px solid #ffd43b; border-radius:50%; box-shadow:0 0 8px 2px rgba(255,200,40,.9);"><span class="cb-star cb-s1">✦</span><span class="cb-star cb-s2">✦</span><span class="cb-star cb-s3">✦</span></div>' });
+      html: '<div class="map-photo coeur-bleu photo-etoiles" style="width:44px; height:44px;' + (p.ok ? '' : ' opacity:0.55;') + '"><img src="' + src + '" alt="" style="display:block; box-sizing:border-box; width:44px; height:44px; object-fit:cover; border-radius:50%; ' + contour + '">' + etoiles + '</div>' });
     photoMarques.push(L.marker([p.lat, p.lon], { icon, zIndexOffset: 700 }).addTo(map).bindPopup(box, { minWidth: 200 })
       // l'image n'est téléchargée que lorsqu'on ouvre le repère
       .on('popupopen', ev => { const im = box.querySelector('img'); if (!im.src) { im.onload = () => ev.popup.update(); im.src = im.dataset.src; } }));
