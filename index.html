@@ -4628,7 +4628,7 @@ setInterval(() => {
   if (sigPickTrace && sigPickTrace !== currentTraceId) { sigPickTrace = null; sigReset(); }
 }, 700);
 /* ---------- PHOTOS SUR LA CARTE DE LA FICHE (stockées chez Cloudflare) ---------- */
-const URL_PHOTOS = ''; // adresse du Worker, sans « / » final. Vide = fonction masquée.
+const URL_PHOTOS = 'https://photos-parcours.juliendu50750.workers.dev'; // adresse du Worker, sans « / » final. Vide = fonction masquée.
 let photoBlob = null, photoTrace = null, photosListe = [], photoMarques = [], photosDe = null;
 
 async function photoApi(chemin, options = {}) {
