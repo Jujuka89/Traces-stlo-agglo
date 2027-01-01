@@ -4675,13 +4675,14 @@ async function photoMapClick(e) {
     chargerPhotos();
   } catch (err) { photoReset('Échec de l\'envoi : ' + err.message); }
 }
+const PHOTO_PROCHE_M = 100; // une photo s'affiche sur toutes les traces passant à moins de 100 m
 function afficherPhotos() {
   photoMarques.forEach(m => map.removeLayer(m));
   photoMarques = [];
   const coords = TRACES[currentTraceId] && TRACES[currentTraceId].coords;
   if (!coords) return;
   const cum = navBuildCum(coords);
-  photosListe.filter(p => p.trace === currentTraceId || navLocate(coords, cum, p.lat, p.lon, 0, coords.length - 2).d <= SIG_SHARED_M).forEach(p => photoMarques.push(marqueurParticipant(p).addTo(map)));
+  photosListe.filter(p => p.trace === currentTraceId || navLocate(coords, cum, p.lat, p.lon, 0, coords.length - 2).d <= PHOTO_PROCHE_M).forEach(p => photoMarques.push(marqueurParticipant(p).addTo(map)));
 }
 function marqueurParticipant(p) {
     const src = URL_PHOTOS + '/img/' + p.id;
