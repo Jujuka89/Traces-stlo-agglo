@@ -4325,6 +4325,17 @@ const atDist = p => p.reduce((d, x, i) => i ? d + haversineMeters(p[i - 1][0], p
 const AT_AVIS = { TOP: '#00a344', Bien: '#1e88e5', Nul: '#222222', 'Sens idéal': '#ffd000' };
 let atNotesListe = []; // segments notés, gardés sur cet appareil (rien dans Firebase)
 try { atNotesListe = JSON.parse(localStorage.getItem('atelierNotes')) || []; } catch (e) {}
+function atFleches(pts) { // grosses flèches (repères) : toujours au-dessus des tracés, visibles à tous les zooms
+  const cum = navBuildCum(pts), total = cum[cum.length - 1];
+  const nb = Math.min(12, Math.max(1, Math.round(total / 250)));
+  for (let k = 0; k < nb; k++) {
+    const d = total * (k + 0.5) / nb;
+    const a = navPointAt(pts, cum, Math.max(0, d - 15)), z = navPointAt(pts, cum, Math.min(total, d + 15));
+    const angle = Math.atan2((z[1] - a[1]) * Math.cos(a[0] * Math.PI / 180), z[0] - a[0]) * 180 / Math.PI;
+    L.marker(navPointAt(pts, cum, d), { interactive: false, zIndexOffset: 900, icon: L.divIcon({ className: '', iconSize: [40, 40], iconAnchor: [20, 20],
+      html: '<svg width="40" height="40" viewBox="0 0 40 40" style="transform:rotate(' + angle.toFixed(0) + 'deg)"><path d="M20 2 L36 34 L20 26 L4 34 Z" fill="#ffd000" stroke="#000" stroke-width="3" stroke-linejoin="round"/></svg>' }) }).addTo(atelier.notes);
+  }
+}
 function atNotes() {
   try { localStorage.setItem('atelierNotes', JSON.stringify(atNotesListe)); } catch (e) { atEl('help').textContent = '⚠️ Impossible d’enregistrer les notes sur cet appareil.'; }
   atelier.notes.clearLayers(); atEl('notes').textContent = '';
@@ -4334,7 +4345,7 @@ function atNotes() {
     if (nul) L.polyline(n.pts, { color: '#6b6b6b', weight: 11, dashArray: '4 8', lineCap: 'butt', interactive: false }).addTo(atelier.notes);
     L.polyline(n.pts, { color: nul ? '#ffffff' : AT_AVIS[n.avis], weight: nul ? 7 : 9, opacity: nul ? 0.65 : 1, interactive: false })
       .bindTooltip(escHtml(texte), { permanent: true }).addTo(atelier.notes);
-    if (n.avis === 'Sens idéal') L.polylineDecorator(n.pts, { patterns: [{ offset: 25, repeat: 70, symbol: L.Symbol.arrowHead({ pixelSize: 13, headAngle: 45, polygon: true, pathOptions: { color: '#000', fillColor: '#000', fillOpacity: 1, weight: 1, interactive: false } }) }] }).addTo(atelier.notes);
+    if (n.avis === 'Sens idéal') atFleches(n.pts);
     const ligne = document.createElement('div');
     ligne.style.cssText = 'font-size:13px; margin-bottom:4px; cursor:pointer;';
     ligne.innerHTML = '<b style="color:' + (n.avis === 'Nul' ? 'var(--text-dim)' : AT_AVIS[n.avis]) + '">' + escHtml(texte) + '</b> · ' + Math.round(atDist(n.pts)) + ' m ';
@@ -4405,7 +4416,7 @@ function atDessiner() {
   atEl('info').textContent = atelier.pieces.length ? 'Total : ' + ((atelier.pieces.reduce((d, p) => d + atDist(p), 0) + liaisons) / 1000).toFixed(1) +
     ' km, dont ' + Math.round(liaisons) + ' m de liaisons droites (pointillés).' : '';
   atGarder();
-  atelier.notes?.eachLayer(l => l.bringToFront()); // la couleur de la note recouvre le tracé
+  atelier.notes?.eachLayer(l => l.bringToFront?.()); // la couleur de la note recouvre le tracé
 }
 function atMode(mode) {
   atelier.mode = mode; atelier.debut = atelier.dessin = null;
