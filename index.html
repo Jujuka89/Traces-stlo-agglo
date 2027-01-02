@@ -1087,7 +1087,7 @@
         <div id="at-help" style="font-size:13px; color:var(--text-dim); margin:2px 0 8px;"></div>
         <div style="position:relative;">
           <div id="at-map" style="width:100%; height:460px; border-radius:10px; overflow:hidden;"></div>
-          <div style="position:absolute; top:8px; left:50px; right:56px; z-index:1000; display:flex; flex-wrap:wrap; justify-content:center; gap:4px; pointer-events:none;" id="at-barre"><button id="at-cut" type="button" title="Couper un bout" aria-label="Couper un bout" style="width:34px; height:34px; padding:0; border-radius:8px; border:1px solid #999; background:#fff; color:#111; font-size:17px; cursor:pointer; pointer-events:auto; box-shadow:0 1px 4px rgba(0,0,0,.4);">✂️</button><button id="at-gomme" type="button" title="Gomme" aria-label="Gomme" style="width:34px; height:34px; padding:0; border-radius:8px; border:1px solid #999; background:#fff; color:#111; font-size:17px; cursor:pointer; pointer-events:auto; box-shadow:0 1px 4px rgba(0,0,0,.4);">🧽</button><button id="at-move" type="button" title="Déplacer des points" aria-label="Déplacer des points" style="width:34px; height:34px; padding:0; border-radius:8px; border:1px solid #999; background:#fff; color:#111; font-size:17px; cursor:pointer; pointer-events:auto; box-shadow:0 1px 4px rgba(0,0,0,.4);">✋</button><button id="at-draw" type="button" title="Dessiner" aria-label="Dessiner" style="width:34px; height:34px; padding:0; border-radius:8px; border:1px solid #999; background:#fff; color:#111; font-size:17px; cursor:pointer; pointer-events:auto; box-shadow:0 1px 4px rgba(0,0,0,.4);">✏️</button><button id="at-note" type="button" title="Noter un segment" aria-label="Noter un segment" style="width:34px; height:34px; padding:0; border-radius:8px; border:1px solid #999; background:#fff; color:#111; font-size:17px; cursor:pointer; pointer-events:auto; box-shadow:0 1px 4px rgba(0,0,0,.4);">🏷️</button><button id="at-del" type="button" title="Supprimer au toucher" aria-label="Supprimer au toucher" style="width:34px; height:34px; padding:0; border-radius:8px; border:1px solid #999; background:#fff; color:#111; font-size:17px; cursor:pointer; pointer-events:auto; box-shadow:0 1px 4px rgba(0,0,0,.4);">🗑️</button><button id="at-undo" type="button" title="Annuler" aria-label="Annuler" style="width:34px; height:34px; padding:0; border-radius:8px; border:1px solid #999; background:#fff; color:#111; font-size:17px; cursor:pointer; pointer-events:auto; box-shadow:0 1px 4px rgba(0,0,0,.4);">↶</button></div>
+          <div style="position:absolute; top:8px; left:50px; right:56px; z-index:1000; display:flex; flex-wrap:wrap; justify-content:center; gap:4px; pointer-events:none;" id="at-barre"><button id="at-cut" type="button" title="Couper un bout" aria-label="Couper un bout" style="width:34px; height:34px; padding:0; border-radius:8px; border:1px solid #999; background:#fff; color:#111; font-size:17px; cursor:pointer; pointer-events:auto; box-shadow:0 1px 4px rgba(0,0,0,.4);">✂️</button><button id="at-gomme" type="button" title="Gomme" aria-label="Gomme" style="width:34px; height:34px; padding:0; border-radius:8px; border:1px solid #999; background:#fff; color:#111; font-size:17px; cursor:pointer; pointer-events:auto; box-shadow:0 1px 4px rgba(0,0,0,.4);">🧽</button><button id="at-move" type="button" title="Déplacer des points" aria-label="Déplacer des points" style="width:34px; height:34px; padding:0; border-radius:8px; border:1px solid #999; background:#fff; color:#111; font-size:17px; cursor:pointer; pointer-events:auto; box-shadow:0 1px 4px rgba(0,0,0,.4);">✋</button><button id="at-draw" type="button" title="Dessiner" aria-label="Dessiner" style="width:34px; height:34px; padding:0; border-radius:8px; border:1px solid #999; background:#fff; color:#111; font-size:17px; cursor:pointer; pointer-events:auto; box-shadow:0 1px 4px rgba(0,0,0,.4);">✏️</button><button id="at-note" type="button" title="Noter un segment" aria-label="Noter un segment" style="width:34px; height:34px; padding:0; border-radius:8px; border:1px solid #999; background:#fff; color:#111; font-size:17px; cursor:pointer; pointer-events:auto; box-shadow:0 1px 4px rgba(0,0,0,.4);">🏷️</button><button id="at-del" type="button" title="Supprimer au toucher" aria-label="Supprimer au toucher" style="width:34px; height:34px; padding:0; border-radius:8px; border:1px solid #999; background:#fff; color:#111; font-size:17px; cursor:pointer; pointer-events:auto; box-shadow:0 1px 4px rgba(0,0,0,.4);">🗑️</button><button id="at-magic" type="button" title="Relier tous les morceaux" aria-label="Relier tous les morceaux" style="width:34px; height:34px; padding:0; border-radius:8px; border:1px solid #999; background:#fff; color:#111; font-size:17px; cursor:pointer; pointer-events:auto; box-shadow:0 1px 4px rgba(0,0,0,.4);">🪄</button><button id="at-undo" type="button" title="Annuler" aria-label="Annuler" style="width:34px; height:34px; padding:0; border-radius:8px; border:1px solid #999; background:#fff; color:#111; font-size:17px; cursor:pointer; pointer-events:auto; box-shadow:0 1px 4px rgba(0,0,0,.4);">↶</button></div>
         </div>
         <div id="at-list" style="margin:8px 0;"></div>
         <div id="at-notes" style="margin:8px 0;"></div>
@@ -4510,6 +4510,34 @@ function atBrancherGomme() {
   boite.addEventListener('pointermove', ev => { if (atelier.mode === 'gomme' && avant && ev.isPrimary && ev.buttons) gommer(ev); });
   ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => boite.addEventListener(t, () => { avant = null; }));
 }
+// Baguette magique : à partir du morceau 1, accroche à chaque fois le morceau dont un bout est le plus proche
+function atRelier() {
+  if (atelier.pieces.length < 2) { atEl('help').textContent = '🪄 Il faut au moins deux morceaux à relier.'; return; }
+  const reste = atelier.pieces.slice(1);
+  let tout = atelier.pieces[0].slice(), total = 0, plusLong = 0;
+  const pont = (a, z) => { // points intermédiaires tous les 20 m, en ligne droite
+    const n = Math.ceil(haversineMeters(a[0], a[1], z[0], z[1]) / 20);
+    return Array.from({ length: Math.max(0, n - 1) }, (_, k) => [a[0] + (z[0] - a[0]) * (k + 1) / n, a[1] + (z[1] - a[1]) * (k + 1) / n,
+      a[2] === null || z[2] === null ? null : +a[2] + (z[2] - a[2]) * (k + 1) / n]);
+  };
+  while (reste.length) {
+    let best = null;
+    reste.forEach((p, i) => [false, true].forEach(inverse => {
+      const q = inverse ? p.slice().reverse() : p;
+      [false, true].forEach(devant => {
+        const a = devant ? q[q.length - 1] : tout[tout.length - 1], z = devant ? tout[0] : q[0];
+        const d = haversineMeters(a[0], a[1], z[0], z[1]);
+        if (!best || d < best.d) best = { i, q, devant, d, a, z };
+      });
+    }));
+    tout = best.devant ? [...best.q, ...pont(best.a, best.z), ...tout] : [...tout, ...pont(best.a, best.z), ...best.q];
+    total += best.d; plusLong = Math.max(plusLong, best.d);
+    reste.splice(best.i, 1);
+  }
+  if (plusLong > 100 && !confirm('Relier en ligne droite : ' + Math.round(total) + ' m ajoutés, la plus longue liaison fait ' + Math.round(plusLong) + ' m. Continuer ?')) return;
+  atSave(); atelier.pieces = [tout]; atelier.debut = atelier.dessin = null; atDessiner();
+  atEl('help').textContent = '🪄 Morceaux reliés (' + Math.round(total) + ' m de liaisons droites). « ↶ » pour revenir en arrière.';
+}
 function atClic(e) {
   const { lat, lng } = e.latlng;
   if (atelier.mode === 'draw') {
@@ -4645,6 +4673,7 @@ atEl('note').addEventListener('click', () => atMode('note'));
 atEl('cut').addEventListener('click', () => atMode('cut'));
 atEl('move').addEventListener('click', () => atMode('move'));
 atEl('gomme').addEventListener('click', () => atMode('gomme'));
+atEl('magic').addEventListener('click', atRelier);
 atEl('del').addEventListener('click', () => atMode('del'));
 atEl('draw').addEventListener('click', () => atMode('draw'));
 atEl('undo').addEventListener('click', () => {
