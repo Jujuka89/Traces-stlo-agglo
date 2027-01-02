@@ -4540,8 +4540,8 @@ atEl('import').addEventListener('change', async e => {
   } catch (err) { alert('Ce fichier n’est pas une sauvegarde de l’atelier.'); }
 });
 atEl('new').addEventListener('click', () => {
-  if (!atelier.map || !confirm('Effacer le tracé en cours ? Les segments notés sont conservés.')) return;
-  atSave(); atReprendre({ pieces: [] }); atDessiner();
+  if (!atelier.map || !confirm('Tout effacer : le tracé en cours ET tous les segments notés ? Les notes seront perdues définitivement.')) return;
+  atSave(); atReprendre({ pieces: [] }); atNotesListe = []; atNotes(); atDessiner();
 });
 atEl('note').addEventListener('click', () => atMode('note'));
 atEl('cut').addEventListener('click', () => atMode('cut'));
