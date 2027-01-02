@@ -4330,7 +4330,9 @@ function atNotes() {
   atelier.notes.clearLayers(); atEl('notes').textContent = '';
   atNotesListe.forEach((n, i) => {
     const texte = n.avis + (n.texte ? ' : ' + n.texte : '');
-    L.polyline(n.pts, { color: AT_AVIS[n.avis], weight: 9, opacity: 1, interactive: false })
+    const nul = n.avis === 'Nul'; // « Nul » : trait estompé entouré de pointillés, sans noir
+    if (nul) L.polyline(n.pts, { color: '#6b6b6b', weight: 11, dashArray: '4 8', lineCap: 'butt', interactive: false }).addTo(atelier.notes);
+    L.polyline(n.pts, { color: nul ? '#ffffff' : AT_AVIS[n.avis], weight: nul ? 7 : 9, opacity: nul ? 0.65 : 1, interactive: false })
       .bindTooltip(escHtml(texte), { permanent: true }).addTo(atelier.notes);
     const ligne = document.createElement('div');
     ligne.style.cssText = 'font-size:13px; margin-bottom:4px; cursor:pointer;';
