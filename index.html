@@ -1079,9 +1079,11 @@
         <select id="at-src" style="padding:9px 10px; border-radius:10px; border:1px solid var(--line); background:var(--surface-2); color:var(--text); font-size:14px; max-width:100%;"></select> <button id="at-add" class="btn btn-outline" type="button" style="width:auto; padding:8px 12px; margin:0 6px 6px 0;">➕ Ajouter</button>
         <div style="font-size:13px; margin:4px 0 8px;">ou un fichier : <input type="file" id="at-file" accept=".gpx"></div>
         <button id="at-cut" class="btn btn-outline" type="button" style="width:auto; padding:8px 12px; margin:0 6px 6px 0;">✂️ Couper un bout</button><button id="at-draw" class="btn btn-outline" type="button" style="width:auto; padding:8px 12px; margin:0 6px 6px 0;">✏️ Dessiner</button><button id="at-undo" class="btn btn-outline" type="button" style="width:auto; padding:8px 12px; margin:0 6px 6px 0;">↶ Annuler</button>
+        <div><button id="at-note" class="btn btn-outline" type="button" style="width:auto; padding:8px 12px; margin:0 6px 6px 0;">🏷 Noter un segment</button><select id="at-avis" style="padding:8px 10px; border-radius:10px; border:1px solid var(--line); background:var(--surface-2); color:var(--text); font-size:14px; max-width:100%; margin:0 6px 6px 0;"><option>TOP</option><option>Bien</option><option>Nul</option></select><input type="text" id="at-remarque" maxlength="60" placeholder="Remarque (facultatif)" style="padding:8px 10px; border-radius:10px; border:1px solid var(--line); background:var(--surface-2); color:var(--text); font-size:14px; max-width:100%; margin:0 6px 6px 0;"></div>
         <div id="at-help" style="font-size:13px; color:var(--text-dim); margin:2px 0 8px;"></div>
         <div id="at-map" style="width:100%; height:460px; border-radius:10px; overflow:hidden;"></div>
         <div id="at-list" style="margin:8px 0;"></div>
+        <div id="at-notes" style="margin:8px 0;"></div>
         <div id="at-info" style="font-size:13px; margin-bottom:8px;"></div>
         <input type="text" id="at-name" maxlength="60" placeholder="Nom du nouveau parcours" style="padding:9px 10px; border-radius:10px; border:1px solid var(--line); background:var(--surface-2); color:var(--text); font-size:14px; max-width:100%;"> <button id="at-save" class="btn btn-outline" type="button" style="width:auto; padding:8px 12px; margin:0 6px 6px 0;">⬇ Télécharger le GPX</button>
       </div>
@@ -4319,6 +4321,27 @@ document.getElementById('admin-lieux-lock').addEventListener('click', (ev) => {
 const atelier = { map: null, layer: null, pieces: [], undo: [], mode: 'cut', debut: null, dessin: null };
 const atEl = id => document.getElementById('at-' + id);
 const atDist = p => p.reduce((d, x, i) => i ? d + haversineMeters(p[i - 1][0], p[i - 1][1], x[0], x[1]) : 0, 0);
+const AT_AVIS = { TOP: '#00a344', Bien: '#1e88e5', Nul: '#222222' };
+let atNotesListe = []; // segments notés, gardés sur cet appareil (rien dans Firebase)
+try { atNotesListe = JSON.parse(localStorage.getItem('atelierNotes')) || []; } catch (e) {}
+function atNotes() {
+  try { localStorage.setItem('atelierNotes', JSON.stringify(atNotesListe)); } catch (e) { atEl('help').textContent = '⚠️ Impossible d’enregistrer les notes sur cet appareil.'; }
+  atelier.notes.clearLayers(); atEl('notes').textContent = '';
+  atNotesListe.forEach((n, i) => {
+    const texte = n.avis + (n.texte ? ' : ' + n.texte : '');
+    L.polyline(n.pts, { color: AT_AVIS[n.avis], weight: 8, opacity: 0.85, interactive: false })
+      .bindTooltip(escHtml(texte), { permanent: true }).addTo(atelier.notes);
+    const ligne = document.createElement('div');
+    ligne.style.cssText = 'font-size:13px; margin-bottom:4px; cursor:pointer;';
+    ligne.innerHTML = '<b style="color:' + (n.avis === 'Nul' ? 'var(--text-dim)' : AT_AVIS[n.avis]) + '">' + escHtml(texte) + '</b> · ' + Math.round(atDist(n.pts)) + ' m ';
+    ligne.onclick = () => atelier.map.fitBounds(n.pts);
+    const bt = document.createElement('button');
+    bt.type = 'button'; bt.textContent = '🗑'; bt.style.cssText = 'margin-left:6px; cursor:pointer;';
+    bt.onclick = e => { e.stopPropagation(); if (confirm('Supprimer cette note ?')) { atNotesListe.splice(i, 1); atNotes(); } };
+    ligne.appendChild(bt);
+    atEl('notes').appendChild(ligne);
+  });
+}
 const atSave = () => { atelier.undo.push(atelier.pieces.slice()); if (atelier.undo.length > 30) atelier.undo.shift(); };
 function atLireGpx(texte) {
   const xml = new DOMParser().parseFromString(texte, 'application/xml');
@@ -4371,7 +4394,7 @@ function atDessiner() {
 }
 function atMode(mode) {
   atelier.mode = mode; atelier.debut = atelier.dessin = null;
-  atEl('help').textContent = mode === 'cut' ? '✂️ Touchez le début puis la fin du bout à supprimer, sur le même morceau.' : '✏️ Touchez la carte point par point (lignes droites, sans altitude). Retouchez le bouton pour un nouveau morceau.';
+  atEl('help').textContent = mode === 'note' ? '🏷 Choisissez l’avis, puis touchez le début et la fin du segment.' : mode === 'cut' ? '✂️ Touchez le début puis la fin du bout à supprimer, sur le même morceau.' : '✏️ Touchez la carte point par point (lignes droites, sans altitude). Retouchez le bouton pour un nouveau morceau.';
   if (atelier.layer) atDessiner();
 }
 function atClic(e) {
@@ -4397,6 +4420,10 @@ function atClic(e) {
     return;
   }
   const p = atelier.pieces[best.i], [a, z] = [atelier.debut.j, best.j].sort((m, n) => m - n);
+  if (atelier.mode === 'note') {
+    if (z > a) atNotesListe.push({ avis: atEl('avis').value, texte: atEl('remarque').value.trim(), pts: p.slice(a, z + 1).map(x => [+x[0].toFixed(6), +x[1].toFixed(6)]) });
+    atEl('remarque').value = ''; atelier.debut = null; atNotes(); return atDessiner();
+  }
   atSave();
   atelier.pieces.splice(best.i, 1, ...[p.slice(0, a + 1), p.slice(z)].filter(q => q.length > 1));
   atelier.debut = null; atDessiner();
@@ -4411,10 +4438,12 @@ document.getElementById('atelier').addEventListener('toggle', e => {
     atelier.coeurs = L.layerGroup().addTo(atelier.map);
     atelier.lieux = L.layerGroup().addTo(atelier.map);
     atelier.photos = L.layerGroup().addTo(atelier.map);
-    L.control.layers({ 'Plan': osm, 'Satellite': sat }, { '❤️ Cœurs et chemins sympas': atelier.coeurs, '💛 Lieux': atelier.lieux, '📷 Photos': atelier.photos }).addTo(atelier.map);
+    atelier.notes = L.layerGroup().addTo(atelier.map);
+    L.control.layers({ 'Plan': osm, 'Satellite': sat }, { '❤️ Cœurs et chemins sympas': atelier.coeurs, '💛 Lieux': atelier.lieux, '📷 Photos': atelier.photos, '🏷 Segments notés': atelier.notes }).addTo(atelier.map);
     atelier.layer = L.layerGroup().addTo(atelier.map);
     atelier.map.on('click', atClic);
     atMode('cut');
+    atNotes();
   }
   setTimeout(() => atelier.map.invalidateSize(), 100);
   atContexte();
@@ -4462,6 +4491,7 @@ atEl('file').addEventListener('change', async e => {
   if (fichier && atelier.map) atAjouter(atLireGpx(await fichier.text()));
   e.target.value = '';
 });
+atEl('note').addEventListener('click', () => atMode('note'));
 atEl('cut').addEventListener('click', () => atMode('cut'));
 atEl('draw').addEventListener('click', () => atMode('draw'));
 atEl('undo').addEventListener('click', () => {
