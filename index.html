@@ -1074,6 +1074,9 @@
         <button class="btn btn-outline" id="admin-overview-fit" type="button" style="width:auto; padding:8px 14px;">🎯 Recentrer</button>
         <div id="admin-overview-check" style="font-size:13px; line-height:1.6; flex:1 1 240px;"></div>
       </div>
+    </div>
+    <div class="section-title" style="margin-top:32px;">🛠 Atelier <span id="admin-atelier-count"></span></div>
+    <div id="admin-atelier-wrap">
     <details class="admin-fold" id="atelier"><summary style="color:var(--accent);">🛠 Atelier de parcours : créer, assembler, couper</summary>
       <div class="admin-card" style="padding:10px;">
         <select id="at-src" style="padding:9px 10px; border-radius:10px; border:1px solid var(--line); background:var(--surface-2); color:var(--text); font-size:14px; max-width:100%;"></select> <button id="at-add" class="btn btn-outline" type="button" style="width:auto; padding:8px 12px; margin:0 6px 6px 0;">➕ Ajouter</button>
@@ -4457,6 +4460,11 @@ function atClic(e) {
   atelier.pieces.splice(best.i, 1, ...[p.slice(0, a + 1), p.slice(z)].filter(q => q.length > 1));
   atelier.debut = null; atDessiner();
 }
+document.getElementById('atelier').closest('.dash-p')?.addEventListener('click', () => {
+  const bloc = document.getElementById('atelier');
+  bloc.open = true;
+  if (!atelier.map) bloc.dispatchEvent(new Event('toggle')); // au cas où les parcours n'étaient pas encore chargés
+});
 document.getElementById('atelier').addEventListener('toggle', e => {
   if (!e.target.open || !isAdmin() || !tracesLoaded) return;
   atEl('src').replaceChildren(...TRACE_LIST.map(t => new Option(t.name + ' (' + t.distance_km + ' km)', t.id)));
@@ -9103,6 +9111,7 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
     [range(titleOf('admin-remarks-count'), el('admin-remarks'))],
     [range(titleOf('admin-sigs-count'), el('admin-sigs'))],
     [range(titleOf('admin-overview-count'), el('admin-overview-map').parentElement)],
+    [range(titleOf('admin-atelier-count'), el('admin-atelier-wrap'))],
     [range(titleOf('admin-lieux-count'), el('admin-lieux-wrap'))],
     [range(titleOf('admin-traces-count'), el('admin-traces').parentElement)]
   ];
@@ -9202,7 +9211,9 @@ document.getElementById('submit-vote').addEventListener('click', async () => {
   #admin-view .dash:not(.single) .dash-p:has(#admin-news-list),
   #admin-view .dash:not(.single) .dash-p:has(#admin-overview-map),
   #admin-view .dash:not(.single) .dash-p:has(#admin-lieux-wrap),
-  #admin-view .dash:not(.single) .dash-p:has(#admin-traces) { display: none; }
+  #admin-view .dash:not(.single) .dash-p:has(#admin-traces),
+  #admin-view .dash:not(.single) .dash-p:has(#atelier) { display: none; }
+  #atelier > summary { display: none; } /* ouvert directement par le menu « Atelier » */
   /* Tableau de bord : 5 dernières activités et 5 derniers signalements, sans les propositions */
   #admin-view .dash:not(.single) .dash-old, #admin-view .dash:not(.single) .dash-p:has(#admin-pending) { display: none; }
   /* Tableau de bord : aucune zone défilante, chaque carré prend la hauteur de son contenu */
