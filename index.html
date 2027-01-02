@@ -4329,7 +4329,7 @@ function atNotes() {
   atelier.notes.clearLayers(); atEl('notes').textContent = '';
   atNotesListe.forEach((n, i) => {
     const texte = n.avis + (n.texte ? ' : ' + n.texte : '');
-    L.polyline(n.pts, { color: AT_AVIS[n.avis], weight: 8, opacity: 0.85, interactive: false })
+    L.polyline(n.pts, { color: AT_AVIS[n.avis], weight: 9, opacity: 1, interactive: false })
       .bindTooltip(escHtml(texte), { permanent: true }).addTo(atelier.notes);
     const ligne = document.createElement('div');
     ligne.style.cssText = 'font-size:13px; margin-bottom:4px; cursor:pointer;';
@@ -4391,6 +4391,7 @@ function atDessiner() {
   });
   atEl('info').textContent = atelier.pieces.length ? 'Total : ' + ((atelier.pieces.reduce((d, p) => d + atDist(p), 0) + liaisons) / 1000).toFixed(1) +
     ' km, dont ' + Math.round(liaisons) + ' m de liaisons droites (pointillés).' : '';
+  atelier.notes?.eachLayer(l => l.bringToFront()); // la couleur de la note recouvre le tracé
 }
 function atMode(mode) {
   atelier.mode = mode; atelier.debut = atelier.dessin = null;
