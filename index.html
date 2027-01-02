@@ -1075,6 +1075,19 @@
         <div id="admin-overview-check" style="font-size:13px; line-height:1.6; flex:1 1 240px;"></div>
       </div>
     </div>
+    <div class="section-title" style="margin-top:32px;">🛠 Atelier de parcours</div>
+    <details class="admin-fold" id="atelier"><summary>Créer un parcours (assembler, couper, dessiner)</summary>
+      <div class="admin-card" style="padding:10px;">
+        <select id="at-src" style="padding:9px 10px; border-radius:10px; border:1px solid var(--line); background:var(--surface-2); color:var(--text); font-size:14px; max-width:100%;"></select> <button id="at-add" class="btn btn-outline" type="button" style="width:auto; padding:8px 12px; margin:0 6px 6px 0;">➕ Ajouter</button>
+        <div style="font-size:13px; margin:4px 0 8px;">ou un fichier : <input type="file" id="at-file" accept=".gpx"></div>
+        <button id="at-cut" class="btn btn-outline" type="button" style="width:auto; padding:8px 12px; margin:0 6px 6px 0;">✂️ Couper un bout</button><button id="at-draw" class="btn btn-outline" type="button" style="width:auto; padding:8px 12px; margin:0 6px 6px 0;">✏️ Dessiner</button><button id="at-undo" class="btn btn-outline" type="button" style="width:auto; padding:8px 12px; margin:0 6px 6px 0;">↶ Annuler</button>
+        <div id="at-help" style="font-size:13px; color:var(--text-dim); margin:2px 0 8px;"></div>
+        <div id="at-map" style="width:100%; height:460px; border-radius:10px; overflow:hidden;"></div>
+        <div id="at-list" style="margin:8px 0;"></div>
+        <div id="at-info" style="font-size:13px; margin-bottom:8px;"></div>
+        <input type="text" id="at-name" maxlength="60" placeholder="Nom du nouveau parcours" style="padding:9px 10px; border-radius:10px; border:1px solid var(--line); background:var(--surface-2); color:var(--text); font-size:14px; max-width:100%;"> <button id="at-save" class="btn btn-outline" type="button" style="width:auto; padding:8px 12px; margin:0 6px 6px 0;">⬇ Télécharger le GPX</button>
+      </div>
+    </details>
     <div class="section-title" style="margin-top:32px;">🗂 Tous les parcours <span id="admin-traces-count"></span></div>
     <div class="page-sub" style="margin-bottom:12px;">Liste complète des parcours. « Mettre en pause » garde le parcours visible mais désactive la navigation et la validation, et le retire des parcours conseillés et des parcours de départ proposés. Le nombre de ⚠️ et 💩 signalés vous aide à repérer un souci.</div>
     <details class="admin-fold"><summary>Afficher la liste des parcours</summary><div id="admin-traces"></div></details>
@@ -4303,6 +4316,139 @@ document.getElementById('admin-lieux-lock').addEventListener('click', (ev) => {
   ev.currentTarget.setAttribute('aria-pressed', String(adminLieuxLocked));
   if (adminLieuxLayer) adminLieuxLayer.eachLayer(m => { if (m.dragging) m.dragging[adminLieuxLocked ? 'disable' : 'enable'](); });
 });
+/* ---------- ATELIER DE PARCOURS (admin) : tout se passe dans le navigateur, rien dans Firebase ---------- */
+const atelier = { map: null, layer: null, pieces: [], undo: [], mode: 'cut', debut: null, dessin: null };
+const atEl = id => document.getElementById('at-' + id);
+const atDist = p => p.reduce((d, x, i) => i ? d + haversineMeters(p[i - 1][0], p[i - 1][1], x[0], x[1]) : 0, 0);
+const atSave = () => { atelier.undo.push(atelier.pieces.slice()); if (atelier.undo.length > 30) atelier.undo.shift(); };
+function atLireGpx(texte) {
+  const xml = new DOMParser().parseFromString(texte, 'application/xml');
+  let pts = Array.from(xml.getElementsByTagName('trkpt'));
+  if (!pts.length) pts = Array.from(xml.getElementsByTagName('rtept'));
+  return pts.map(p => [+p.getAttribute('lat'), +p.getAttribute('lon'), p.getElementsByTagName('ele')[0]?.textContent ?? null]);
+}
+function atAjouter(pts) { // un point au moins tous les 20 m, pour couper précisément
+  if (pts.length < 2) return;
+  const fin = [pts[0]];
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], z = pts[i], n = Math.max(1, Math.ceil(haversineMeters(a[0], a[1], z[0], z[1]) / 20));
+    for (let k = 1; k <= n; k++) fin.push([a[0] + (z[0] - a[0]) * k / n, a[1] + (z[1] - a[1]) * k / n,
+      a[2] === null || z[2] === null ? null : +a[2] + (z[2] - a[2]) * k / n]);
+  }
+  atSave(); atelier.pieces.push(fin); atDessiner();
+  atelier.map.fitBounds(atelier.pieces.flat().map(p => [p[0], p[1]]));
+}
+function atDessiner() {
+  const couleurs = ['#ff7a00', '#1e88e5', '#8e24aa', '#2e7d32', '#e53935'];
+  atelier.layer.clearLayers();
+  atEl('list').textContent = '';
+  let liaisons = 0;
+  atelier.pieces.forEach((p, i) => {
+    const c = couleurs[i % couleurs.length];
+    L.polyline(p.map(x => [x[0], x[1]]), { color: c, weight: 5, interactive: false }).addTo(atelier.layer);
+    L.circleMarker([p[0][0], p[0][1]], { radius: 6, color: c, fillColor: '#fff', fillOpacity: 1, interactive: false })
+      .bindTooltip(String(i + 1), { permanent: true }).addTo(atelier.layer);
+    const suite = atelier.pieces[i + 1];
+    if (suite) {
+      const a = p[p.length - 1], z = suite[0];
+      liaisons += haversineMeters(a[0], a[1], z[0], z[1]);
+      L.polyline([[a[0], a[1]], [z[0], z[1]]], { color: c, weight: 2, dashArray: '4 6', interactive: false }).addTo(atelier.layer);
+    }
+    const ligne = document.createElement('div');
+    ligne.style.cssText = 'font-size:13px; margin-bottom:4px; color:' + c;
+    ligne.textContent = 'Morceau ' + (i + 1) + ' · ' + (atDist(p) / 1000).toFixed(1) + ' km ';
+    [['⬆', () => { if (i) [atelier.pieces[i - 1], atelier.pieces[i]] = [p, atelier.pieces[i - 1]]; }],
+     ['⇄ Inverser', () => { atelier.pieces[i] = p.slice().reverse(); }],
+     ['🗑', () => { atelier.pieces.splice(i, 1); }]].forEach(([nom, action]) => {
+      const bt = document.createElement('button');
+      bt.type = 'button'; bt.textContent = nom; bt.style.cssText = 'margin-left:6px; padding:3px 8px; cursor:pointer;';
+      bt.onclick = () => { atSave(); action(); atelier.debut = atelier.dessin = null; atDessiner(); };
+      ligne.appendChild(bt);
+    });
+    atEl('list').appendChild(ligne);
+  });
+  atEl('info').textContent = atelier.pieces.length ? 'Total : ' + ((atelier.pieces.reduce((d, p) => d + atDist(p), 0) + liaisons) / 1000).toFixed(1) +
+    ' km, dont ' + Math.round(liaisons) + ' m de liaisons droites (pointillés).' : '';
+}
+function atMode(mode) {
+  atelier.mode = mode; atelier.debut = atelier.dessin = null;
+  atEl('help').textContent = mode === 'cut' ? '✂️ Touchez le début puis la fin du bout à supprimer, sur le même morceau.' : '✏️ Touchez la carte point par point (lignes droites, sans altitude). Retouchez le bouton pour un nouveau morceau.';
+  if (atelier.layer) atDessiner();
+}
+function atClic(e) {
+  const { lat, lng } = e.latlng;
+  if (atelier.mode === 'draw') {
+    atSave();
+    const pt = [lat, lng, null];
+    if (atelier.dessin === null) { atelier.dessin = atelier.pieces.length; atelier.pieces.push([pt]); }
+    else atelier.pieces[atelier.dessin] = [...atelier.pieces[atelier.dessin], pt];
+    return atDessiner();
+  }
+  let best = null;
+  atelier.pieces.forEach((p, i) => p.forEach((x, j) => {
+    if (atelier.debut && atelier.debut.i !== i) return;
+    const d = atelier.map.latLngToContainerPoint([x[0], x[1]]).distanceTo(e.containerPoint);
+    if (d < 25 && (!best || d < best.d)) best = { i, j, d };
+  }));
+  if (!best) return;
+  if (!atelier.debut) {
+    atelier.debut = best;
+    const x = atelier.pieces[best.i][best.j];
+    L.circleMarker([x[0], x[1]], { radius: 8, color: '#000', interactive: false }).addTo(atelier.layer);
+    return;
+  }
+  const p = atelier.pieces[best.i], [a, z] = [atelier.debut.j, best.j].sort((m, n) => m - n);
+  atSave();
+  atelier.pieces.splice(best.i, 1, ...[p.slice(0, a + 1), p.slice(z)].filter(q => q.length > 1));
+  atelier.debut = null; atDessiner();
+}
+document.getElementById('atelier').addEventListener('toggle', e => {
+  if (!e.target.open || !isAdmin() || !tracesLoaded) return;
+  atEl('src').replaceChildren(...TRACE_LIST.map(t => new Option(t.name + ' (' + t.distance_km + ' km)', t.id)));
+  if (!atelier.map) {
+    atelier.map = L.map(atEl('map')).setView([49.1155, -1.0905], 12);
+    const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(atelier.map);
+    const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Tiles &copy; Esri' });
+    L.control.layers({ 'Plan': osm, 'Satellite': sat }).addTo(atelier.map);
+    atelier.layer = L.layerGroup().addTo(atelier.map);
+    atelier.map.on('click', atClic);
+    atMode('cut');
+  }
+  setTimeout(() => atelier.map.invalidateSize(), 100);
+});
+atEl('add').addEventListener('click', () => {
+  const t = TRACES[atEl('src').value];
+  if (!t || !atelier.map) return;
+  let pts = [];
+  try { pts = atLireGpx(new TextDecoder().decode(Uint8Array.from(atob(t.gpxBase64), c => c.charCodeAt(0)))); } catch (e) { /* repli ci-dessous */ }
+  atAjouter(pts.length ? pts : t.coords.map(c => [c[0], c[1], null]));
+});
+atEl('file').addEventListener('change', async e => {
+  const fichier = e.target.files[0];
+  if (fichier && atelier.map) atAjouter(atLireGpx(await fichier.text()));
+  e.target.value = '';
+});
+atEl('cut').addEventListener('click', () => atMode('cut'));
+atEl('draw').addEventListener('click', () => atMode('draw'));
+atEl('undo').addEventListener('click', () => {
+  if (!atelier.undo.length) return;
+  atelier.pieces = atelier.undo.pop(); atelier.debut = atelier.dessin = null; atDessiner();
+});
+atEl('save').addEventListener('click', () => {
+  const pts = atelier.pieces.flat();
+  if (pts.length < 2) { atEl('info').textContent = 'Ajoutez d’abord un tracé.'; return; }
+  const nom = atEl('name').value.trim() || 'Nouveau parcours';
+  const gpx = '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Atelier VTT" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>' +
+    nom.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</name><trkseg>\n' +
+    pts.map(p => '<trkpt lat="' + p[0].toFixed(6) + '" lon="' + p[1].toFixed(6) + '">' + (p[2] === null ? '' : '<ele>' + (+p[2]).toFixed(1) + '</ele>') + '</trkpt>').join('\n') +
+    '\n</trkseg></trk></gpx>';
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([gpx], { type: 'application/gpx+xml' }));
+  a.download = nom.replace(/[\\/:*?"<>|]+/g, '-') + '.gpx';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+
 let adminOverviewMap = null, adminOverviewLayer = null, adminOverviewSig = '';
 
 /* Carte de contrôle (admin) : tous les parcours comme sur la page d'accueil, actifs en orange, en pause en gris pointillé,
