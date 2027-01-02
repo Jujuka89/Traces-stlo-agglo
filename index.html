@@ -4325,15 +4325,15 @@ const atDist = p => p.reduce((d, x, i) => i ? d + haversineMeters(p[i - 1][0], p
 const AT_AVIS = { TOP: '#00a344', Bien: '#1e88e5', Nul: '#222222', 'Sens idéal': '#ffd000' };
 let atNotesListe = []; // segments notés, gardés sur cet appareil (rien dans Firebase)
 try { atNotesListe = JSON.parse(localStorage.getItem('atelierNotes')) || []; } catch (e) {}
-function atFleches(pts) { // grosses flèches (repères) : toujours au-dessus des tracés, visibles à tous les zooms
+function atFleches(pts, couche = atelier.notes, couleur = '#ffd000', taille = 40, pas = 250, max = 12) { // grosses flèches (repères) : toujours au-dessus des tracés, visibles à tous les zooms
   const cum = navBuildCum(pts), total = cum[cum.length - 1];
-  const nb = Math.min(12, Math.max(1, Math.round(total / 250)));
+  const nb = Math.min(max, Math.max(1, Math.round(total / pas)));
   for (let k = 0; k < nb; k++) {
     const d = total * (k + 0.5) / nb;
     const a = navPointAt(pts, cum, Math.max(0, d - 15)), z = navPointAt(pts, cum, Math.min(total, d + 15));
     const angle = Math.atan2((z[1] - a[1]) * Math.cos(a[0] * Math.PI / 180), z[0] - a[0]) * 180 / Math.PI;
-    L.marker(navPointAt(pts, cum, d), { interactive: false, zIndexOffset: 900, icon: L.divIcon({ className: '', iconSize: [40, 40], iconAnchor: [20, 20],
-      html: '<svg width="40" height="40" viewBox="0 0 40 40" style="transform:rotate(' + angle.toFixed(0) + 'deg)"><path d="M20 2 L36 34 L20 26 L4 34 Z" fill="#ffd000" stroke="#000" stroke-width="3" stroke-linejoin="round"/></svg>' }) }).addTo(atelier.notes);
+    L.marker(navPointAt(pts, cum, d), { interactive: false, zIndexOffset: taille > 30 ? 900 : 400, icon: L.divIcon({ className: '', iconSize: [taille, taille], iconAnchor: [taille / 2, taille / 2],
+      html: '<svg width="' + taille + '" height="' + taille + '" viewBox="0 0 40 40" style="transform:rotate(' + angle.toFixed(0) + 'deg)"><path d="M20 2 L36 34 L20 26 L4 34 Z" fill="' + couleur + '" stroke="#000" stroke-width="3" stroke-linejoin="round"/></svg>' }) }).addTo(couche);
   }
 }
 function atNotes() {
@@ -4387,6 +4387,7 @@ function atAjouter(pts) { // un point au moins tous les 20 m, pour couper préci
 function atDessiner() {
   const couleurs = ['#ff7a00', '#1e88e5', '#8e24aa', '#2e7d32', '#e53935'];
   atelier.layer.clearLayers();
+  atelier.sens?.clearLayers();
   atEl('list').textContent = '';
   let liaisons = 0;
   atelier.pieces.forEach((p, i) => {
@@ -4394,6 +4395,7 @@ function atDessiner() {
     L.polyline(p.map(x => [x[0], x[1]]), { color: c, weight: 5, interactive: false }).addTo(atelier.layer);
     L.circleMarker([p[0][0], p[0][1]], { radius: 6, color: c, fillColor: '#fff', fillOpacity: 1, interactive: false })
       .bindTooltip(String(i + 1), { permanent: true }).addTo(atelier.layer);
+    if (atelier.sens && p.length > 1) atFleches(p, atelier.sens, c, 24, 600, 30);
     const suite = atelier.pieces[i + 1];
     if (suite) {
       const a = p[p.length - 1], z = suite[0];
@@ -4466,7 +4468,8 @@ document.getElementById('atelier').addEventListener('toggle', e => {
     atelier.lieux = L.layerGroup().addTo(atelier.map);
     atelier.photos = L.layerGroup().addTo(atelier.map);
     atelier.notes = L.layerGroup().addTo(atelier.map);
-    L.control.layers({ 'Plan': osm, 'Satellite': sat }, { '❤️ Cœurs et chemins sympas': atelier.coeurs, '💛 Lieux': atelier.lieux, '📷 Photos': atelier.photos, '🏷 Segments notés': atelier.notes }).addTo(atelier.map);
+    atelier.sens = L.layerGroup().addTo(atelier.map);
+    L.control.layers({ 'Plan': osm, 'Satellite': sat }, { '❤️ Cœurs et chemins sympas': atelier.coeurs, '💛 Lieux': atelier.lieux, '📷 Photos': atelier.photos, '🏷 Segments notés': atelier.notes, '➤ Sens des tracés': atelier.sens }).addTo(atelier.map);
     atelier.layer = L.layerGroup().addTo(atelier.map);
     atelier.map.on('click', atClic);
     try { const t = JSON.parse(localStorage.getItem('atelierTravail')); if (t) atReprendre(t); } catch (e) {}
