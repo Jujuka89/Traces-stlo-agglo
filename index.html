@@ -2854,6 +2854,35 @@ function departVisible(e) {
 // Retire les départs expirés sans recharger la page
 setInterval(() => { try { renderEvents(); renderTraceDeparts(); } catch (e) {} }, 60000);
 
+// Affiche d'un nouvel événement : une seule fois par événement et par appareil, au plus une fois par session
+let popupEvenementFait = false;
+function popupNouvelEvenement(evenements) {
+  if (popupEvenementFait || !departsPublicsRecus) return;
+  const cle = e => e._id || e.titre + '|' + e.date;
+  let vus = [];
+  try { vus = JSON.parse(localStorage.getItem('evenementsVus')) || []; } catch (e) {}
+  const nouveaux = evenements.filter(e => safeUrl(e.affiche, true) && !vus.includes(cle(e)))
+    .sort((a, b) => (b.datePublication?.seconds || 0) - (a.datePublication?.seconds || 0));
+  if (!nouveaux.length) return;
+  popupEvenementFait = true;
+  try { localStorage.setItem('evenementsVus', JSON.stringify(vus.concat(nouveaux.map(cle)).slice(-200))); } catch (e) {}
+  const fond = document.createElement('div');
+  fond.style.cssText = 'position:fixed; inset:0; z-index:20000; background:rgba(0,0,0,.85); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:16px; box-sizing:border-box;';
+  fond.setAttribute('role', 'dialog');
+  fond.setAttribute('aria-modal', 'true');
+  const image = document.createElement('img');
+  image.src = safeUrl(nouveaux[0].affiche, true);
+  image.alt = 'Affiche de l’événement ' + (nouveaux[0].titre || '');
+  image.style.cssText = 'max-width:100%; max-height:calc(100% - 70px); object-fit:contain; border-radius:12px;';
+  const fermer = document.createElement('button');
+  fermer.type = 'button';
+  fermer.className = 'btn btn-primary';
+  fermer.textContent = 'Fermer';
+  fermer.style.cssText = 'width:auto; padding:11px 30px; flex:none;';
+  fermer.onclick = () => fond.remove();
+  fond.append(image, fermer);
+  document.body.appendChild(fond);
+}
 function renderEvents() {
   const list = document.getElementById('events-list');
   const today = new Date(); today.setHours(0, 0, 0, 0);
@@ -2870,6 +2899,7 @@ function renderEvents() {
   // Les départs proposés (avec niveau) ne sont pas des événements : ils n'apparaissent pas dans la page Événements
   const evenements = upcoming.filter(e => !e.niveau);
   renderHomeNextEvent(evenements[0]);
+  popupNouvelEvenement(evenements);
   renderNews(newsShown); // le bandeau reprend les nouveaux départs proposés
   if (!evenements.length) {
     list.innerHTML = '<div class="events-empty">Aucun événement à venir pour le moment.</div>';
