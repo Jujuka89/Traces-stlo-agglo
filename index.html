@@ -5884,7 +5884,7 @@ function renderLevelEstimate(uid, entries) {
   const est = estimateLevel(entries);
   box.style.display = 'block';
   if (!est) {
-    box.innerHTML = '<div class="stat-label">Niveau estimé</div><div style="font-size:14px; margin-top:6px;">Validez un parcours avec une trace GPX pour obtenir une estimation de votre niveau.</div>';
+    box.innerHTML = '<div class="stat-label">Niveau estimé</div><div style="font-size:14px; margin-top:6px;">Validez un parcours avec le GPS du site ou une trace GPX pour obtenir une estimation de votre niveau.</div>';
     return;
   }
   const l = DEPART_LEVELS.find(x => x.n === est.n);
@@ -6792,14 +6792,14 @@ document.addEventListener('visibilitychange', () => { if (nav && document.visibi
 const CHECK_COUNT = 10, CHECK_RADIUS_M = 100;
 const checkKey = () => 'passages10_' + (currentUser?.uid || '') + '_' + currentTraceId;
 function navChecksInit() {
-  let done = [];
+  let done = [], at = [];
   try { // passages gardés 12 h : un rechargement de la page ne fait pas tout perdre
     const saved = JSON.parse(localStorage.getItem(checkKey()) || 'null');
-    if (saved && Date.now() - saved.t < 12 * 3600000) done = saved.done;
+    if (saved && Date.now() - saved.t < 12 * 3600000) { done = saved.done; at = saved.at || []; }
   } catch (e) { /* facultatif */ }
   nav.checks = Array.from({ length: CHECK_COUNT }, (_, i) => {
     const ll = navPointAt(nav.coords, nav.cum, nav.total * (2 * i + 1) / (2 * CHECK_COUNT));
-    return { ll, done: done.includes(i), marker: L.marker(ll, { interactive: false }).addTo(map) };
+    return { ll, done: done.includes(i), at: at[i] || 0, marker: L.marker(ll, { interactive: false }).addTo(map) };
   });
   navChecksShow();
 }
@@ -6814,26 +6814,35 @@ function navChecksUpdate(lat, lon, acc) {
   if (acc > 60) return; // position trop imprécise
   let changed = false;
   nav.checks.forEach(c => {
-    if (!c.done && haversineMeters(lat, lon, c.ll[0], c.ll[1]) <= CHECK_RADIUS_M) { c.done = true; changed = true; }
+    if (!c.done && haversineMeters(lat, lon, c.ll[0], c.ll[1]) <= CHECK_RADIUS_M) { c.done = true; c.at = Date.now(); changed = true; }
   });
   if (!changed) return;
   if (navigator.vibrate) navigator.vibrate(200);
-  try { localStorage.setItem(checkKey(), JSON.stringify({ t: Date.now(), done: nav.checks.map((c, i) => c.done ? i : -1).filter(i => i >= 0) })); } catch (e) { /* facultatif */ }
+  try { localStorage.setItem(checkKey(), JSON.stringify({ t: Date.now(), done: nav.checks.map((c, i) => c.done ? i : -1).filter(i => i >= 0), at: nav.checks.map(c => c.at) })); } catch (e) { /* facultatif */ }
   navChecksShow();
+}
+/* Durée estimée du circuit : du premier au dernier point de passage (9 intervalles sur 10), ramenée au tracé entier.
+   Renvoie null si une heure manque ou si la vitesse obtenue n'est pas plausible à vélo. */
+function navDureeEstimee(traceId) {
+  const heures = nav.checks.map(c => c.at), st = TRACES[traceId]?.stats;
+  if (!st || heures.some(h => !h)) return null;
+  const sec = Math.round((Math.max(...heures) - Math.min(...heures)) / 1000 * CHECK_COUNT / (CHECK_COUNT - 1));
+  const vitesse = (st.distance_km + st.gain_m / 100) / (sec / 3600);
+  return sec > 300 && vitesse >= 4 && vitesse <= 35 ? sec : null;
 }
 document.getElementById('nav-validate').addEventListener('click', async () => {
   if (!nav || !currentUser) return;
-  const traceId = currentTraceId, key = checkKey();
+  const traceId = currentTraceId, key = checkKey(), duree = navDureeEstimee(traceId);
   stopNav();
   if (isValidatedForCurrentTrace) { // déjà validé avec une photo : on ajoute la preuve GPS sans changer la date
     if (delaiDepasse()) { validateMsg.className = 'msg err'; validateMsg.textContent = MSG_DELAI; validateMsg.scrollIntoView({ block: 'center' }); return; }
     try {
-      await updateDoc(doc(db, 'traces', traceId, 'validations', currentUser.uid), { viaGpx: true, ajoutLe: serverTimestamp(), ajoutPts: POINTS_GPX });
+      await updateDoc(doc(db, 'traces', traceId, 'validations', currentUser.uid), { viaGpx: true, ajoutLe: serverTimestamp(), ajoutPts: POINTS_GPX, ...(duree ? { dureeSecondes: duree } : {}) });
       showProofState(savedProof.photo, true);
       updateValidateButtonState();
       validateMsg.className = 'msg ok'; validateMsg.textContent = 'Passage GPS ajouté ✓';
     } catch (e) { validateMsg.className = 'msg err'; validateMsg.textContent = 'Erreur : ' + (e.code || e.message); return; }
-  } else await performValidation('gps');
+  } else await performValidation('gps', duree);
   if (isValidatedForCurrentTrace) { try { localStorage.removeItem(key); } catch (e) { /* facultatif */ } }
   validateMsg.scrollIntoView({ block: 'center' });
 });
