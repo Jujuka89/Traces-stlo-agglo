@@ -4389,14 +4389,15 @@ function atAjouter(pts) { // un point au moins tous les 20 m, pour couper préci
 // Tracé d'un morceau : plein, sauf sur les segments « Nul » (transparent et en pointillés)
 function atTracer(p, couleur) {
   const cle = x => x[0].toFixed(6) + ',' + x[1].toFixed(6);
-  const nuls = atNotesListe.filter(n => n.avis === 'Nul').map(n => new Set(n.pts.map(cle)));
-  const estNul = (a, z) => nuls.some(set => set.has(cle(a)) && set.has(cle(z)));
+  const segments = ['Nul', 'Sens idéal'].map(avis => atNotesListe.filter(n => n.avis === avis).map(n => new Set(n.pts.map(cle))));
+  // style du bout a → z : 0 = Nul, 1 = Sens idéal, -1 = trait plein
+  const style = (a, z) => segments.findIndex(liste => liste.some(set => set.has(cle(a)) && set.has(cle(z))));
   let debut = 0;
   for (let i = 1; i < p.length; i++) {
-    const nul = estNul(p[i - 1], p[i]);
-    if (i < p.length - 1 && estNul(p[i], p[i + 1]) === nul) continue;
+    const st = style(p[i - 1], p[i]);
+    if (i < p.length - 1 && style(p[i], p[i + 1]) === st) continue;
     L.polyline(p.slice(debut, i + 1).map(x => [x[0], x[1]]), { color: couleur, weight: 5, interactive: false,
-      ...(nul ? { opacity: 0.4, dashArray: '6 10' } : {}) }).addTo(atelier.layer);
+      ...(st === 0 ? { opacity: 0.4, dashArray: '6 10' } : st === 1 ? { dashArray: '8 10' } : {}) }).addTo(atelier.layer);
     debut = i;
   }
 }
