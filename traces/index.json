@@ -132,6 +132,12 @@
     "distance_km": 28.92
   },
   {
+    "id": "la_luzerne",
+    "name": "La Luzerne",
+    "subtitle": "",
+    "distance_km": 31.14
+  },
+  {
     "id": "lamberville",
     "name": "Lamberville",
     "subtitle": "",
@@ -166,6 +172,12 @@
     "name": "Le Mesnil Eury",
     "subtitle": "",
     "distance_km": 27.95
+  },
+  {
+    "id": "le_mesnil_rouxelin",
+    "name": "Le Mesnil Rouxelin",
+    "subtitle": "",
+    "distance_km": 24.45
   },
   {
     "id": "le_mesnil_v_neron",
@@ -256,6 +268,12 @@
     "name": "Saint André de l'Epine",
     "subtitle": "",
     "distance_km": 24.88
+  },
+  {
+    "id": "st_clair_sur_l_elle",
+    "name": "St Clair sur l'Elle",
+    "subtitle": "",
+    "distance_km": 19.98
   },
   {
     "id": "ste_suzanne_sur_vire",
