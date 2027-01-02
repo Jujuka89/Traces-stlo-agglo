@@ -4409,13 +4409,48 @@ document.getElementById('atelier').addEventListener('toggle', e => {
     atelier.map = L.map(atEl('map')).setView([49.1155, -1.0905], 12);
     const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(atelier.map);
     const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Tiles &copy; Esri' });
-    L.control.layers({ 'Plan': osm, 'Satellite': sat }).addTo(atelier.map);
+    atelier.coeurs = L.layerGroup().addTo(atelier.map);
+    atelier.lieux = L.layerGroup().addTo(atelier.map);
+    atelier.photos = L.layerGroup().addTo(atelier.map);
+    L.control.layers({ 'Plan': osm, 'Satellite': sat }, { '❤️ Cœurs et chemins sympas': atelier.coeurs, '💛 Lieux': atelier.lieux, '📷 Photos': atelier.photos }).addTo(atelier.map);
     atelier.layer = L.layerGroup().addTo(atelier.map);
     atelier.map.on('click', atClic);
     atMode('cut');
   }
   setTimeout(() => atelier.map.invalidateSize(), 100);
+  atContexte();
 });
+/* Repères pour choisir les bouts à garder : cœurs (surlignés comme sur les fiches), lieux et photos */
+async function atContexte() {
+  const pastille = (html, taille) => L.divIcon({ className: '', html: '<div class="start-marker-inner poi-icon" style="font-size:13px; width:' + taille + 'px; height:' + taille + 'px;">' + html + '</div>', iconSize: [taille, taille] });
+  atelier.coeurs.clearLayers(); atelier.lieux.clearLayers(); atelier.photos.clearLayers();
+  const coeurs = Object.values(adminSigs).filter(x => (SIG_INFO[x.type] ? x.type : 'coeur') === 'coeur' && typeof x.lat === 'number');
+  coeurs.forEach(x => L.marker([x.lat, x.lon], { icon: pastille('❤️', 21) }).bindPopup('❤️ Coup de cœur').addTo(atelier.coeurs));
+  const st = SIG_STRETCH_STYLE.coeur;
+  TRACE_LIST.forEach(t => {
+    const coords = TRACES[t.id]?.coords;
+    if (!coords || coords.length < 2) return;
+    const cum = navBuildCum(coords);
+    const places = coeurs.map(x => navLocate(coords, cum, x.lat, x.lon, 0, coords.length - 2))
+      .filter(l => l.d <= SIG_SHARED_M).map(l => l.along).sort((a, b) => a - b);
+    let debut = 0;
+    places.forEach((a, i) => {
+      if (i < places.length - 1 && places[i + 1] - a <= SIG_STRETCH_GAP_M) return;
+      if (i > debut) {
+        const pts = sigSubPath(coords, cum, places[debut], a);
+        L.polyline(pts, { color: st.halo, weight: 16, opacity: 0.45, interactive: false }).addTo(atelier.coeurs);
+        L.polyline(pts, { color: st.color, weight: 7, opacity: 0.9, interactive: false }).addTo(atelier.coeurs);
+      }
+      debut = i + 1;
+    });
+  });
+  await loadLieux();
+  LIEUX.forEach(l => L.marker([l.lat, l.lon], { icon: pastille(SIG_ICO_HTML[l.type] || LIEU_TYPES[l.type], 21) })
+    .bindPopup('<b>' + escHtml(l.nom) + '</b>' + (l.text ? '<br>' + escHtml(l.text) : '')).addTo(atelier.lieux));
+  if (!photosListe.length && URL_PHOTOS) { try { photosListe = await photoApi('/photos'); } catch (e) { /* carte sans photos */ } }
+  atelier.photos.clearLayers();
+  photosListe.forEach(p => marqueurParticipant(p).addTo(atelier.photos));
+}
 atEl('add').addEventListener('click', () => {
   const t = TRACES[atEl('src').value];
   if (!t || !atelier.map) return;
