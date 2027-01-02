@@ -1081,7 +1081,7 @@
       <div class="admin-card" style="padding:10px;">
         <select id="at-src" style="padding:9px 10px; border-radius:10px; border:1px solid var(--line); background:var(--surface-2); color:var(--text); font-size:14px; max-width:100%;"></select> <button id="at-add" class="btn btn-outline" type="button" style="width:auto; padding:8px 12px; margin:0 6px 6px 0;">➕ Ajouter</button>
         <div style="font-size:13px; margin:4px 0 8px;">ou un fichier : <input type="file" id="at-file" accept=".gpx"></div>
-        <button id="at-cut" class="btn btn-outline" type="button" style="width:auto; padding:8px 12px; margin:0 6px 6px 0;">✂️ Couper un bout</button><button id="at-del" class="btn btn-outline" type="button" style="width:auto; padding:8px 12px; margin:0 6px 6px 0;">🗑 Supprimer au toucher</button><button id="at-draw" class="btn btn-outline" type="button" style="width:auto; padding:8px 12px; margin:0 6px 6px 0;">✏️ Dessiner</button><button id="at-undo" class="btn btn-outline" type="button" style="width:auto; padding:8px 12px; margin:0 6px 6px 0;">↶ Annuler</button>
+        <button id="at-cut" class="btn btn-outline" type="button" style="width:auto; padding:8px 12px; margin:0 6px 6px 0;">✂️ Couper un bout</button><button id="at-move" class="btn btn-outline" type="button" style="width:auto; padding:8px 12px; margin:0 6px 6px 0;">✋ Déplacer des points</button><button id="at-del" class="btn btn-outline" type="button" style="width:auto; padding:8px 12px; margin:0 6px 6px 0;">🗑 Supprimer au toucher</button><button id="at-draw" class="btn btn-outline" type="button" style="width:auto; padding:8px 12px; margin:0 6px 6px 0;">✏️ Dessiner</button><button id="at-undo" class="btn btn-outline" type="button" style="width:auto; padding:8px 12px; margin:0 6px 6px 0;">↶ Annuler</button>
         <div><button id="at-note" class="btn btn-outline" type="button" style="width:auto; padding:8px 12px; margin:0 6px 6px 0;">🏷 Noter un segment</button><select id="at-avis" style="padding:8px 10px; border-radius:10px; border:1px solid var(--line); background:var(--surface-2); color:var(--text); font-size:14px; max-width:100%; margin:0 6px 6px 0;"><option>TOP</option><option>Bien</option><option>Nul</option><option>Sens idéal</option></select><input type="text" id="at-remarque" maxlength="60" placeholder="Remarque (facultatif)" style="padding:8px 10px; border-radius:10px; border:1px solid var(--line); background:var(--surface-2); color:var(--text); font-size:14px; max-width:100%; margin:0 6px 6px 0;"></div>
         <div><button id="at-export" class="btn btn-outline" type="button" style="width:auto; padding:8px 12px; margin:0 6px 6px 0;">💾 Sauvegarder dans un fichier</button><button id="at-new" class="btn btn-outline" type="button" style="width:auto; padding:8px 12px; margin:0 6px 6px 0;">🗑 Tout effacer</button><div style="font-size:13px; margin-bottom:8px;">Reprendre un fichier sauvegardé : <input type="file" id="at-import" accept=".json"></div></div>
         <div id="at-help" style="font-size:13px; color:var(--text-dim); margin:2px 0 8px;"></div>
@@ -4353,7 +4353,7 @@ function atNotes() {
     ligne.onclick = () => atelier.map.fitBounds(n.pts);
     const bt = document.createElement('button');
     bt.type = 'button'; bt.textContent = '🗑'; bt.style.cssText = 'margin-left:6px; cursor:pointer;';
-    bt.onclick = e => { e.stopPropagation(); if (confirm('Supprimer cette note ?')) { atNotesListe.splice(i, 1); atNotes(); } };
+    bt.onclick = e => { e.stopPropagation(); if (confirm('Supprimer cette note ?')) { atSave(); atNotesListe.splice(i, 1); atNotes(); } };
     ligne.appendChild(bt);
     atEl('notes').appendChild(ligne);
   });
@@ -4368,7 +4368,7 @@ function atReprendre(t) {
   atEl('name').value = t.nom || '';
   atelier.debut = atelier.dessin = null;
 }
-const atSave = () => { atelier.undo.push(atelier.pieces.slice()); if (atelier.undo.length > 30) atelier.undo.shift(); };
+const atSave = () => { atelier.undo.push({ pieces: atelier.pieces.slice(), notes: JSON.stringify(atNotesListe) }); if (atelier.undo.length > 30) atelier.undo.shift(); };
 function atLireGpx(texte) {
   const xml = new DOMParser().parseFromString(texte, 'application/xml');
   let pts = Array.from(xml.getElementsByTagName('trkpt'));
@@ -4400,6 +4400,23 @@ function atTracer(p, couleur) {
       ...(st === 0 ? { opacity: 0.4, dashArray: '6 10' } : st === 1 ? { dashArray: '8 10' } : {}) }).addTo(atelier.layer);
     debut = i;
   }
+}
+// Points déplaçables : seulement ceux à l'écran, et à partir d'un zoom suffisant
+function atPoignees() {
+  if (atelier.map.getZoom() < 16) return;
+  const vue = atelier.map.getBounds();
+  const icon = L.divIcon({ className: '', iconSize: [18, 18], iconAnchor: [9, 9], html: '<div style="width:18px; height:18px; box-sizing:border-box; border-radius:50%; background:#fff; border:3px solid #000;"></div>' });
+  atelier.pieces.forEach((p, i) => p.forEach((x, j) => {
+    if (!vue.contains([x[0], x[1]])) return;
+    L.marker([x[0], x[1]], { icon, draggable: true, zIndexOffset: 1000 }).addTo(atelier.layer).on('dragend', e => {
+      const { lat, lng } = e.target.getLatLng();
+      const cle = q => q[0].toFixed(6) + ',' + q[1].toFixed(6), ancien = cle(x);
+      atSave();
+      atelier.pieces[i] = p.map((q, k) => k === j ? [lat, lng, q[2]] : q);
+      atNotesListe = atNotesListe.map(n => ({ ...n, pts: n.pts.map(q => cle(q) === ancien ? [+lat.toFixed(6), +lng.toFixed(6)] : q) })); // les notes suivent
+      atNotes();
+    });
+  }));
 }
 function atDessiner() {
   const couleurs = ['#ff7a00', '#1e88e5', '#8e24aa', '#2e7d32', '#e53935'];
@@ -4434,11 +4451,12 @@ function atDessiner() {
   atEl('info').textContent = atelier.pieces.length ? 'Total : ' + ((atelier.pieces.reduce((d, p) => d + atDist(p), 0) + liaisons) / 1000).toFixed(1) +
     ' km, dont ' + Math.round(liaisons) + ' m de liaisons droites entre morceaux (non dessinées, mais présentes dans le GPX).' : '';
   atGarder();
+  if (atelier.mode === 'move') atPoignees();
   atelier.notes?.eachLayer(l => l.bringToFront?.()); // la couleur de la note recouvre le tracé
 }
 function atMode(mode) {
   atelier.mode = mode; atelier.debut = atelier.dessin = null;
-  atEl('help').textContent = mode === 'del' ? '🗑 Touchez un segment noté pour retirer sa note, ou un morceau pour le supprimer entièrement.' : mode === 'note' ? '🏷 Choisissez l’avis, puis touchez le début et la fin du segment (pour « Sens idéal », la flèche va du premier point vers le second).' : mode === 'cut' ? '✂️ Touchez le début puis la fin du bout à supprimer, sur le même morceau.' : '✏️ Touchez la carte point par point (lignes droites, sans altitude). Retouchez le bouton pour un nouveau morceau.';
+  atEl('help').textContent = mode === 'move' ? '✋ Zoomez fort, puis faites glisser un point blanc.' : mode === 'del' ? '🗑 Touchez un segment noté pour retirer sa note, ou un morceau pour le supprimer entièrement.' : mode === 'note' ? '🏷 Choisissez l’avis, puis touchez le début et la fin du segment (pour « Sens idéal », la flèche va du premier point vers le second).' : mode === 'cut' ? '✂️ Touchez le début puis la fin du bout à supprimer, sur le même morceau.' : '✏️ Touchez la carte point par point (lignes droites, sans altitude). Retouchez le bouton pour un nouveau morceau.';
   if (atelier.layer) atDessiner();
 }
 // Supprime ce qui est sous le doigt : d'abord un segment noté, sinon le morceau entier
@@ -4447,7 +4465,7 @@ function atSupprimer(point) {
   const plusProche = listes => listes.map((pts, i) => ({ i, d: proche(pts) })).sort((a, b) => a.d - b.d)[0];
   const note = atelier.map.hasLayer(atelier.notes) && plusProche(atNotesListe.map(n => n.pts));
   if (note && note.d < 25) {
-    if (confirm('Supprimer la note « ' + atNotesListe[note.i].avis + ' » ? (le tracé reste)')) { atNotesListe.splice(note.i, 1); atNotes(); }
+    if (confirm('Supprimer la note « ' + atNotesListe[note.i].avis + ' » ? (le tracé reste)')) { atSave(); atNotesListe.splice(note.i, 1); atNotes(); }
     return;
   }
   const morceau = plusProche(atelier.pieces);
@@ -4463,6 +4481,7 @@ function atClic(e) {
     else atelier.pieces[atelier.dessin] = [...atelier.pieces[atelier.dessin], pt];
     return atDessiner();
   }
+  if (atelier.mode === 'move') return;
   if (atelier.mode === 'del') return atSupprimer(e.containerPoint);
   let best = null;
   atelier.pieces.forEach((p, i) => p.forEach((x, j) => {
@@ -4479,6 +4498,7 @@ function atClic(e) {
   }
   const p = atelier.pieces[best.i], [a, z] = [atelier.debut.j, best.j].sort((m, n) => m - n);
   if (atelier.mode === 'note') {
+    if (z > a) atSave();
     if (z > a) atNotesListe.push({ avis: atEl('avis').value, texte: atEl('remarque').value.trim(), pts: p.slice(a, z + 1).map(x => [+x[0].toFixed(6), +x[1].toFixed(6)]) });
     if (z > a && atEl('avis').value === 'Sens idéal' && atelier.debut.j > best.j) atNotesListe[atNotesListe.length - 1].pts.reverse(); // du premier point touché vers le second
     atEl('remarque').value = ''; atelier.debut = null; atNotes(); return atDessiner();
@@ -4507,6 +4527,7 @@ document.getElementById('atelier').addEventListener('toggle', e => {
     L.control.layers({ 'Plan': osm, 'Satellite': sat }, { '❤️ Cœurs et chemins sympas': atelier.coeurs, '💛 Lieux': atelier.lieux, '📷 Photos': atelier.photos, '🏷 Segments notés': atelier.notes, '➤ Sens des tracés': atelier.sens }).addTo(atelier.map);
     atelier.layer = L.layerGroup().addTo(atelier.map);
     atelier.map.on('click', atClic);
+    atelier.map.on('moveend', () => { if (atelier.mode === 'move') atDessiner(); });
     try { const t = JSON.parse(localStorage.getItem('atelierTravail')); if (t) atReprendre(t); } catch (e) {}
     atMode('cut');
     atNotes();
@@ -4578,16 +4599,18 @@ atEl('import').addEventListener('change', async e => {
   } catch (err) { alert('Ce fichier n’est pas une sauvegarde de l’atelier.'); }
 });
 atEl('new').addEventListener('click', () => {
-  if (!atelier.map || !confirm('Tout effacer : le tracé en cours ET tous les segments notés ? Les notes seront perdues définitivement.')) return;
+  if (!atelier.map || !confirm('Tout effacer : le tracé en cours ET tous les segments notés ? (« Annuler » permet de revenir en arrière tant que la page reste ouverte.)')) return;
   atSave(); atReprendre({ pieces: [] }); atNotesListe = []; atNotes(); atDessiner();
 });
 atEl('note').addEventListener('click', () => atMode('note'));
 atEl('cut').addEventListener('click', () => atMode('cut'));
+atEl('move').addEventListener('click', () => atMode('move'));
 atEl('del').addEventListener('click', () => atMode('del'));
 atEl('draw').addEventListener('click', () => atMode('draw'));
 atEl('undo').addEventListener('click', () => {
   if (!atelier.undo.length) return;
-  atelier.pieces = atelier.undo.pop(); atelier.debut = atelier.dessin = null; atDessiner();
+  const avant = atelier.undo.pop();
+  atelier.pieces = avant.pieces; atNotesListe = JSON.parse(avant.notes); atelier.debut = atelier.dessin = null; atNotes();
 });
 atEl('save').addEventListener('click', () => {
   const pts = atelier.pieces.flat();
