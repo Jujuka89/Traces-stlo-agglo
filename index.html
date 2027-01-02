@@ -1079,7 +1079,7 @@
         <select id="at-src" style="padding:9px 10px; border-radius:10px; border:1px solid var(--line); background:var(--surface-2); color:var(--text); font-size:14px; max-width:100%;"></select> <button id="at-add" class="btn btn-outline" type="button" style="width:auto; padding:8px 12px; margin:0 6px 6px 0;">➕ Ajouter</button>
         <div style="font-size:13px; margin:4px 0 8px;">ou un fichier : <input type="file" id="at-file" accept=".gpx"></div>
         <button id="at-cut" class="btn btn-outline" type="button" style="width:auto; padding:8px 12px; margin:0 6px 6px 0;">✂️ Couper un bout</button><button id="at-draw" class="btn btn-outline" type="button" style="width:auto; padding:8px 12px; margin:0 6px 6px 0;">✏️ Dessiner</button><button id="at-undo" class="btn btn-outline" type="button" style="width:auto; padding:8px 12px; margin:0 6px 6px 0;">↶ Annuler</button>
-        <div><button id="at-note" class="btn btn-outline" type="button" style="width:auto; padding:8px 12px; margin:0 6px 6px 0;">🏷 Noter un segment</button><select id="at-avis" style="padding:8px 10px; border-radius:10px; border:1px solid var(--line); background:var(--surface-2); color:var(--text); font-size:14px; max-width:100%; margin:0 6px 6px 0;"><option>TOP</option><option>Bien</option><option>Nul</option></select><input type="text" id="at-remarque" maxlength="60" placeholder="Remarque (facultatif)" style="padding:8px 10px; border-radius:10px; border:1px solid var(--line); background:var(--surface-2); color:var(--text); font-size:14px; max-width:100%; margin:0 6px 6px 0;"></div>
+        <div><button id="at-note" class="btn btn-outline" type="button" style="width:auto; padding:8px 12px; margin:0 6px 6px 0;">🏷 Noter un segment</button><select id="at-avis" style="padding:8px 10px; border-radius:10px; border:1px solid var(--line); background:var(--surface-2); color:var(--text); font-size:14px; max-width:100%; margin:0 6px 6px 0;"><option>TOP</option><option>Bien</option><option>Nul</option><option>Sens idéal</option></select><input type="text" id="at-remarque" maxlength="60" placeholder="Remarque (facultatif)" style="padding:8px 10px; border-radius:10px; border:1px solid var(--line); background:var(--surface-2); color:var(--text); font-size:14px; max-width:100%; margin:0 6px 6px 0;"></div>
         <div><button id="at-export" class="btn btn-outline" type="button" style="width:auto; padding:8px 12px; margin:0 6px 6px 0;">💾 Sauvegarder dans un fichier</button><button id="at-new" class="btn btn-outline" type="button" style="width:auto; padding:8px 12px; margin:0 6px 6px 0;">🗑 Tout effacer</button><div style="font-size:13px; margin-bottom:8px;">Reprendre un fichier sauvegardé : <input type="file" id="at-import" accept=".json"></div></div>
         <div id="at-help" style="font-size:13px; color:var(--text-dim); margin:2px 0 8px;"></div>
         <div id="at-map" style="width:100%; height:460px; border-radius:10px; overflow:hidden;"></div>
@@ -4322,7 +4322,7 @@ document.getElementById('admin-lieux-lock').addEventListener('click', (ev) => {
 const atelier = { map: null, layer: null, pieces: [], undo: [], mode: 'cut', debut: null, dessin: null };
 const atEl = id => document.getElementById('at-' + id);
 const atDist = p => p.reduce((d, x, i) => i ? d + haversineMeters(p[i - 1][0], p[i - 1][1], x[0], x[1]) : 0, 0);
-const AT_AVIS = { TOP: '#00a344', Bien: '#1e88e5', Nul: '#222222' };
+const AT_AVIS = { TOP: '#00a344', Bien: '#1e88e5', Nul: '#222222', 'Sens idéal': '#ffd000' };
 let atNotesListe = []; // segments notés, gardés sur cet appareil (rien dans Firebase)
 try { atNotesListe = JSON.parse(localStorage.getItem('atelierNotes')) || []; } catch (e) {}
 function atNotes() {
@@ -4334,6 +4334,7 @@ function atNotes() {
     if (nul) L.polyline(n.pts, { color: '#6b6b6b', weight: 11, dashArray: '4 8', lineCap: 'butt', interactive: false }).addTo(atelier.notes);
     L.polyline(n.pts, { color: nul ? '#ffffff' : AT_AVIS[n.avis], weight: nul ? 7 : 9, opacity: nul ? 0.65 : 1, interactive: false })
       .bindTooltip(escHtml(texte), { permanent: true }).addTo(atelier.notes);
+    if (n.avis === 'Sens idéal') L.polylineDecorator(n.pts, { patterns: [{ offset: 25, repeat: 70, symbol: L.Symbol.arrowHead({ pixelSize: 13, headAngle: 45, polygon: true, pathOptions: { color: '#000', fillColor: '#000', fillOpacity: 1, weight: 1, interactive: false } }) }] }).addTo(atelier.notes);
     const ligne = document.createElement('div');
     ligne.style.cssText = 'font-size:13px; margin-bottom:4px; cursor:pointer;';
     ligne.innerHTML = '<b style="color:' + (n.avis === 'Nul' ? 'var(--text-dim)' : AT_AVIS[n.avis]) + '">' + escHtml(texte) + '</b> · ' + Math.round(atDist(n.pts)) + ' m ';
@@ -4408,7 +4409,7 @@ function atDessiner() {
 }
 function atMode(mode) {
   atelier.mode = mode; atelier.debut = atelier.dessin = null;
-  atEl('help').textContent = mode === 'note' ? '🏷 Choisissez l’avis, puis touchez le début et la fin du segment.' : mode === 'cut' ? '✂️ Touchez le début puis la fin du bout à supprimer, sur le même morceau.' : '✏️ Touchez la carte point par point (lignes droites, sans altitude). Retouchez le bouton pour un nouveau morceau.';
+  atEl('help').textContent = mode === 'note' ? '🏷 Choisissez l’avis, puis touchez le début et la fin du segment (pour « Sens idéal », la flèche va du premier point vers le second).' : mode === 'cut' ? '✂️ Touchez le début puis la fin du bout à supprimer, sur le même morceau.' : '✏️ Touchez la carte point par point (lignes droites, sans altitude). Retouchez le bouton pour un nouveau morceau.';
   if (atelier.layer) atDessiner();
 }
 function atClic(e) {
@@ -4436,6 +4437,7 @@ function atClic(e) {
   const p = atelier.pieces[best.i], [a, z] = [atelier.debut.j, best.j].sort((m, n) => m - n);
   if (atelier.mode === 'note') {
     if (z > a) atNotesListe.push({ avis: atEl('avis').value, texte: atEl('remarque').value.trim(), pts: p.slice(a, z + 1).map(x => [+x[0].toFixed(6), +x[1].toFixed(6)]) });
+    if (z > a && atEl('avis').value === 'Sens idéal' && atelier.debut.j > best.j) atNotesListe[atNotesListe.length - 1].pts.reverse(); // du premier point touché vers le second
     atEl('remarque').value = ''; atelier.debut = null; atNotes(); return atDessiner();
   }
   atSave();
