@@ -4344,9 +4344,7 @@ function atNotes() {
   atelier.notes.clearLayers(); atEl('notes').textContent = '';
   atNotesListe.forEach((n, i) => {
     const texte = n.avis + (n.texte ? ' : ' + n.texte : '');
-    const nul = n.avis === 'Nul'; // « Nul » : trait estompé entouré de pointillés, sans noir
-    if (nul) L.polyline(n.pts, { color: '#6b6b6b', weight: 11, dashArray: '4 8', lineCap: 'butt', interactive: false }).addTo(atelier.notes);
-    L.polyline(n.pts, { color: nul ? '#ffffff' : AT_AVIS[n.avis], weight: nul ? 7 : 9, opacity: nul ? 0.65 : 1, interactive: false })
+    L.polyline(n.pts, { color: AT_AVIS[n.avis], weight: 9, opacity: n.avis === 'Nul' || n.avis === 'Sens idéal' ? 0 : 1, interactive: false }) // « Nul » : tracé estompé (atTracer) ; « Sens idéal » : flèches seules
       .bindTooltip(escHtml(texte), { permanent: true }).addTo(atelier.notes);
     if (n.avis === 'Sens idéal') atFleches(n.pts);
     const ligne = document.createElement('div');
@@ -4359,6 +4357,7 @@ function atNotes() {
     ligne.appendChild(bt);
     atEl('notes').appendChild(ligne);
   });
+  atDessiner();
 }
 function atGarder() { // travail en cours gardé automatiquement sur cet appareil
   try { localStorage.setItem('atelierTravail', JSON.stringify({ pieces: atelier.pieces, nom: atEl('name').value })); }
@@ -4387,6 +4386,20 @@ function atAjouter(pts) { // un point au moins tous les 20 m, pour couper préci
   atSave(); atelier.pieces.push(fin); atDessiner();
   atelier.map.fitBounds(atelier.pieces.flat().map(p => [p[0], p[1]]));
 }
+// Tracé d'un morceau : plein, sauf sur les segments « Nul » (transparent et en pointillés)
+function atTracer(p, couleur) {
+  const cle = x => x[0].toFixed(6) + ',' + x[1].toFixed(6);
+  const nuls = atNotesListe.filter(n => n.avis === 'Nul').map(n => new Set(n.pts.map(cle)));
+  const estNul = (a, z) => nuls.some(set => set.has(cle(a)) && set.has(cle(z)));
+  let debut = 0;
+  for (let i = 1; i < p.length; i++) {
+    const nul = estNul(p[i - 1], p[i]);
+    if (i < p.length - 1 && estNul(p[i], p[i + 1]) === nul) continue;
+    L.polyline(p.slice(debut, i + 1).map(x => [x[0], x[1]]), { color: couleur, weight: 5, interactive: false,
+      ...(nul ? { opacity: 0.4, dashArray: '6 10' } : {}) }).addTo(atelier.layer);
+    debut = i;
+  }
+}
 function atDessiner() {
   const couleurs = ['#ff7a00', '#1e88e5', '#8e24aa', '#2e7d32', '#e53935'];
   atelier.layer.clearLayers();
@@ -4395,7 +4408,7 @@ function atDessiner() {
   let liaisons = 0;
   atelier.pieces.forEach((p, i) => {
     const c = couleurs[i % couleurs.length];
-    L.polyline(p.map(x => [x[0], x[1]]), { color: c, weight: 5, interactive: false }).addTo(atelier.layer);
+    atTracer(p, c);
     L.circleMarker([p[0][0], p[0][1]], { radius: 6, color: c, fillColor: '#fff', fillOpacity: 1, interactive: false })
       .bindTooltip(String(i + 1), { permanent: true }).addTo(atelier.layer);
     if (atelier.sens && p.length > 1) atFleches(p, atelier.sens, c, 24, 600, 30);
