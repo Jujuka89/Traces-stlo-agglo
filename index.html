@@ -8073,8 +8073,13 @@ function ouvrirDepart(traceId, pourAmis) {
   document.getElementById('depart-intro').textContent = pourAmis ? 'Seuls les amis cochés verront ce départ et pourront s’y inscrire.' : departIntroPublic;
   const choix = document.getElementById('depart-amis');
   choix.style.display = pourAmis ? 'block' : 'none';
-  choix.innerHTML = pourAmis ? '<div class="ev-label">Amis invités *</div>' + amisAcceptes().map(f =>
-    '<label style="display:block; margin:4px 0;"><input type="checkbox" style="width:auto; margin-right:8px;" value="' + escHtml(friendOf(f)) + '"' + (amiAFait(friendOf(f), traceId) ? '' : ' checked') + '>' + escHtml(friendName(f)) + '</label>').join('') : '';
+  choix.innerHTML = pourAmis ? '<div class="ev-label">Amis invités *</div>' + amisAcceptes().map(f => {
+    const uid = friendOf(f), faite = amiAFait(uid, traceId), liste = tracesDesAmis[uid];
+    // signalé en rouge seulement si l'ami a partagé ses traces et que celle-ci n'y est pas
+    const bloquee = !faite && Array.isArray(liste) && !liste.includes(traceId);
+    return '<label style="display:block; margin:4px 0;' + (bloquee ? ' color:#FF4D4D;' : '') + '"><input type="checkbox" style="width:auto; margin-right:8px;" value="' + escHtml(uid) + '"' +
+      (faite || bloquee ? '' : ' checked') + '>' + escHtml(friendName(f)) + (bloquee ? ' · 🔒 trace pas encore débloquée' : '') + '</label>';
+  }).join('') : '';
   departModal.style.display = 'flex';
 }
 document.getElementById('propose-depart-btn').addEventListener('click', () => ouvrirDepart(currentTraceId, false));
