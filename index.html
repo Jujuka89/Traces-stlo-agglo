@@ -1188,12 +1188,14 @@
 
     <div class="section-title">Valider mon parcours</div>
     <div class="chart-card">
-      <label for="photo-input" style="font-size:13px; color:var(--text-dim); display:block; margin-bottom:8px;">📷 Votre photo</label>
+      <div style="text-align:center; font-weight:700; font-size:14px; margin-bottom:6px;">La validation d’un parcours est de 20 points</div>
+      <div style="text-align:center; font-size:13px; color:var(--text-dim); margin-bottom:14px;">🧭 La validation avec le GPS (« Naviguer sur le tracé ») compte comme une validation par GPX : +5 points</div>
+      <label for="photo-input" style="font-size:13px; color:var(--text-dim); display:block; margin-bottom:8px;">📷 Votre photo <strong style="color:var(--text); margin-left:6px;">+2 points</strong></label>
       <input type="file" accept="image/*" id="photo-input" style="margin-bottom:8px;">
       <img id="photo-preview" alt="Aperçu de votre photo" style="display:none; max-width:100%; max-height:220px; border-radius:10px; margin-bottom:8px;">
       <div class="msg" id="photo-msg" style="margin-bottom:12px;"></div>
       <div style="text-align:center; font-weight:700; font-size:14px; margin:4px 0 14px;">ET / OU</div>
-      <label style="font-size:13px; color:var(--text-dim); display:block; margin-bottom:8px;">Votre trace GPX</label>
+      <label style="font-size:13px; color:var(--text-dim); display:block; margin-bottom:8px;">Votre trace GPX <strong style="color:var(--text); margin-left:6px;">+5 points</strong></label>
       <input type="file" accept=".gpx" id="gpx-input" style="margin-bottom:8px;">
       <div class="msg" id="gpx-check-msg" style="margin-bottom:12px;"></div>
 
