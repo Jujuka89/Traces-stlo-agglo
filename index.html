@@ -1080,6 +1080,7 @@
         <div style="font-size:13px; margin:4px 0 8px;">ou un fichier : <input type="file" id="at-file" accept=".gpx"></div>
         <button id="at-cut" class="btn btn-outline" type="button" style="width:auto; padding:8px 12px; margin:0 6px 6px 0;">✂️ Couper un bout</button><button id="at-draw" class="btn btn-outline" type="button" style="width:auto; padding:8px 12px; margin:0 6px 6px 0;">✏️ Dessiner</button><button id="at-undo" class="btn btn-outline" type="button" style="width:auto; padding:8px 12px; margin:0 6px 6px 0;">↶ Annuler</button>
         <div><button id="at-note" class="btn btn-outline" type="button" style="width:auto; padding:8px 12px; margin:0 6px 6px 0;">🏷 Noter un segment</button><select id="at-avis" style="padding:8px 10px; border-radius:10px; border:1px solid var(--line); background:var(--surface-2); color:var(--text); font-size:14px; max-width:100%; margin:0 6px 6px 0;"><option>TOP</option><option>Bien</option><option>Nul</option></select><input type="text" id="at-remarque" maxlength="60" placeholder="Remarque (facultatif)" style="padding:8px 10px; border-radius:10px; border:1px solid var(--line); background:var(--surface-2); color:var(--text); font-size:14px; max-width:100%; margin:0 6px 6px 0;"></div>
+        <div><button id="at-export" class="btn btn-outline" type="button" style="width:auto; padding:8px 12px; margin:0 6px 6px 0;">💾 Sauvegarder dans un fichier</button><button id="at-new" class="btn btn-outline" type="button" style="width:auto; padding:8px 12px; margin:0 6px 6px 0;">🗑 Tout effacer</button><div style="font-size:13px; margin-bottom:8px;">Reprendre un fichier sauvegardé : <input type="file" id="at-import" accept=".json"></div></div>
         <div id="at-help" style="font-size:13px; color:var(--text-dim); margin:2px 0 8px;"></div>
         <div id="at-map" style="width:100%; height:460px; border-radius:10px; overflow:hidden;"></div>
         <div id="at-list" style="margin:8px 0;"></div>
@@ -4342,6 +4343,15 @@ function atNotes() {
     atEl('notes').appendChild(ligne);
   });
 }
+function atGarder() { // travail en cours gardé automatiquement sur cet appareil
+  try { localStorage.setItem('atelierTravail', JSON.stringify({ pieces: atelier.pieces, nom: atEl('name').value })); }
+  catch (e) { atEl('info').textContent += ' ⚠️ Sauvegarde automatique impossible : utilisez la sauvegarde dans un fichier.'; }
+}
+function atReprendre(t) {
+  atelier.pieces = t.pieces.filter(p => Array.isArray(p) && p.length);
+  atEl('name').value = t.nom || '';
+  atelier.debut = atelier.dessin = null;
+}
 const atSave = () => { atelier.undo.push(atelier.pieces.slice()); if (atelier.undo.length > 30) atelier.undo.shift(); };
 function atLireGpx(texte) {
   const xml = new DOMParser().parseFromString(texte, 'application/xml');
@@ -4391,6 +4401,7 @@ function atDessiner() {
   });
   atEl('info').textContent = atelier.pieces.length ? 'Total : ' + ((atelier.pieces.reduce((d, p) => d + atDist(p), 0) + liaisons) / 1000).toFixed(1) +
     ' km, dont ' + Math.round(liaisons) + ' m de liaisons droites (pointillés).' : '';
+  atGarder();
   atelier.notes?.eachLayer(l => l.bringToFront()); // la couleur de la note recouvre le tracé
 }
 function atMode(mode) {
@@ -4443,8 +4454,10 @@ document.getElementById('atelier').addEventListener('toggle', e => {
     L.control.layers({ 'Plan': osm, 'Satellite': sat }, { '❤️ Cœurs et chemins sympas': atelier.coeurs, '💛 Lieux': atelier.lieux, '📷 Photos': atelier.photos, '🏷 Segments notés': atelier.notes }).addTo(atelier.map);
     atelier.layer = L.layerGroup().addTo(atelier.map);
     atelier.map.on('click', atClic);
+    try { const t = JSON.parse(localStorage.getItem('atelierTravail')); if (t) atReprendre(t); } catch (e) {}
     atMode('cut');
     atNotes();
+    if (atelier.pieces.length) setTimeout(() => atelier.map.fitBounds(atelier.pieces.flat().map(p => [p[0], p[1]])), 150);
   }
   setTimeout(() => atelier.map.invalidateSize(), 100);
   atContexte();
@@ -4491,6 +4504,29 @@ atEl('file').addEventListener('change', async e => {
   const fichier = e.target.files[0];
   if (fichier && atelier.map) atAjouter(atLireGpx(await fichier.text()));
   e.target.value = '';
+});
+atEl('name').addEventListener('input', atGarder);
+atEl('export').addEventListener('click', () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({ pieces: atelier.pieces, nom: atEl('name').value, notes: atNotesListe })], { type: 'application/json' }));
+  a.download = 'atelier-' + new Date().toISOString().slice(0, 10) + '.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+atEl('import').addEventListener('change', async e => {
+  const fichier = e.target.files[0];
+  e.target.value = '';
+  if (!fichier || !atelier.map) return;
+  try {
+    const t = JSON.parse(await fichier.text());
+    if (!Array.isArray(t.pieces) || !Array.isArray(t.notes)) throw new Error();
+    if ((atelier.pieces.length || atNotesListe.length) && !confirm('Remplacer le travail en cours et les notes par ce fichier ?')) return;
+    atSave(); atReprendre(t); atNotesListe = t.notes; atNotes(); atDessiner();
+  } catch (err) { alert('Ce fichier n’est pas une sauvegarde de l’atelier.'); }
+});
+atEl('new').addEventListener('click', () => {
+  if (!atelier.map || !confirm('Effacer le tracé en cours ? Les segments notés sont conservés.')) return;
+  atSave(); atReprendre({ pieces: [] }); atDessiner();
 });
 atEl('note').addEventListener('click', () => atMode('note'));
 atEl('cut').addEventListener('click', () => atMode('cut'));
