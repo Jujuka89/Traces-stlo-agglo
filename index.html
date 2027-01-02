@@ -5268,8 +5268,47 @@ function afficherPhotosAdmin() {
   photosAdminCouche.clearLayers();
   photosListe.forEach(p => marqueurParticipant(p).addTo(photosAdminCouche));
 }
+// Admin : signale les photos des participants qui attendent une validation (encadré + pastille sur « Admin »)
+let photosVuesLe = 0;
+function photosAValider() {
+  const attente = isAdmin() ? photosListe.filter(p => !p.ok) : [];
+  const lien = document.getElementById('nav-admin-link');
+  let pastille = document.getElementById('photos-pastille');
+  if (!pastille && lien) { pastille = document.createElement('span'); pastille.id = 'photos-pastille'; pastille.style.cssText = 'margin-left:5px; padding:0 6px; border-radius:10px; background:#E5262B; color:#fff; font-size:11px; font-weight:700;'; lien.appendChild(pastille); }
+  if (pastille) { pastille.textContent = '📷 ' + attente.length; pastille.style.display = attente.length ? 'inline-block' : 'none'; }
+  const page = document.querySelector('#admin-view .content');
+  if (!page) return;
+  let boite = document.getElementById('photos-a-valider');
+  if (!boite) { boite = document.createElement('div'); boite.id = 'photos-a-valider'; boite.style.cssText = 'margin-bottom:10px; padding:10px 12px; border-radius:12px; border:2px solid #E5262B; background:var(--surface);'; page.prepend(boite); }
+  boite.style.display = attente.length ? 'block' : 'none';
+  boite.textContent = '';
+  const titre = document.createElement('div');
+  titre.style.cssText = 'font-weight:700; margin-bottom:8px;';
+  titre.textContent = '📷 ' + attente.length + (attente.length > 1 ? ' photos à valider' : ' photo à valider');
+  const liste = document.createElement('div');
+  liste.style.cssText = 'display:flex; flex-wrap:wrap; gap:10px;';
+  attente.forEach(ph => {
+    const src = URL_PHOTOS + '/img/' + ph.id, carte = document.createElement('div');
+    carte.style.cssText = 'width:130px; font-size:12px;';
+    carte.innerHTML = '<a href="' + src + '" target="_blank" rel="noopener"><img src="' + src + '" alt="Photo à valider" loading="lazy" style="width:130px; height:100px; object-fit:cover; border-radius:8px;"></a><div style="overflow:hidden; white-space:nowrap; text-overflow:ellipsis;">' + escHtml((ph.titre ? ph.titre + ' · ' : '') + ph.nom) + '</div>';
+    [['✅ Valider', () => photoApi('/valider?id=' + ph.id, { method: 'POST' })],
+     ['🗑 Refuser', () => confirm('Supprimer cette photo ?') && photoApi('/photos?id=' + ph.id, { method: 'DELETE' })]].forEach(([nom, action]) => {
+      const bt = document.createElement('button');
+      bt.type = 'button'; bt.textContent = nom; bt.style.cssText = 'margin:4px 4px 0 0; padding:3px 6px; font-size:12px; cursor:pointer;';
+      bt.onclick = async () => { bt.disabled = true; try { await action(); await chargerPhotos(); } catch (err) { alert('Échec : ' + err.message); } bt.disabled = false; };
+      carte.appendChild(bt);
+    });
+    liste.appendChild(carte);
+  });
+  boite.append(titre, liste);
+}
+setInterval(() => { // à la connexion de l'admin, puis toutes les 3 minutes
+  if (!URL_PHOTOS || !isAdmin() || document.hidden || Date.now() - photosVuesLe < 180000) return;
+  photosVuesLe = Date.now();
+  chargerPhotos();
+}, 5000);
 async function chargerPhotos() {
-  try { photosListe = await photoApi('/photos'); if (map) afficherPhotos(); afficherPhotosAdmin(); decorerListeParcours(); } catch (e) { /* carte sans photos */ }
+  try { photosListe = await photoApi('/photos'); if (map) afficherPhotos(); afficherPhotosAdmin(); photosAValider(); decorerListeParcours(); } catch (e) { /* carte sans photos */ }
 }
 setInterval(() => {
   if (!URL_PHOTOS) return;
