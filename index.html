@@ -1074,9 +1074,7 @@
         <button class="btn btn-outline" id="admin-overview-fit" type="button" style="width:auto; padding:8px 14px;">🎯 Recentrer</button>
         <div id="admin-overview-check" style="font-size:13px; line-height:1.6; flex:1 1 240px;"></div>
       </div>
-    </div>
-    <div class="section-title" style="margin-top:32px;">🛠 Atelier de parcours</div>
-    <details class="admin-fold" id="atelier"><summary>Créer un parcours (assembler, couper, dessiner)</summary>
+    <details class="admin-fold" id="atelier"><summary style="color:var(--accent);">🛠 Atelier de parcours : créer, assembler, couper</summary>
       <div class="admin-card" style="padding:10px;">
         <select id="at-src" style="padding:9px 10px; border-radius:10px; border:1px solid var(--line); background:var(--surface-2); color:var(--text); font-size:14px; max-width:100%;"></select> <button id="at-add" class="btn btn-outline" type="button" style="width:auto; padding:8px 12px; margin:0 6px 6px 0;">➕ Ajouter</button>
         <div style="font-size:13px; margin:4px 0 8px;">ou un fichier : <input type="file" id="at-file" accept=".gpx"></div>
@@ -1088,6 +1086,7 @@
         <input type="text" id="at-name" maxlength="60" placeholder="Nom du nouveau parcours" style="padding:9px 10px; border-radius:10px; border:1px solid var(--line); background:var(--surface-2); color:var(--text); font-size:14px; max-width:100%;"> <button id="at-save" class="btn btn-outline" type="button" style="width:auto; padding:8px 12px; margin:0 6px 6px 0;">⬇ Télécharger le GPX</button>
       </div>
     </details>
+    </div>
     <div class="section-title" style="margin-top:32px;">🗂 Tous les parcours <span id="admin-traces-count"></span></div>
     <div class="page-sub" style="margin-bottom:12px;">Liste complète des parcours. « Mettre en pause » garde le parcours visible mais désactive la navigation et la validation, et le retire des parcours conseillés et des parcours de départ proposés. Le nombre de ⚠️ et 💩 signalés vous aide à repérer un souci.</div>
     <details class="admin-fold"><summary>Afficher la liste des parcours</summary><div id="admin-traces"></div></details>
