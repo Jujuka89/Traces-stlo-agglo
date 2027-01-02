@@ -1131,7 +1131,7 @@
           <div><b id="nav-gain">--</b><span>D+ restant</span></div>
           <div><b id="nav-done">--</b><span>Parcouru</span></div>
           <div><b id="nav-pct">--</b><span>Avancement</span></div>
-          <div><b id="nav-checks">0/5</b><span>Passages</span></div>
+          <div><b id="nav-checks">0/10</b><span>Passages</span></div>
         </div>
         <button class="btn btn-primary" id="nav-validate" type="button" style="display:none; width:100%; margin-top:8px; pointer-events:auto;">✅ Valider mon parcours</button>
       </div>
@@ -6150,7 +6150,7 @@ function guideTraces(mode) {
 function guideFile(mode, id) {
   const name = TRACES[id].name;
   if (mode === 'gps') {
-    guideStep(name + '\n\n1. Lancez la navigation et autorisez la localisation.\n2. Passez sur les 5 pastilles : elles deviennent vertes.\n3. À 5/5, touchez « Valider mon parcours ».\n\n⚠️ Gardez le site affiché et l\'écran allumé. Le bouton « 🔒 Verrouiller » évite les appuis involontaires.',
+    guideStep(name + '\n\n1. Lancez la navigation et autorisez la localisation.\n2. Passez sur les 10 pastilles : elles deviennent vertes.\n3. À 10/10, touchez « Valider mon parcours ».\n\n⚠️ Gardez le site affiché et l\'écran allumé. Le bouton « 🔒 Verrouiller » évite les appuis involontaires.',
       [['🧭 Lancer la navigation', () => {
         openTrace(id);
         if (currentTraceId === id) confirmPause(startNav);
@@ -6788,9 +6788,9 @@ async function navKeepAwake() {
 }
 document.addEventListener('visibilitychange', () => { if (nav && document.visibilityState === 'visible') navKeepAwake(); });
 
-/* ---------- VALIDATION PAR LE GPS DU TÉLÉPHONE : 5 points de passage répartis sur le tracé ---------- */
-const CHECK_COUNT = 5, CHECK_RADIUS_M = 50;
-const checkKey = () => 'passages_' + (currentUser?.uid || '') + '_' + currentTraceId;
+/* ---------- VALIDATION PAR LE GPS DU TÉLÉPHONE : 10 points de passage répartis sur le tracé ---------- */
+const CHECK_COUNT = 10, CHECK_RADIUS_M = 100;
+const checkKey = () => 'passages10_' + (currentUser?.uid || '') + '_' + currentTraceId;
 function navChecksInit() {
   let done = [];
   try { // passages gardés 12 h : un rechargement de la page ne fait pas tout perdre
